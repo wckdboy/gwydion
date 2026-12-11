@@ -2,7 +2,7 @@
   "client_id": "https://gwydion.app/oauth/client-metadata.json",
   "client_name": "Gwydion",
   "client_uri": "https://gwydion.app",
-  "logo_uri": "https://gwydion.app/favicon.svg",
+  "logo_uri": "https://gwydion.app/icon-512.png",
   "policy_uri": "https://gwydion.app/privacy/",
   "application_type": "native",
   "grant_types": ["authorization_code", "refresh_token"],

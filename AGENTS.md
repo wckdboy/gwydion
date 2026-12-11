@@ -30,7 +30,7 @@ Phase 1 (native foundation) layout. One root [`Package.swift`](Package.swift) (S
 - `project.yml` — XcodeGen spec. `Gwydion.xcodeproj/` is generated and git-ignored; run `xcodegen generate`.
 - `Tests/UITests/` — XCUITest smoke test of the critical path (demo → edition → read/skip → completion → sources → search).
 - `site/` — static website for `gwydion.app` (landing, privacy, support, Bluesky OAuth client metadata) with Cloudflare Workers static-assets config; deployed by the owner.
-- `docs/adr/` — Architecture decision records. `scripts/` — repository checks and `render_icon.swift` (app icon source of truth).
+- `docs/adr/` — Architecture decision records. `scripts/` — repository checks and `compose_icon.swift` (builds the app icon from the owner-supplied mark `assets/icon-mark.png`).
 - `.agents/` — Invincible standard, `eng` CLI, skills, hooks, gate config. `AGENTS.md` / `CLAUDE.md` — charter and agent entrypoint.
 
 - `.github/workflows/agent-verify.yml` — lightweight CI (architecture + security scanners only).

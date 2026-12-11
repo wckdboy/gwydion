@@ -281,6 +281,7 @@ main:focus {
   width: 32px;
   height: 32px;
   flex: none;
+  border-radius: 7px; /* the app icon is a full-bleed square; round it like the system mask */
 }
 
 .site-nav ul {
