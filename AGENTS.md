@@ -4,13 +4,14 @@ Repository charter for Gwydion. Universal engineering rules live in [`.agents/ST
 
 ## Product
 
-- **Owner and reviewers:** `TBD` (confirm project owner, code reviewers, and security/release approvers).
+- **Owner and reviewers:** the owner of the `wckdboy/gwydion` GitHub repository is the project owner and sole approver for releases, security sign-off and spending until reviewers are named.
 - **Mission, users, and core workflows** ([`GWYDION.md`](GWYDION.md) §§1–2): Local-first personal information receiver combining a chronological, finite reading inbox for open feeds (RSS 2.0/Atom, JSON Feed, authorized Bluesky/Mastodon) with an isolated, restrained web browser ("web spaces") for closed social networks. Core workflows: Today finite edition reading and explicit completion, Sources management (OPML/URL/auth/health), Saved bookmarks/notes and offline full-text Search, and explicit isolated Web Spaces.
 - **Non-goals** ([`GWYDION.md`](GWYDION.md) §§1, 3, 9): Not a wellness app, social network, AI chat client, or general-purpose browser. No engagement ranking, infinite scroll, forced recommendations, mandatory cloud account/server/subscription/remote AI, advertising/tracking SDKs, paywall bypass, or medical claims. Native social write actions (likes, follows, posting, DMs) are out of scope for MVP. Closed social platforms are never promised as native feed sources or scraped into native timelines.
 - **License, privacy policy, and supported platforms** ([`GWYDION.md`](GWYDION.md) §§1, 6, 12, 17):
-  - License: `TBD` (proposed `MPL-2.0`, pending dependency review and owner confirmation).
-  - Privacy policy: `TBD` (required before submission; must cover local-only defaults, website tracking disclosure, and any optional sync).
-  - Supported platforms: iPhone first, iPad and macOS next; minimum OS `TBD` (proposed iOS/iPadOS 26 with macOS 26 in Phase 2, pending owner confirmation).
+  - License: `MPL-2.0` (decided 2026-12-11; see [`LICENSE`](LICENSE)). Every new dependency must be MPL-2.0-compatible.
+  - Privacy policy: served at `https://gwydion.app/privacy/` once the site is deployed (source in `site/`). Update it, with a dated changelog entry, in the same change that adds any new data flow (accounts, web spaces, sync).
+  - Supported platforms: iPhone and iPad, minimum iOS/iPadOS 26 (decided 2026-12-11). macOS 26 follows in a later phase.
+  - Domain: `gwydion.app` (owner-held, Cloudflare). Bundle identifiers derive from it (`app.gwydion.*`).
   - Name clearance and funding/donation model: `TBD` (`GWYDION.md` §17).
 
 ## Repository map
@@ -37,7 +38,7 @@ Relevant Invincible skills in `.agents/skills/`: `apple-platforms`, `architectur
 
 ## Work tracking
 
-- **Tracker:** `TBD` (name one authoritative tracker, e.g. GitHub Issues, before implementation starts).
+- **Tracker:** GitHub Issues on `wckdboy/gwydion`.
 - Every nontrivial task has a tracked item before work starts; include its ID in the branch name or PR title and close it with a link to what landed.
 
 ## Authoritative commands
@@ -69,7 +70,7 @@ All invariants below derive from [`GWYDION.md`](GWYDION.md) §§1, 3, 6–11, 16
 ## Public compatibility
 
 - **Supported API/ABI/schema window:** `TBD` (pre-v1). SQLite schema is at migration v1 and has not shipped; `gwydion-bookmarks/v1` JSON export and OPML export exist but carry no compatibility promise until v1.
-- **Bundle identifier:** `app.gwydion.Gwydion` in `project.yml` is a placeholder pending owner confirmation; changing it after any TestFlight build is a breaking change.
+- **Bundle identifier:** `app.gwydion.Gwydion` (confirmed; reverse of the owner's `gwydion.app` domain). Changing it after any TestFlight build is a breaking change.
 - Once released, SQLite migrations must be tested from every supported prior release, and `FeedConnector` contracts plus OPML/JSON/Markdown export schemas are treated as versioned public contracts ([`GWYDION.md`](GWYDION.md) §§4, 7, 8).
 - Use the `contract-guardian` skill for breaking changes.
 

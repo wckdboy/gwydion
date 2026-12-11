@@ -31,4 +31,4 @@ open Gwydion.xcodeproj             # run the Gwydion scheme on an iOS simulator
 ./.agents/bin/eng verify --profile full   # the full gate, including simulator UI tests
 ```
 
-License: to be decided (MPL-2.0 proposed).
+License: [MPL-2.0](LICENSE). Website: [gwydion.app](https://gwydion.app).
