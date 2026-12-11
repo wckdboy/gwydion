@@ -4,6 +4,7 @@ import GwydionCore
 /// Transparent, local, deterministic keyword rules (GWYDION.md §10, first pipeline stage).
 /// Feed text is treated strictly as data: it is only compared against user-entered keywords.
 /// The first matching enabled rule wins, so results do not depend on dictionary ordering.
+/// The explanation is a language-neutral `FilterReason`; the UI localizes it when displayed.
 public enum DeterministicFilter {
     public static let policyVersion = "deterministic-v1"
 
@@ -22,7 +23,7 @@ public enum DeterministicFilter {
                     ruleID: rule.id,
                     category: "mutedKeyword",
                     action: rule.action,
-                    explanation: "Matches muted keyword “\(keyword)”",
+                    explanation: FilterReason.mutedKeyword(keyword).storedValue,
                     policyVersion: policyVersion
                 )
             }

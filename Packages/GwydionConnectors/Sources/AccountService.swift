@@ -43,13 +43,13 @@ public actor AccountService {
     // MARK: Bluesky
 
     public func beginBlueskyLogin(handleInput: String) async throws -> PendingBlueskyLogin {
-        guard let bluesky else { throw GwydionError.unsupported("Bluesky sign-in is not available.") }
+        guard let bluesky else { throw GwydionError.unsupported(String(localized: "Bluesky sign-in is not available.", bundle: .module)) }
         return try await bluesky.begin(handleInput: handleInput)
     }
 
     @discardableResult
     public func completeBlueskyLogin(_ pending: PendingBlueskyLogin, callbackURL: URL) async throws -> Account {
-        guard let bluesky else { throw GwydionError.unsupported("Bluesky sign-in is not available.") }
+        guard let bluesky else { throw GwydionError.unsupported(String(localized: "Bluesky sign-in is not available.", bundle: .module)) }
         let credential = try await bluesky.complete(pending, callbackURL: callbackURL)
         let id = Account.makeID(provider: .bluesky, serverURL: credential.pdsURL, remoteID: credential.did)
         let account = Account(

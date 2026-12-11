@@ -5,7 +5,8 @@ import SwiftUI
 // - A view:            `Text("…", bundle: .module)`
 // - A SwiftUI title:   `LocalizedStringResource("…", bundle: .module)`
 // - A plain `String`:  `String(localized: "…", bundle: .module)`
-// Data (feed titles, authors, URLs, notes, error text from lower layers) stays verbatim:
+// Data (feed titles, authors, URLs, notes, error text from lower layers, which those Foundation-only
+// packages localize themselves with `String(localized:bundle: .module)`) stays verbatim:
 // `Text(verbatim:)`. The components below take `Text`, so every caller chooses explicitly.
 
 /// A status label that never relies on colour alone: always icon + text.

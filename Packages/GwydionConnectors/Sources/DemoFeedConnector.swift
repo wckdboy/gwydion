@@ -12,7 +12,7 @@ public struct DemoFeedConnector: FeedConnector {
 
     public func fetch(_ request: FetchRequest) async throws -> FetchPage {
         guard let items = bundle.itemsBySourceID[request.source.id] else {
-            throw GwydionError.notFound("No demo content for source \(request.source.id).")
+            throw GwydionError.notFound(String(localized: "No demo content for source \(request.source.id).", bundle: .module))
         }
         return FetchPage(items: Array(items.prefix(request.pageSize)))
     }

@@ -35,28 +35,28 @@ public enum URLValidator {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
               let scheme = components.scheme?.lowercased()
         else {
-            throw GwydionError.unsafeURL("Missing URL scheme.")
+            throw GwydionError.unsafeURL(String(localized: "Missing URL scheme.", bundle: .module))
         }
 
         let allowedSchemes: Set<String> = policy.allowInsecureHTTP ? ["https", "http"] : ["https"]
         guard allowedSchemes.contains(scheme) else {
-            throw GwydionError.unsafeURL("Scheme '\(scheme)' is not permitted for feed fetching.")
+            throw GwydionError.unsafeURL(String(localized: "Scheme '\(scheme)' is not permitted for feed fetching.", bundle: .module))
         }
 
         guard components.user == nil && components.password == nil else {
-            throw GwydionError.unsafeURL("Embedded credentials in URL are not permitted.")
+            throw GwydionError.unsafeURL(String(localized: "Embedded credentials in URL are not permitted.", bundle: .module))
         }
 
         guard let host = components.host?.lowercased(), !host.isEmpty else {
-            throw GwydionError.unsafeURL("URL must include a valid host.")
+            throw GwydionError.unsafeURL(String(localized: "URL must include a valid host.", bundle: .module))
         }
 
         if !policy.allowLocalSources && isLocalOrPrivateHost(host) {
-            throw GwydionError.unsafeURL("Private or local network host '\(host)' is blocked by default.")
+            throw GwydionError.unsafeURL(String(localized: "Private or local network host '\(host)' is blocked by default.", bundle: .module))
         }
 
         guard let normalized = components.url else {
-            throw GwydionError.unsafeURL("Unable to normalize URL.")
+            throw GwydionError.unsafeURL(String(localized: "Unable to normalize URL.", bundle: .module))
         }
         return normalized
     }
@@ -65,10 +65,10 @@ public enum URLValidator {
         guard let scheme = url.scheme?.lowercased(),
               scheme == "https" || scheme == "http"
         else {
-            throw GwydionError.unsafeURL("External links must use http or https.")
+            throw GwydionError.unsafeURL(String(localized: "External links must use http or https.", bundle: .module))
         }
         guard let host = url.host, !host.isEmpty else {
-            throw GwydionError.unsafeURL("External link must include a host.")
+            throw GwydionError.unsafeURL(String(localized: "External link must include a host.", bundle: .module))
         }
         return url
     }

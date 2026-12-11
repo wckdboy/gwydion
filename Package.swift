@@ -33,12 +33,14 @@ let package = Package(
         .target(
             name: "GwydionNetworking",
             dependencies: ["GwydionCore"],
-            path: "Packages/GwydionNetworking/Sources"
+            path: "Packages/GwydionNetworking/Sources",
+            resources: [.process("Localizable.xcstrings")]
         ),
         .target(
             name: "GwydionConnectors",
             dependencies: ["GwydionCore", "GwydionNetworking"],
-            path: "Packages/GwydionConnectors/Sources"
+            path: "Packages/GwydionConnectors/Sources",
+            resources: [.process("Localizable.xcstrings")]
         ),
         .target(
             name: "GwydionEditions",

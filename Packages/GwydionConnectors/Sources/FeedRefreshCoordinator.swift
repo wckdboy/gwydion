@@ -169,7 +169,7 @@ public actor FeedRefreshCoordinator {
             }
             return result(page.notModified ? .notModified : .updated(summary))
         } catch is CancellationError {
-            return result(.failed(.transient("Refresh cancelled.")))
+            return result(.failed(.transient(String(localized: "Refresh cancelled.", bundle: .module))))
         } catch {
             let typed = (error as? GwydionError) ?? .transient(error.localizedDescription)
             await recordFailure(typed, source: source, now: now)

@@ -1149,6 +1149,18 @@
         }
       }
     },
+    "Matches muted keyword “%@”" : {
+      "comment" : "Reason an item was filtered. Argument: the user's muted keyword.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matcher filterordet »%@«"
+          }
+        }
+      }
+    },
     "Matching items move to Filtered with the reason shown. Nothing is deleted, and you can move any item back." : {
       "extractionState" : "manual",
       "localizations" : {

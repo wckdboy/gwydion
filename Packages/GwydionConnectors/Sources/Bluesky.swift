@@ -216,16 +216,16 @@ public struct BlueskyAuth: Sendable {
         )
         guard let servers = try? Self.decoder.decode(ProtectedResource.self, from: resource.body).authorizationServers,
               servers.count == 1, let issuerURL = URL(string: servers[0])
-        else { throw GwydionError.malformed("The data server did not name a single sign-in server.") }
+        else { throw GwydionError.malformed(String(localized: "The data server did not name a single sign-in server.", bundle: .module)) }
         let safeIssuer = try URLValidator.validateFetchURL(issuerURL)
         let response = try await http.perform(
             HTTPRequest(url: safeIssuer.appendingPathComponent(".well-known/oauth-authorization-server"), headers: ["Accept": "application/json"])
         )
         guard let metadata = try? Self.decoder.decode(AuthorizationServerMetadata.self, from: response.body),
               Self.origin(metadata.issuer) == Self.origin(safeIssuer.absoluteString)
-        else { throw GwydionError.malformed("The sign-in server's metadata did not match its address.") }
+        else { throw GwydionError.malformed(String(localized: "The sign-in server's metadata did not match its address.", bundle: .module)) }
         if let algs = metadata.dpopSigningAlgValuesSupported, !algs.contains("ES256") {
-            throw GwydionError.unsupported("The sign-in server does not support ES256 DPoP.")
+            throw GwydionError.unsupported(String(localized: "The sign-in server does not support ES256 DPoP.", bundle: .module))
         }
         return metadata
     }
@@ -236,7 +236,7 @@ public struct BlueskyAuth: Sendable {
         guard let parURL = URL(string: metadata.pushedAuthorizationRequestEndpoint),
               let tokenURL = URL(string: metadata.tokenEndpoint),
               let authorizeURL = URL(string: metadata.authorizationEndpoint)
-        else { throw GwydionError.malformed("Invalid sign-in server endpoints.") }
+        else { throw GwydionError.malformed(String(localized: "Invalid sign-in server endpoints.", bundle: .module)) }
 
         let (signer, rawKey) = DPoPSigner.generate()
         let state = OAuthSupport.randomToken()
@@ -260,7 +260,7 @@ public struct BlueskyAuth: Sendable {
         struct PARResponse: Decodable { let requestUri: String }
         guard (200..<300).contains(response.statusCode),
               let par = try? Self.decoder.decode(PARResponse.self, from: response.body)
-        else { throw GwydionError.malformed("The sign-in server rejected the request (HTTP \(response.statusCode)).") }
+        else { throw GwydionError.malformed(String(localized: "The sign-in server rejected the request (HTTP \(response.statusCode)).", bundle: .module)) }
 
         var components = URLComponents(url: authorizeURL, resolvingAgainstBaseURL: false)!
         components.queryItems = [
@@ -286,7 +286,7 @@ public struct BlueskyAuth: Sendable {
         let iss = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?
             .queryItems?.first { $0.name == "iss" }?.value
         if let iss, iss != pending.issuer {
-            throw GwydionError.malformed("Sign-in response came from an unexpected server.")
+            throw GwydionError.malformed(String(localized: "Sign-in response came from an unexpected server.", bundle: .module))
         }
         let signer = try DPoPSigner(rawKey: pending.dpopKey)
         let response = try await transport.send(
@@ -308,12 +308,12 @@ public struct BlueskyAuth: Sendable {
         guard token.tokenType.lowercased() == "dpop",
               token.scope?.split(separator: " ").contains("atproto") == true,
               token.sub == pending.identity.did
-        else { throw GwydionError.malformed("The sign-in server returned an unexpected session.") }
+        else { throw GwydionError.malformed(String(localized: "The sign-in server returned an unexpected session.", bundle: .module)) }
         // The `sub` DID must still point at a PDS served by this authorization server.
         let pds = try await identity.pds(for: token.sub ?? "")
         let check = try await authorizationServer(for: pds)
         guard check.issuer == pending.issuer else {
-            throw GwydionError.malformed("The account's data server does not trust this sign-in server.")
+            throw GwydionError.malformed(String(localized: "The account's data server does not trust this sign-in server.", bundle: .module))
         }
         return BlueskyCredential(
             did: pending.identity.did,
@@ -481,7 +481,7 @@ public struct BlueskyTimelineConnector: FeedConnector {
             if let pageCursor { params.append(URLQueryItem(name: "cursor", value: pageCursor)) }
             let response = try await sessions.query(accountID: accountID, method: "app.bsky.feed.getTimeline", parameters: params)
             guard let page = try? JSONDecoder().decode(BlueskyTimelineResponse.self, from: response.body) else {
-                throw GwydionError.malformed("Unexpected timeline response from Bluesky.")
+                throw GwydionError.malformed(String(localized: "Unexpected timeline response from Bluesky.", bundle: .module))
             }
             if newestCursor == nil { newestCursor = page.startCursor }
             collected += page.feed
