@@ -182,11 +182,15 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
 
     public func perform(_ request: HTTPRequest) async throws -> HTTPResponse {
         let hops = RedirectValidatingDelegate(policy: policy, maxRedirects: maxRedirects)
+        // One deadline for the whole chain, DNS checks included, so redirects cannot extend it.
+        let deadline = Date().addingTimeInterval(request.timeoutInterval * 2)
         var current = request
         var url = try URLValidator.validateFetchURL(request.url, policy: policy)
         while true {
+            let remaining = deadline.timeIntervalSinceNow
+            guard remaining > 0 else { throw GwydionError.transient("Request timed out.") }
             try await AddressGuard.check(url, policy: policy, resolver: resolver)
-            let response = try await performSingle(current, url: url, delegate: hops)
+            let response = try await performSingle(current, url: url, delegate: hops, remaining: deadline.timeIntervalSinceNow)
             if let next = RedirectPlanner.next(after: HTTPRequest(
                 url: url,
                 method: current.method,
@@ -208,8 +212,15 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
         }
     }
 
-    private func performSingle(_ request: HTTPRequest, url: URL, delegate: RedirectValidatingDelegate) async throws -> HTTPResponse {
-        var urlRequest = URLRequest(url: url, timeoutInterval: request.timeoutInterval)
+    private func performSingle(
+        _ request: HTTPRequest,
+        url: URL,
+        delegate: RedirectValidatingDelegate,
+        remaining: TimeInterval
+    ) async throws -> HTTPResponse {
+        guard remaining > 0 else { throw GwydionError.transient("Request timed out.") }
+        let hopTimeout = min(request.timeoutInterval, remaining)
+        var urlRequest = URLRequest(url: url, timeoutInterval: hopTimeout)
         urlRequest.httpMethod = request.method
         urlRequest.httpBody = request.body
         urlRequest.setValue(userAgent, forHTTPHeaderField: "User-Agent")
@@ -222,8 +233,8 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
         configuration.httpCookieAcceptPolicy = .never
         configuration.httpShouldSetCookies = false
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = request.timeoutInterval
-        configuration.timeoutIntervalForResource = request.timeoutInterval * 2
+        configuration.timeoutIntervalForRequest = hopTimeout
+        configuration.timeoutIntervalForResource = remaining
         if !protocolClasses.isEmpty {
             configuration.protocolClasses = protocolClasses + (configuration.protocolClasses ?? [])
         }
@@ -235,6 +246,16 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
             let (bytes, rawResponse) = try await session.bytes(for: urlRequest)
             guard let httpResponse = rawResponse as? HTTPURLResponse else {
                 throw GwydionError.malformed("Non-HTTP response received.")
+            }
+            var headers: [String: String] = [:]
+            for (k, v) in httpResponse.allHeaderFields {
+                headers[String(describing: k)] = String(describing: v)
+            }
+            // A redirect's own body is never needed: return its headers without reading (or
+            // size-checking) the body, and cancel the transfer.
+            if RedirectPlanner.isRedirect(httpResponse.statusCode), httpResponse.value(forHTTPHeaderField: "Location") != nil {
+                bytes.task.cancel()
+                return HTTPResponse(statusCode: httpResponse.statusCode, headers: headers, body: Data(), finalURL: httpResponse.url ?? url)
             }
             if httpResponse.expectedContentLength > Int64(request.maxResponseBytes) {
                 throw GwydionError.responseTooLarge(request.maxResponseBytes)
@@ -248,10 +269,6 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
                     throw GwydionError.responseTooLarge(request.maxResponseBytes)
                 }
                 buffer.append(byte)
-            }
-            var headers: [String: String] = [:]
-            for (k, v) in httpResponse.allHeaderFields {
-                headers[String(describing: k)] = String(describing: v)
             }
             return HTTPResponse(
                 statusCode: httpResponse.statusCode,

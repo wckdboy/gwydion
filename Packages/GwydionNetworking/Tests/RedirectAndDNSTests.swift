@@ -183,10 +183,67 @@ struct ClientRedirectIntegrationTests {
         #expect(StubURLProtocol.log.withLock { $0.isEmpty })
     }
 
+    @Test func redirectWithLargeBodyIsFollowedWithoutReadingIt() async throws {
+        StubURLProtocol.log.withLock { $0 = [] }
+        let large = String(repeating: "x", count: 6 * 1024 * 1024)   // over the 5 MiB default cap
+        StubURLProtocol.routes.withLock {
+            $0 = [
+                "start.example": (302, ["Location": "https://other.example/feed", "Content-Length": String(large.utf8.count)], large),
+                "other.example": (200, ["Content-Type": "application/json"], "{}"),
+            ]
+        }
+        let response = try await client().perform(HTTPRequest(url: URL(string: "https://start.example/feed")!))
+        #expect(response.statusCode == 200 && response.body == Data("{}".utf8))
+    }
+
+    @Test func exhaustedDeadlineFailsBeforeAnyRequest() async throws {
+        StubURLProtocol.log.withLock { $0 = [] }
+        await #expect(throws: GwydionError.self) {
+            try await client().perform(HTTPRequest(url: URL(string: "https://start.example/feed")!, timeoutInterval: 0))
+        }
+        #expect(StubURLProtocol.log.withLock { $0.isEmpty })
+    }
+
     @Test func redirectLoopIsBounded() async throws {
         StubURLProtocol.routes.withLock { $0 = ["start.example": (302, ["Location": "https://start.example/again"], "")] }
         await #expect(throws: GwydionError.self) {
             try await client().perform(HTTPRequest(url: URL(string: "https://start.example/feed")!))
         }
+    }
+}
+
+@Suite("Resume once")
+struct ResumeOnceTests {
+    @Test func firstOutcomeWinsAndLaterOnesAreIgnored() async throws {
+        let gate = ResumeOnce<Int>()
+        let value = try await withCheckedThrowingContinuation { continuation in
+            gate.install(continuation)
+            gate.resume(.success(1))
+            gate.resume(.failure(CancellationError()))
+            gate.resume(.success(2))
+        }
+        #expect(value == 1)
+    }
+
+    @Test func outcomeBeforeInstallIsDelivered() async throws {
+        let gate = ResumeOnce<Int>()
+        gate.resume(.success(7))
+        gate.resume(.success(8))
+        let value = try await withCheckedThrowingContinuation { gate.install($0) }
+        #expect(value == 7)
+    }
+
+    @Test func cancelledLookupReturnsPromptly() async {
+        let task = Task { try await SystemHostResolver(timeout: 30).resolve("localhost") }
+        task.cancel()
+        // Either the lookup already finished or cancellation released the wait; it must not hang.
+        _ = await task.result
+    }
+
+    @Test func timeoutBoundsTheWait() async throws {
+        let clock = ContinuousClock()
+        let start = clock.now
+        _ = try? await SystemHostResolver(timeout: 0.05).resolve("localhost")
+        #expect(clock.now - start < .seconds(5))
     }
 }

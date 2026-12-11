@@ -11,40 +11,92 @@ public protocol HostResolver: Sendable {
 }
 
 /// `getaddrinfo` on a background queue (it blocks), never on the cooperative pool or main actor.
+/// The wait is bounded by `timeout` and released immediately on task cancellation; a lookup that
+/// finishes after that still frees its results and its outcome is discarded.
 public struct SystemHostResolver: HostResolver {
-    public init() {}
+    public let timeout: TimeInterval
+
+    public init(timeout: TimeInterval = 10) {
+        self.timeout = timeout
+    }
 
     public func resolve(_ host: String) async throws -> [IPAddress] {
         let name = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-        return try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                var hints = addrinfo()
-                hints.ai_family = AF_UNSPEC
-                hints.ai_socktype = SOCK_STREAM
-                var result: UnsafeMutablePointer<addrinfo>?
-                let status = getaddrinfo(name, nil, &hints, &result)
-                guard status == 0, let first = result else {
-                    continuation.resume(throwing: GwydionError.offline)
-                    return
+        let gate = ResumeOnce<[IPAddress]>()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                gate.install(continuation)
+                DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + timeout) {
+                    gate.resume(.failure(GwydionError.transient("Looking up \(name) timed out.")))
                 }
-                defer { freeaddrinfo(first) }
-                var addresses: [IPAddress] = []
-                var cursor: UnsafeMutablePointer<addrinfo>? = first
-                while let info = cursor {
-                    if info.pointee.ai_family == AF_INET, let raw = info.pointee.ai_addr {
-                        let v4 = raw.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
-                        addresses.append(.v4(UInt32(bigEndian: v4)))
-                    } else if info.pointee.ai_family == AF_INET6, let raw = info.pointee.ai_addr {
-                        let bytes = raw.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { pointer in
-                            withUnsafeBytes(of: pointer.pointee.sin6_addr) { Array($0) }
-                        }
-                        addresses.append(.v6(bytes))
-                    }
-                    cursor = info.pointee.ai_next
+                DispatchQueue.global(qos: .userInitiated).async {
+                    gate.resume(Result { try Self.lookup(name) })
                 }
-                continuation.resume(returning: addresses)
             }
+        } onCancel: {
+            gate.resume(.failure(CancellationError()))
         }
+    }
+
+    private static func lookup(_ name: String) throws -> [IPAddress] {
+        var hints = addrinfo()
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_STREAM
+        var result: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(name, nil, &hints, &result) == 0, let first = result else {
+            throw GwydionError.offline
+        }
+        defer { freeaddrinfo(first) }
+        var addresses: [IPAddress] = []
+        var cursor: UnsafeMutablePointer<addrinfo>? = first
+        while let info = cursor {
+            if info.pointee.ai_family == AF_INET, let raw = info.pointee.ai_addr {
+                let v4 = raw.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+                addresses.append(.v4(UInt32(bigEndian: v4)))
+            } else if info.pointee.ai_family == AF_INET6, let raw = info.pointee.ai_addr {
+                let bytes = raw.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { pointer in
+                    withUnsafeBytes(of: pointer.pointee.sin6_addr) { Array($0) }
+                }
+                addresses.append(.v6(bytes))
+            }
+            cursor = info.pointee.ai_next
+        }
+        return addresses
+    }
+}
+
+/// Resumes a continuation at most once, whichever of completion, deadline or cancellation comes
+/// first. A resume that arrives before the continuation is installed is kept and delivered then.
+final class ResumeOnce<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Value, Error>?
+    private var pending: Result<Value, Error>?
+    private var finished = false
+
+    func install(_ continuation: CheckedContinuation<Value, Error>) {
+        lock.lock()
+        if let pending {
+            finished = true
+            lock.unlock()
+            continuation.resume(with: pending)
+            return
+        }
+        self.continuation = continuation
+        lock.unlock()
+    }
+
+    func resume(_ result: Result<Value, Error>) {
+        lock.lock()
+        guard !finished else { lock.unlock(); return }
+        guard let continuation else {
+            pending = pending ?? result
+            lock.unlock()
+            return
+        }
+        finished = true
+        self.continuation = nil
+        lock.unlock()
+        continuation.resume(with: result)
     }
 }
 
