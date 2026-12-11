@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#E4E6DD" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151719" media="(prefers-color-scheme: dark)">
+  <title>Gwydion · The world, distilled.</title>
+  <meta name="description" content="Gwydion is a free, open-source reader for iPhone and iPad, in development. A chronological, finite edition of the RSS, Atom and JSON feeds you choose. No account, no server, no analytics.">
+  <link rel="canonical" href="https://gwydion.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Gwydion">
+  <meta property="og:url" content="https://gwydion.app/">
+  <meta property="og:title" content="Gwydion · The world, distilled.">
+  <meta property="og:description" content="A chronological, finite reading edition for the feeds you choose. Free, open source and local-first. Coming to iPhone and iPad.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-current="page">
+        <img src="/favicon.svg" alt="" width="32" height="32">
+        <span>Gwydion</span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="#edition">Editions</a></li>
+          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/support/">Support</a></li>
+          <li><a href="https://github.com/wckdboy/gwydion">Source</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="title">
+      <div class="wrap">
+        <p class="eyebrow">Gwydion</p>
+        <h1 id="title">The world, distilled.</h1>
+        <p class="lead">A calm, chronological reader for the feeds you choose. Each edition is finite: it has a real end, and new arrivals wait until you ask for them.</p>
+        <ul class="status" aria-label="Project status">
+          <li><strong>In development.</strong> Coming to iPhone and iPad.</li>
+          <li>Free and open source, MPL-2.0</li>
+          <li>No account. No server. No analytics.</li>
+        </ul>
+        <div class="actions">
+          <a class="button button-primary" href="https://github.com/wckdboy/gwydion">Follow development on GitHub</a>
+          <a class="button button-secondary" href="/privacy/">Read the privacy policy</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="edition" aria-labelledby="edition-title">
+      <div class="wrap split">
+        <div class="prose">
+          <p class="eyebrow">The idea</p>
+          <h2 id="edition-title">An edition, not a feed.</h2>
+          <p>Most reading apps and timelines are built to never end. Gwydion works more like a morning paper.</p>
+          <p>When you start an edition, Gwydion takes a snapshot of what has arrived from your sources and puts it in order, newest first. Nothing is ranked for engagement and nothing is recommended. While you read, the edition stays exactly as it was: a refresh fetches new items, but they wait for your next edition instead of quietly extending this one.</p>
+          <p>You read, skip or save each item. When every item is handled, Gwydion says so: <em>“You’re caught up with this edition.”</em> That is not a claim that you have read the whole internet, only that this edition is done. There are no streaks, rewards or nudges to keep going.</p>
+        </div>
+
+        <figure class="edition" aria-labelledby="edition-caption">
+          <div class="edition-head">
+            <strong>Today’s edition</strong>
+            <span>3 of 4 handled</span>
+          </div>
+          <ol>
+            <li>
+              <span class="meta">Example Observatory · 08:40</span>
+              <span class="title">Notes from a week of clear skies</span>
+              <span class="state">Read</span>
+            </li>
+            <li>
+              <span class="meta">Sample Engineering Blog · 07:15</span>
+              <span class="title">Why we kept the old parser</span>
+              <span class="state">Saved</span>
+            </li>
+            <li>
+              <span class="meta">The Placeholder Review · 06:02</span>
+              <span class="title">A short history of the index card</span>
+              <span class="state">Skipped</span>
+            </li>
+            <li>
+              <span class="meta">Demo Field Journal · Yesterday</span>
+              <span class="title">Moss, measured</span>
+              <span class="state">Not yet handled</span>
+            </li>
+          </ol>
+          <p class="edition-end">One item left, then this edition is done.</p>
+          <figcaption id="edition-caption">Illustration of an edition, with made-up sources. Not a screenshot.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="prose">
+          <p class="eyebrow">What it does</p>
+          <h2 id="features-title">Built so far.</h2>
+          <p>Gwydion is not yet on the App Store. These features exist in the current development build.</p>
+        </div>
+        <ul class="features">
+          <li>
+            <h3>Open feeds</h3>
+            <p>RSS 2.0, Atom and JSON Feed. Paste a feed address, or a website address and Gwydion finds the feeds the site itself advertises.</p>
+          </li>
+          <li>
+            <h3>OPML import and export</h3>
+            <p>Bring your subscriptions from another reader, and take them with you when you leave.</p>
+          </li>
+          <li>
+            <h3>Finite editions</h3>
+            <p>A frozen, chronological snapshot with a visible end. Read, skip or save, with undo.</p>
+          </li>
+          <li>
+            <h3>An offline reader</h3>
+            <p>Article text is cleaned of scripts and tracking pixels and shown in native type. Remote images are not loaded. The original is always one tap away.</p>
+          </li>
+          <li>
+            <h3>Saved, with notes</h3>
+            <p>Keep what matters and add your own notes. Export them as JSON or Markdown.</p>
+          </li>
+          <li>
+            <h3>Offline search</h3>
+            <p>Full-text search across what is stored on your device, with no network connection needed.</p>
+          </li>
+          <li>
+            <h3>Muted keywords</h3>
+            <p>Items that match move to a Filtered view with the reason shown. Nothing is deleted, and you can move any item back.</p>
+          </li>
+          <li>
+            <h3>Demo mode</h3>
+            <p>Try the whole flow with made-up sample content. No setup, no network, no account.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="privacy" aria-labelledby="privacy-title">
+      <div class="wrap">
+        <div class="prose">
+          <p class="eyebrow">Privacy</p>
+          <h2 id="privacy-title">Your reading stays with you.</h2>
+          <p>Gwydion has no account and no server of its own. Your sources, items, editions, saved items and notes are stored on your device. The app connects only to the feed and website addresses you add.</p>
+        </div>
+        <dl class="facts">
+          <div><dt>Account</dt><dd>None. Nothing to sign up for.</dd></div>
+          <div><dt>Server</dt><dd>None. There is no Gwydion service collecting your data.</dd></div>
+          <div><dt>Analytics and ads</dt><dd>None. No tracking, advertising or crash-reporting SDKs.</dd></div>
+          <div><dt>AI</dt><dd>No remote AI. Your reading is not sent anywhere to be analysed.</dd></div>
+          <div><dt>Images</dt><dd>Remote images in articles are not loaded, which blocks tracking pixels.</dd></div>
+        </dl>
+        <p class="small link-line"><a href="/privacy/">Read the full privacy policy</a></p>
+      </div>
+    </section>
+
+    <section class="section" id="open-source" aria-labelledby="open-title">
+      <div class="wrap prose">
+        <p class="eyebrow">Open source</p>
+        <h2 id="open-title">Free, and readable all the way down.</h2>
+        <p>Gwydion is free and open source under the Mozilla Public License 2.0. You can read every line of how it fetches, stores and shows your feeds, report problems, and follow progress in public.</p>
+        <p class="link-line"><a href="https://github.com/wckdboy/gwydion">github.com/wckdboy/gwydion</a></p>
+      </div>
+    </section>
+
+    <section class="section" id="planned" aria-labelledby="planned-title">
+      <div class="wrap">
+        <div class="prose">
+          <p class="eyebrow">Planned</p>
+          <h2 id="planned-title">What comes next.</h2>
+          <p>Everything in this section is <strong>planned and not yet available</strong>. Plans can change, and nothing here is a promise of a date.</p>
+        </div>
+        <ul class="features">
+          <li>
+            <span class="tag">Planned</span>
+            <h3>Bluesky and Mastodon</h3>
+            <p>Reading your own following or home timeline, with your explicit sign-in. Read-only at first: no posting, liking or following from Gwydion.</p>
+          </li>
+          <li>
+            <span class="tag">Planned</span>
+            <h3>App Store release</h3>
+            <p>A public release for iPhone and iPad, after testing. Mac support is planned to follow.</p>
+          </li>
+          <li>
+            <span class="tag">Planned</span>
+            <h3>Save from anywhere</h3>
+            <p>A share extension, so you can save a link from Safari or another app.</p>
+          </li>
+          <li>
+            <span class="tag">Experimental</span>
+            <h3>Web spaces</h3>
+            <p>A separate, isolated browser for sites without open feeds. They would stay the real websites, never mixed into your editions, and stay off until tested on real devices and reviewed.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="not" aria-labelledby="not-title">
+      <div class="wrap prose">
+        <p class="eyebrow">Boundaries</p>
+        <h2 id="not-title">What Gwydion is not.</h2>
+        <ul>
+          <li>Not a social network, and not a general-purpose browser.</li>
+          <li>No infinite scroll, engagement ranking or forced recommendations.</li>
+          <li>No subscription, mandatory cloud account or paid service.</li>
+          <li>Not a wellness app. It makes no health claims, only a quieter way to keep up.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div>
+        <p class="tagline">The world, distilled.</p>
+        <p>Gwydion is an independent open-source project, licensed under MPL-2.0.</p>
+      </div>
+      <nav aria-label="Footer">
+        <ul>
+          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/support/">Support</a></li>
+          <li><a href="https://github.com/wckdboy/gwydion">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Files in site/ that must not be uploaded as public assets (gitignore syntax).
+wrangler.jsonc
+README.md
+.assetsignore
+.wrangler
+node_modules
+.DS_Store
+.gitignore

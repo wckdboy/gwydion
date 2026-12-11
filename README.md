@@ -31,4 +31,4 @@ open Gwydion.xcodeproj             # run the Gwydion scheme on an iOS simulator
 ./.agents/bin/eng verify --profile full   # the full gate, including simulator UI tests
 ```
 
-License: [MPL-2.0](LICENSE). Website: [gwydion.app](https://gwydion.app).
+License: [MPL-2.0](LICENSE). Website: [gwydion.app](https://gwydion.app); its static source and Cloudflare deploy notes are in [`site/`](site/README.md).

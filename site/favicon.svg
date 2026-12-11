@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Gwydion">
+  <rect width="1024" height="1024" rx="224" fill="#29463C"/>
+  <g stroke="#E4E6DD" stroke-width="54" stroke-linecap="round" fill="none">
+    <line x1="512" y1="812" x2="512" y2="612"/>
+    <line x1="512" y1="612" x2="334" y2="444"/>
+    <line x1="512" y1="612" x2="690" y2="444"/>
+    <line x1="334" y1="444" x2="245" y2="240"/>
+    <line x1="334" y1="444" x2="423" y2="240"/>
+    <line x1="690" y1="444" x2="601" y2="240"/>
+    <line x1="690" y1="444" x2="779" y2="240"/>
+  </g>
+  <g fill="#E4E6DD">
+    <circle cx="512" cy="812" r="62"/>
+    <circle cx="245" cy="240" r="46"/>
+    <circle cx="423" cy="240" r="46"/>
+    <circle cx="601" cy="240" r="46"/>
+    <circle cx="779" cy="240" r="46"/>
+    <circle cx="512" cy="612" r="34"/>
+    <circle cx="334" cy="444" r="34"/>
+    <circle cx="690" cy="444" r="34"/>
+  </g>
+</svg>

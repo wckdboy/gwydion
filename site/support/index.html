@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#E4E6DD" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151719" media="(prefers-color-scheme: dark)">
+  <title>Support · Gwydion</title>
+  <meta name="description" content="Help with Gwydion: adding feeds, OPML import and export, finite editions, why images are not shown, deleting your data, and how to get in touch.">
+  <link rel="canonical" href="https://gwydion.app/support/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Gwydion">
+  <meta property="og:url" content="https://gwydion.app/support/">
+  <meta property="og:title" content="Support · Gwydion">
+  <meta property="og:description" content="Answers to common questions about Gwydion, and how to report a bug or a security issue.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/">
+        <img src="/favicon.svg" alt="" width="32" height="32">
+        <span>Gwydion</span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/#edition">Editions</a></li>
+          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/support/" aria-current="page">Support</a></li>
+          <li><a href="https://github.com/wckdboy/gwydion">Source</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <article class="doc">
+      <div class="wrap prose">
+        <p class="eyebrow">Gwydion</p>
+        <h1>Support</h1>
+        <p class="lead">Answers to common questions, and how to reach us.</p>
+        <div class="callout">
+          <p>Gwydion is in development and not yet on the App Store. Answers below describe the current development build and may change before release.</p>
+        </div>
+
+        <h2 id="faq">Frequently asked questions</h2>
+        <div class="faq">
+          <h3 id="add-feeds">How do I add a feed?</h3>
+          <div class="answer">
+            <p>Open <strong>Sources</strong>, tap <strong>Add</strong>, then <strong>Add feed URL</strong>. You can paste the address of a feed itself (RSS 2.0, Atom or JSON Feed), or the address of a website. For a website, Gwydion reads the page and lists the feeds the site advertises in its standard feed links, so you can pick one. Gwydion does not use a third-party discovery service.</p>
+            <p>If a website does not advertise a feed, Gwydion cannot find one for it. Look for an RSS or feed link on the site, or ask the publisher whether they offer one.</p>
+          </div>
+
+          <h3 id="opml">Can I bring my subscriptions from another reader?</h3>
+          <div class="answer">
+            <p>Yes. Most feed readers can export subscriptions as an OPML file. In Gwydion, open <strong>Sources</strong>, tap <strong>Add</strong>, then <strong>Import OPML</strong>, and select the file. Gwydion tells you how many feeds were imported, and how many duplicates or invalid entries were skipped.</p>
+            <p>You can also export your subscriptions at any time with <strong>Export OPML</strong> in the same menu, to keep as a backup or to move to another app.</p>
+          </div>
+
+          <h3 id="edition">What is a finite edition?</h3>
+          <div class="answer">
+            <p>An edition is a snapshot of the items available from your sources at the moment you start it, in chronological order, newest first. It does not grow while you read: new items fetched by a refresh wait for your next edition.</p>
+            <p>You mark each item read, skipped or saved, and you can undo. When every item is handled, Gwydion shows “You’re caught up with this edition.” That means this edition is done, not that everything everywhere has been read. Starting another edition is always your choice.</p>
+          </div>
+
+          <h3 id="images">Why aren’t images shown in articles?</h3>
+          <div class="answer">
+            <p>Loading an image from a website tells that website, and often an advertising or analytics company, that you opened the article, along with your IP address. Many newsletters and feeds include invisible “tracking pixels” for exactly this reason.</p>
+            <p>To protect your privacy, the reader does not load remote images or media, and tells you when an article had some. Use <strong>Open original</strong> to see the full page with its images in your browser.</p>
+          </div>
+
+          <h3 id="partial">Why do some articles only show a summary?</h3>
+          <div class="answer">
+            <p>Some publishers include only a summary in their feed. Gwydion shows what the feed provides and does not try to get around paywalls. Use <strong>Open original</strong> to read the full article on the publisher’s website.</p>
+          </div>
+
+          <h3 id="delete">How do I delete my data?</h3>
+          <div class="answer">
+            <p>All Gwydion data lives on your device; nothing is stored on a server.</p>
+            <ul>
+              <li>To remove a source and everything fetched from it, swipe the source in <strong>Sources</strong> and choose <strong>Remove</strong>.</li>
+              <li>To remove a saved item and its note, swipe it in <strong>Saved</strong> and choose <strong>Remove</strong>.</li>
+              <li>To delete everything, delete the Gwydion app from your device.</li>
+            </ul>
+            <p>See the <a href="/privacy/#deleting">privacy policy</a> for details.</p>
+          </div>
+
+          <h3 id="account">Do I need an account?</h3>
+          <div class="answer">
+            <p>No. Gwydion has no account, no sign-up and no subscription. To try it without adding anything, choose <strong>Load demo feeds</strong> in <strong>Sources</strong>, which adds made-up sample content and makes no network requests.</p>
+          </div>
+
+          <h3 id="social">Does Gwydion support Bluesky, Mastodon, X or Instagram?</h3>
+          <div class="answer">
+            <p>Not yet. Reading your Bluesky and Mastodon timelines is planned. X, Instagram and other closed networks do not offer open feeds; Gwydion will not scrape them into your editions. A separate, isolated way to open their real websites is being explored as an experimental feature.</p>
+          </div>
+        </div>
+
+        <h2 id="contact">Contact</h2>
+        <ul class="link-list">
+          <li><strong>Help and questions:</strong> <a href="mailto:support@gwydion.app">support@gwydion.app</a></li>
+          <li><strong>Bugs and feature requests:</strong> <a href="https://github.com/wckdboy/gwydion/issues">GitHub issues</a></li>
+          <li><strong>Privacy questions:</strong> <a href="mailto:privacy@gwydion.app">privacy@gwydion.app</a></li>
+        </ul>
+        <p class="small muted">When reporting a bug, include your device model, OS version and steps to reproduce. Please do not post private feed addresses, passwords or personal data in a public issue.</p>
+
+        <h2 id="security">Reporting a security issue</h2>
+        <p>Please report security vulnerabilities privately by email to <a href="mailto:security@gwydion.app">security@gwydion.app</a>, not in a public issue. Include a description of the problem and how to reproduce it. We will acknowledge your report and keep you informed as we work on a fix.</p>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div>
+        <p class="tagline">The world, distilled.</p>
+        <p>Gwydion is an independent open-source project, licensed under MPL-2.0.</p>
+      </div>
+      <nav aria-label="Footer">
+        <ul>
+          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/support/" aria-current="page">Support</a></li>
+          <li><a href="https://github.com/wckdboy/gwydion">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
