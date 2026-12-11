@@ -139,3 +139,21 @@ struct HTMLSanitizerTests {
         #expect(result.isLikelyPartial)
     }
 }
+
+@Suite("Sanitizer combined dangerous-tag pass")
+struct SanitizerCombinedPassTests {
+    @Test(arguments: [
+        "<p>ok</p><SCRIPT type='x'>evil()</SCRIPT><style>.a{}</style><iframe src='https://x.example'>frame</iframe>",
+        "<svg><script>evil()</script><circle/></svg><p>ok</p>",
+        "<p>ok</p><script>evil()",
+        "<object data='x'><embed src='y'>evil()</object><p>ok</p>",
+        "<form action='https://x.example'><input name=a>evil()</form><p>ok</p>",
+        "<noscript>evil()</noscript><p>ok</p></script>",
+    ])
+    func removesDangerousContentButKeepsProse(html: String) {
+        let result = HTMLSanitizer.sanitize(html)
+        #expect(!result.plainText.contains("evil"))
+        #expect(result.plainText.contains("ok"))
+        #expect(!result.plainText.contains("<"))
+    }
+}

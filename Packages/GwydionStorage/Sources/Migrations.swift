@@ -158,6 +158,30 @@ public enum GwydionMigrations {
             ALTER TABLE items ADD COLUMN attribution TEXT;
             """
         ),
+        SchemaMigration(
+            version: 3,
+            name: "fts_rowid_addressing",
+            // items_fts.item_id is UNINDEXED, so `DELETE … WHERE item_id = ?` scanned the whole index
+            // (quadratic ingest; issue #10). Rebuild the index with each item's FTS rowid recorded in
+            // items.fts_rowid, and delete by rowid from now on.
+            sql: """
+            ALTER TABLE items ADD COLUMN fts_rowid INTEGER;
+
+            DROP TRIGGER IF EXISTS trg_items_delete_fts;
+            DELETE FROM items_fts;
+            INSERT INTO items_fts (rowid, item_id, title, author, sanitized_body, source_title)
+                SELECT i.rowid, i.id, i.title, COALESCE(i.author, ''), i.sanitized_body, s.title
+                FROM items i JOIN sources s ON s.id = i.source_id;
+            UPDATE items SET fts_rowid = rowid;
+
+            CREATE TRIGGER trg_items_delete_fts
+            AFTER DELETE ON items
+            WHEN OLD.fts_rowid IS NOT NULL
+            BEGIN
+                DELETE FROM items_fts WHERE rowid = OLD.fts_rowid;
+            END;
+            """
+        ),
     ]
 
     public static func apply(to database: SQLiteDatabase, migrations: [SchemaMigration] = all) async throws {

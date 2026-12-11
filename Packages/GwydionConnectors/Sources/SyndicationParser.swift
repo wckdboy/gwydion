@@ -24,44 +24,48 @@ public struct ParsedFeed: Sendable, Equatable {
 }
 
 public enum FeedDateParser {
+    // Formatters are expensive to create; build each configuration once. Each formatter keeps one
+    // fixed configuration and is never mutated after creation; Apple documents (ISO8601)DateFormatter
+    // as thread-safe for parsing under that condition, which is why `nonisolated(unsafe)` is sound.
+    nonisolated(unsafe) private static let isoFractional = iso([.withInternetDateTime, .withFractionalSeconds])
+    nonisolated(unsafe) private static let isoInternet = iso([.withInternetDateTime])
+    nonisolated(unsafe) private static let isoDateOnly = iso([.withFullDate])
+    private static let rfcFormatters: [DateFormatter] = [
+        "EEE, dd MMM yyyy HH:mm:ss Z",
+        "EEE, dd MMM yyyy HH:mm:ss zzz",
+        "EEE, d MMM yyyy HH:mm:ss Z",
+        "EEE, d MMM yyyy HH:mm:ss zzz",
+        "dd MMM yyyy HH:mm:ss Z",
+        "dd MMM yyyy HH:mm:ss zzz",
+        "EEE, dd MMM yyyy HH:mm Z",
+        "yyyy-MM-dd HH:mm:ss Z",
+        "yyyy-MM-dd HH:mm:ss",
+    ].map { format in
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = format
+        return formatter
+    }
+
+    private static func iso(_ options: ISO8601DateFormatter.Options) -> ISO8601DateFormatter {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = options
+        return formatter
+    }
+
     public static func parse(_ raw: String?) -> Date? {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             return nil
         }
-
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = iso.date(from: raw) { return d }
-
-        iso.formatOptions = [.withInternetDateTime]
-        if let d = iso.date(from: raw) { return d }
-
-        let df = DateFormatter()
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.timeZone = TimeZone(secondsFromGMT: 0)
-
-        let formats = [
-            "EEE, dd MMM yyyy HH:mm:ss Z",
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "EEE, d MMM yyyy HH:mm:ss Z",
-            "EEE, d MMM yyyy HH:mm:ss zzz",
-            "dd MMM yyyy HH:mm:ss Z",
-            "dd MMM yyyy HH:mm:ss zzz",
-            "EEE, dd MMM yyyy HH:mm Z",
-            "yyyy-MM-dd HH:mm:ss Z",
-            "yyyy-MM-dd HH:mm:ss",
-        ]
-        for format in formats {
-            df.dateFormat = format
-            if let d = df.date(from: raw) { return d }
+        if let d = isoFractional.date(from: raw) { return d }
+        if let d = isoInternet.date(from: raw) { return d }
+        for formatter in rfcFormatters {
+            if let d = formatter.date(from: raw) { return d }
         }
-
         // Date-only values last: `.withFullDate` also accepts a longer string's date prefix and
         // would silently drop its time of day.
-        if raw.count == 10 {
-            iso.formatOptions = [.withFullDate]
-            if let d = iso.date(from: raw) { return d }
-        }
+        if raw.count == 10, let d = isoDateOnly.date(from: raw) { return d }
         return nil
     }
 }

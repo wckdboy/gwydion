@@ -188,6 +188,11 @@ public actor SQLiteDatabase {
         }
     }
 
+    public func lastInsertRowID() -> Int64 {
+        guard let db else { return 0 }
+        return sqlite3_last_insert_rowid(db)
+    }
+
     public func changes() -> Int {
         guard let db else { return 0 }
         return Int(sqlite3_changes(db))
