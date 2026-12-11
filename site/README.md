@@ -72,8 +72,9 @@ Wrangler is pinned to **4.173.1** (the latest release on npm on 11 December 2026
 
 ## Notes
 
-- HSTS is sent with `includeSubDomains` and a two-year `max-age`, without `preload`. Only keep `includeSubDomains`
-  if every subdomain of `gwydion.app` is served over HTTPS.
+- HSTS is sent for the apex with a two-year `max-age`, without `includeSubDomains` or `preload` (decided
+  2026-12-11, issue #2), so a future subdomain that cannot serve HTTPS is not locked out. The first deploy
+  briefly sent `includeSubDomains`; serving this header again replaces that policy in visitors' browsers.
 - The CSP allows only same-origin styles and images and no scripts. Adding a script, web font, embed or analytics
   would require changing `_headers` and the privacy policy.
 - When the privacy policy changes, update its effective date and add a dated entry to its changelog.

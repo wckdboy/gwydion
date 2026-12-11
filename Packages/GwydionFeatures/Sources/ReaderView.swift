@@ -6,6 +6,9 @@ import SwiftUI
 struct ReaderView: View {
     let model: AppModel
     let itemID: String
+    /// Called after the entry is marked read or skipped (split view uses it to advance).
+    var onHandled: () -> Void = {}
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openURL) private var openURL
     @State private var revealed = false
 
@@ -33,7 +36,7 @@ struct ReaderView: View {
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         #endif
     }
 
@@ -152,18 +155,27 @@ struct ReaderView: View {
                 systemImage: model.isSaved(item.id) ? "bookmark.fill" : "bookmark"
             )
         }
+        .keyboardShortcut("s", modifiers: .command)
         if let entry {
             if entry.completionState == .unread {
                 Button {
-                    Task { await model.setState(.read, itemID: item.id) }
+                    Task {
+                        await model.setState(.read, itemID: item.id)
+                        onHandled()
+                    }
                 } label: {
                     Label(LocalizedStringResource("Mark read", bundle: .module), systemImage: "checkmark")
                 }
+                .keyboardShortcut(.return, modifiers: .command)
                 Button {
-                    Task { await model.setState(.skipped, itemID: item.id) }
+                    Task {
+                        await model.setState(.skipped, itemID: item.id)
+                        onHandled()
+                    }
                 } label: {
                     Label(LocalizedStringResource("Skip", bundle: .module), systemImage: "forward")
                 }
+                .keyboardShortcut(.rightArrow, modifiers: .command)
             } else {
                 Button {
                     Task { await model.reopenAfterUndo(itemID: item.id) }

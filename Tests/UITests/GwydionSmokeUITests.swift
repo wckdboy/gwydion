@@ -25,7 +25,7 @@ final class GwydionSmokeUITests: XCTestCase {
         XCTAssertTrue(begin.waitForExistence(timeout: 10))
         begin.tap()
 
-        let entries = app.buttons.matching(identifier: "edition-entry")
+        let entries = app.descendants(matching: .any).matching(identifier: "edition-entry")
         XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(
             label("Edition progress: 0 of 6 handled").waitForExistence(timeout: 5),
@@ -38,8 +38,16 @@ final class GwydionSmokeUITests: XCTestCase {
         XCTAssertTrue(markRead.waitForExistence(timeout: 5))
         snapshot("03-reader")
         markRead.tap()
-        XCTAssertTrue(app.buttons["Read · Undo"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(app.buttons["Read · Undo"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        } else {
+            // Split view: the reader advances to the next unread entry of the edition.
+            let next = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Freezing a chronological edition snapshot")).firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 5))
+            XCTAssertTrue(label("Edition progress: 1 of 6 handled").waitForExistence(timeout: 5))
+            snapshot("03b-split-advanced")
+        }
 
         // Skip every remaining entry (chronological demo order) with the trailing swipe action.
         let remaining = [
@@ -61,7 +69,7 @@ final class GwydionSmokeUITests: XCTestCase {
             }
             XCTAssertTrue(row.isHittable, "Row not reachable: \(title)")
             row.swipeLeft()
-            let skip = app.buttons["Skip"]
+            let skip = app.buttons.matching(identifier: "row-skip").firstMatch
             XCTAssertTrue(skip.waitForExistence(timeout: 3), "Skip action did not appear for: \(title)")
             skip.tap()
             // Completing the edition re-lays out the list, so only intermediate rows are checked;

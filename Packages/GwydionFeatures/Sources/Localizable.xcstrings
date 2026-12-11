@@ -1707,6 +1707,17 @@
         }
       }
     },
+    "Select an item to read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vælg et element at læse"
+          }
+        }
+      }
+    },
     "Serif article text" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2102,6 +2113,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du er igennem denne udgave."
+          }
+        }
+      }
+    },
+    "Your edition stays in order on the left. Nothing new is added while you read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din udgave står i rækkefølge til venstre. Der kommer intet nyt til, mens du læser."
           }
         }
       }
