@@ -92,14 +92,14 @@ public enum HTTPStatusMapper {
         case 403:
             throw GwydionError.forbidden
         case 404, 410:
-            throw GwydionError.notFound("HTTP \(response.statusCode) for \(response.finalURL.absoluteString)")
+            throw GwydionError.notFound(String(localized: "HTTP \(response.statusCode) for \(response.finalURL.absoluteString)", bundle: .module))
         case 429:
             let retryAfter = RetryAfterParser.parse(response.headerValue(for: "Retry-After"), now: now)
             throw GwydionError.rateLimited(retryAfter: retryAfter)
         case 500...599:
-            throw GwydionError.transient("Server error HTTP \(response.statusCode)")
+            throw GwydionError.transient(String(localized: "Server error HTTP \(response.statusCode)", bundle: .module))
         default:
-            throw GwydionError.transient("Unexpected HTTP status \(response.statusCode)")
+            throw GwydionError.transient(String(localized: "Unexpected HTTP status \(response.statusCode)", bundle: .module))
         }
     }
 }
@@ -128,7 +128,7 @@ public final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate,
         defer { lock.unlock() }
         redirectCount += 1
         if redirectCount > maxRedirects {
-            let err = GwydionError.unsafeURL("Exceeded maximum redirect count (\(maxRedirects)).")
+            let err = GwydionError.unsafeURL(String(localized: "Exceeded maximum redirect count (\(maxRedirects)).", bundle: .module))
             blockedError = err
             return .failure(err)
         }
@@ -154,7 +154,7 @@ public final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate,
     ) {
         guard let targetURL = request.url else {
             lock.lock()
-            blockedError = .unsafeURL("Redirect missing destination URL.")
+            blockedError = .unsafeURL(String(localized: "Redirect missing destination URL.", bundle: .module))
             lock.unlock()
             completionHandler(nil)
             return
@@ -213,7 +213,7 @@ public final class URLSessionHTTPClient: HTTPClient, Sendable {
                 throw redirectError
             }
             guard let httpResponse = rawResponse as? HTTPURLResponse else {
-                throw GwydionError.malformed("Non-HTTP response received.")
+                throw GwydionError.malformed(String(localized: "Non-HTTP response received.", bundle: .module))
             }
 
             if httpResponse.expectedContentLength > Int64(request.maxResponseBytes) {
@@ -254,7 +254,7 @@ public final class URLSessionHTTPClient: HTTPClient, Sendable {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .cannotFindHost:
                 throw GwydionError.offline
             case .timedOut:
-                throw GwydionError.transient("Request timed out.")
+                throw GwydionError.transient(String(localized: "Request timed out.", bundle: .module))
             default:
                 throw GwydionError.transient(urlError.localizedDescription)
             }

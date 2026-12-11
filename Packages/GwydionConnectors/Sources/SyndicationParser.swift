@@ -156,10 +156,10 @@ public enum SyndicationParser {
         do {
             doc = try JSONDecoder().decode(JSONFeedDocument.self, from: data)
         } catch {
-            throw GwydionError.malformed("Invalid JSON Feed payload: \(error.localizedDescription)")
+            throw GwydionError.malformed(String(localized: "Invalid JSON Feed payload: \(error.localizedDescription)", bundle: .module))
         }
         guard doc.version.lowercased().contains("jsonfeed.org/version/") else {
-            throw GwydionError.malformed("Unsupported JSON Feed version '\(doc.version)'.")
+            throw GwydionError.malformed(String(localized: "Unsupported JSON Feed version '\(doc.version)'.", bundle: .module))
         }
 
         var warnings: [String] = []
@@ -253,7 +253,7 @@ public enum SyndicationParser {
     ) throws -> ParsedFeed {
         // Reject explicit DOCTYPE ENTITY declarations defensively in addition to disabling external entities.
         if XMLSafety.declaresEntities(data) {
-            throw GwydionError.malformed("XML entity declarations (<!ENTITY>) are rejected for security.")
+            throw GwydionError.malformed(String(localized: "XML entity declarations (<!ENTITY>) are rejected for security.", bundle: .module))
         }
 
         let delegate = XMLFeedParserDelegate()
@@ -263,7 +263,7 @@ public enum SyndicationParser {
         parser.delegate = delegate
 
         guard parser.parse(), delegate.format != .unknown else {
-            let reason = parser.parserError?.localizedDescription ?? "Unrecognized XML syndication document."
+            let reason = parser.parserError?.localizedDescription ?? String(localized: "Unrecognized XML syndication document.", bundle: .module)
             throw GwydionError.malformed(reason)
         }
 

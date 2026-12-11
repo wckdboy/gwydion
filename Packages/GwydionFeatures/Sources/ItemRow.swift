@@ -9,24 +9,11 @@ struct ItemRow: View {
     var state: EditionEntryState?
     var isSaved = false
     var filterExplanation: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: GwydionSpacing.xs) {
-            HStack(spacing: GwydionSpacing.xs) {
-                SourceGlyph(title: sourceTitle)
-                Text(sourceTitle)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(GwydionColor.ink)
-                    .lineLimit(1)
-                if let author = item.author {
-                    Text(verbatim: "· \(author)")
-                        .font(.footnote)
-                        .foregroundStyle(GwydionColor.muted)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: GwydionSpacing.xs)
-                Timestamp(date: item.publishedAt, isFallback: item.publishedAtFallback)
-            }
+            metadata
             if let attribution = item.attribution {
                 Label { Text(verbatim: attribution) } icon: { Image(systemName: "arrow.2.squarepath") }
                     .font(.caption)
@@ -60,12 +47,64 @@ struct ItemRow: View {
                 }
                 if isSaved { StatusLabel(Text("Saved", bundle: .module), systemImage: "bookmark.fill", tone: .positive) }
                 if let filterExplanation {
-                    StatusLabel(Text(verbatim: filterExplanation), systemImage: "line.3.horizontal.decrease.circle", tone: .caution)
+                    StatusLabel(Self.reasonText(filterExplanation), systemImage: "line.3.horizontal.decrease.circle", tone: .caution)
                 }
             }
         }
         .padding(.vertical, GwydionSpacing.xs)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Source, author and time. At accessibility text sizes they stack so neither the source nor the
+    /// author is truncated to a few letters; otherwise they share one line.
+    @ViewBuilder
+    private var metadata: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: GwydionSpacing.xs) {
+                HStack(spacing: GwydionSpacing.xs) {
+                    SourceGlyph(title: sourceTitle)
+                    sourceLabel.fixedSize(horizontal: false, vertical: true)
+                }
+                if let author = item.author { authorLabel(author).fixedSize(horizontal: false, vertical: true) }
+                Timestamp(date: item.publishedAt, isFallback: item.publishedAtFallback)
+            }
+        } else {
+            HStack(spacing: GwydionSpacing.xs) {
+                SourceGlyph(title: sourceTitle)
+                sourceLabel.lineLimit(1)
+                if let author = item.author {
+                    // A separate separator keeps it between source and author in right-to-left layouts;
+                    // inside the (often left-to-right) author string it would land on the wrong side.
+                    Text(verbatim: "·")
+                        .font(.footnote)
+                        .foregroundStyle(GwydionColor.muted)
+                        .accessibilityHidden(true)
+                    authorLabel(author).lineLimit(1)
+                }
+                Spacer(minLength: GwydionSpacing.xs)
+                Timestamp(date: item.publishedAt, isFallback: item.publishedAtFallback)
+            }
+        }
+    }
+
+    private var sourceLabel: some View {
+        Text(verbatim: sourceTitle)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(GwydionColor.ink)
+    }
+
+    private func authorLabel(_ author: String) -> some View {
+        Text(verbatim: author)
+            .font(.footnote)
+            .foregroundStyle(GwydionColor.muted)
+    }
+
+    /// Localizes a stored `FilterReason` at display time; unknown or legacy text is shown verbatim.
+    static func reasonText(_ storedValue: String) -> Text {
+        switch FilterReason(storedValue: storedValue) {
+        case let .mutedKeyword(keyword): return Text("Matches muted keyword “\(keyword)”", bundle: .module)
+        case let .unrecognized(text): return Text(verbatim: text)
+        }
     }
 
     private var headline: some View {

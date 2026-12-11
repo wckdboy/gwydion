@@ -88,13 +88,13 @@ public struct MastodonClient: Sendable {
         }
         if !text.contains("://") { text = "https://" + text }
         guard let parsed = URL(string: text), let host = parsed.host, !host.isEmpty else {
-            throw GwydionError.unsafeURL("Enter a server name such as mastodon.social.")
+            throw GwydionError.unsafeURL(String(localized: "Enter a server name such as mastodon.social.", bundle: .module))
         }
         var components = URLComponents()
         components.scheme = "https"
         components.host = host.lowercased()
         components.port = parsed.port
-        guard let url = components.url else { throw GwydionError.unsafeURL("Invalid server name.") }
+        guard let url = components.url else { throw GwydionError.unsafeURL(String(localized: "Invalid server name.", bundle: .module)) }
         return try URLValidator.validateFetchURL(url)
     }
 
@@ -104,11 +104,17 @@ public struct MastodonClient: Sendable {
         return decoder
     }
 
-    private func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse, context: String) throws -> T {
+    /// `failure` is a whole localized sentence per call site, so translators never see an English
+    /// fragment such as "token" spliced into a translated frame.
+    private func decode<T: Decodable>(
+        _ type: T.Type,
+        from response: HTTPResponse,
+        failure: @autoclosure () -> String
+    ) throws -> T {
         do {
             return try Self.decoder().decode(type, from: response.body)
         } catch {
-            throw GwydionError.malformed("Unexpected \(context) response from the server.")
+            throw GwydionError.malformed(failure())
         }
     }
 
@@ -131,7 +137,11 @@ public struct MastodonClient: Sendable {
                 body: body
             )
         )
-        let decoded = try decode(Response.self, from: response, context: "app registration")
+        let decoded = try decode(
+            Response.self,
+            from: response,
+            failure: String(localized: "Unexpected app registration response from the server.", bundle: .module)
+        )
         return MastodonAppRegistration(clientID: decoded.clientId, clientSecret: decoded.clientSecret)
     }
 
@@ -177,8 +187,12 @@ public struct MastodonClient: Sendable {
                 ])
             )
         )
-        let token = try decode(Response.self, from: response, context: "token")
-        guard !token.accessToken.isEmpty else { throw GwydionError.malformed("Empty access token.") }
+        let token = try decode(
+            Response.self,
+            from: response,
+            failure: String(localized: "Unexpected token response from the server.", bundle: .module)
+        )
+        guard !token.accessToken.isEmpty else { throw GwydionError.malformed(String(localized: "Empty access token.", bundle: .module)) }
         return token.accessToken
     }
 
@@ -189,7 +203,11 @@ public struct MastodonClient: Sendable {
                 headers: ["Authorization": "Bearer \(token)", "Accept": "application/json"]
             )
         )
-        return try decode(MastodonAccountInfo.self, from: response, context: "account")
+        return try decode(
+            MastodonAccountInfo.self,
+            from: response,
+            failure: String(localized: "Unexpected account response from the server.", bundle: .module)
+        )
     }
 
     /// Best effort: account removal proceeds locally even if the server is unreachable.
@@ -224,9 +242,13 @@ public struct MastodonClient: Sendable {
             )
         )
         if response.statusCode == 206 {
-            throw GwydionError.transient("Your Mastodon home timeline is being rebuilt by the server. Try again shortly.")
+            throw GwydionError.transient(String(localized: "Your Mastodon home timeline is being rebuilt by the server. Try again shortly.", bundle: .module))
         }
-        return try decode([MastodonStatus].self, from: response, context: "timeline")
+        return try decode(
+            [MastodonStatus].self,
+            from: response,
+            failure: String(localized: "Unexpected timeline response from the server.", bundle: .module)
+        )
     }
 
     /// Mastodon IDs are opaque strings; newer IDs sort by length, then lexically (API guidelines).

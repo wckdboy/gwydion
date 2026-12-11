@@ -34,6 +34,39 @@
         }
       }
     },
+    "Embedded credentials in URL are not permitted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlejrede loginoplysninger i URL'en er ikke tilladt."
+          }
+        }
+      }
+    },
+    "External link must include a host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksterne links skal indeholde en vært."
+          }
+        }
+      }
+    },
+    "External links must use http or https." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksterne links skal bruge http eller https."
+          }
+        }
+      }
+    },
     "Local storage error: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -56,6 +89,17 @@
         }
       }
     },
+    "Missing URL scheme." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL'en mangler et skema."
+          }
+        }
+      }
+    },
     "No network connection available." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63,6 +107,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingen netværksforbindelse."
+          }
+        }
+      }
+    },
+    "Private or local network host '%@' is blocked by default." : {
+      "comment" : "Argument: host name or IP address.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Værten '%@' på et privat eller lokalt netværk er blokeret som standard."
           }
         }
       }
@@ -119,6 +175,18 @@
         }
       }
     },
+    "Scheme '%@' is not permitted for feed fetching." : {
+      "comment" : "Argument: URL scheme, e.g. “ftp”.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skemaet '%@' er ikke tilladt til hentning af feeds."
+          }
+        }
+      }
+    },
     "Source rate limited." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -149,6 +217,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Midlertidig fejl: %@"
+          }
+        }
+      }
+    },
+    "URL must include a valid host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL'en skal indeholde en gyldig vært."
+          }
+        }
+      }
+    },
+    "Unable to normalize URL." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL'en kunne ikke normaliseres."
           }
         }
       }

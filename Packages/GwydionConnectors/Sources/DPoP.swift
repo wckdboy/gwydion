@@ -32,7 +32,7 @@ public struct DPoPSigner: Sendable {
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         components?.query = nil
         components?.fragment = nil
-        guard let htu = components?.url?.absoluteString else { throw GwydionError.malformed("Invalid DPoP target URL.") }
+        guard let htu = components?.url?.absoluteString else { throw GwydionError.malformed(String(localized: "Invalid DPoP target URL.", bundle: .module)) }
 
         var payload: [String: Any] = [
             "jti": OAuthSupport.randomToken(byteCount: 16),

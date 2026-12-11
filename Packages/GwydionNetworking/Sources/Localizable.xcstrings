@@ -1,0 +1,87 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Exceeded maximum redirect count (%lld)." : {
+      "comment" : "Argument: maximum number of redirects.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det maksimale antal omdirigeringer (%lld) blev overskredet."
+          }
+        }
+      }
+    },
+    "HTTP %lld for %@" : {
+      "comment" : "Arguments: HTTP status code, then the requested URL.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTP %lld for %@"
+          }
+        }
+      }
+    },
+    "Non-HTTP response received." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der blev modtaget et svar, som ikke er HTTP."
+          }
+        }
+      }
+    },
+    "Redirect missing destination URL." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omdirigeringen mangler en destinations-URL."
+          }
+        }
+      }
+    },
+    "Request timed out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmodningen fik timeout."
+          }
+        }
+      }
+    },
+    "Server error HTTP %lld" : {
+      "comment" : "Argument: HTTP status code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverfejl HTTP %lld"
+          }
+        }
+      }
+    },
+    "Unexpected HTTP status %lld" : {
+      "comment" : "Argument: HTTP status code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uventet HTTP-status %lld"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

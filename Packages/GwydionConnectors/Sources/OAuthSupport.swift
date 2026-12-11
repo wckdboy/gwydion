@@ -32,20 +32,20 @@ public enum OAuthSupport {
     ) throws -> String {
         guard callback.scheme?.lowercased() == callbackScheme,
               let components = URLComponents(url: callback, resolvingAgainstBaseURL: false)
-        else { throw GwydionError.malformed("Unexpected sign-in callback.") }
+        else { throw GwydionError.malformed(String(localized: "Unexpected sign-in callback.", bundle: .module)) }
         let path = (components.host.map { "/" + $0 } ?? "") + components.path
-        guard path == expectedPath else { throw GwydionError.malformed("Unexpected sign-in callback path.") }
+        guard path == expectedPath else { throw GwydionError.malformed(String(localized: "Unexpected sign-in callback path.", bundle: .module)) }
         let items = components.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         if let error = value("error") {
             if error == "access_denied" { throw GwydionError.unauthorized }
-            throw GwydionError.malformed("Sign-in failed: \(error)")
+            throw GwydionError.malformed(String(localized: "Sign-in failed: \(error)", bundle: .module))
         }
         guard let state = value("state"), state == expectedState else {
-            throw GwydionError.malformed("Sign-in state did not match; the request was discarded.")
+            throw GwydionError.malformed(String(localized: "Sign-in state did not match; the request was discarded.", bundle: .module))
         }
         guard let code = value("code"), !code.isEmpty else {
-            throw GwydionError.malformed("Sign-in returned no authorization code.")
+            throw GwydionError.malformed(String(localized: "Sign-in returned no authorization code.", bundle: .module))
         }
         return code
     }
