@@ -199,7 +199,7 @@ struct TodayView: View {
     @ViewBuilder
     private func entryRow(_ entry: EditionEntry) -> some View {
         if let item = model.itemsByID[entry.itemID] {
-            ItemLink(itemID: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
+            SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
                 ItemRow(
                     item: item,
                     sourceTitle: model.source(for: item)?.title ?? "",
@@ -258,7 +258,7 @@ struct TodayView: View {
                 )
             }
             ForEach(model.allItems) { item in
-                ItemLink(itemID: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
+                SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
                     ItemRow(item: item, sourceTitle: model.source(for: item)?.title ?? "", isSaved: model.isSaved(item.id))
                 }
             }
@@ -281,7 +281,7 @@ struct TodayView: View {
             ForEach(filtered) { entry in
                 if let item = model.itemsByID[entry.itemID] {
                     VStack(alignment: .leading) {
-                        ItemLink(itemID: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
+                        SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
                             ItemRow(
                                 item: item,
                                 sourceTitle: model.source(for: item)?.title ?? "",
@@ -380,23 +380,6 @@ struct OnboardingView: View {
             .padding(GwydionSpacing.l)
             .frame(maxWidth: GwydionSpacing.readableWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
-        }
-    }
-}
-
-/// Opens an item: a pushed reader on compact widths, or the list selection (driving the detail
-/// column) in the regular-width split view, where value links have no navigation destination.
-private struct ItemLink<Label: View>: View {
-    let itemID: String
-    let isSplit: Bool
-    var isSelected = false
-    @ViewBuilder var label: Label
-
-    var body: some View {
-        if isSplit {
-            label.tag(itemID).environment(\.gwydionOnAccent, isSelected)
-        } else {
-            NavigationLink(value: itemID) { label }
         }
     }
 }

@@ -9,25 +9,52 @@ struct SearchView: View {
     @State private var results: [SearchResult] = []
     @State private var searchedQuery = ""
 
+    @State private var selection: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     var body: some View {
-        NavigationStack {
-            content
-                .background(GwydionColor.canvas)
-                .navigationTitle(Text("Search", bundle: .module))
-                .navigationDestination(for: String.self) { itemID in
-                    ReaderView(model: model, itemID: itemID)
+        if sizeClass == .regular {
+            NavigationSplitView {
+                searchColumn
+                    .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 520)
+            } detail: {
+                NavigationStack {
+                    if let selection {
+                        ReaderView(model: model, itemID: selection).id(selection)
+                    } else {
+                        SplitDetailPlaceholder(
+                            title: Text("Select a result to read", bundle: .module),
+                            message: Text("Results come from articles stored on this device.", bundle: .module),
+                            systemImage: "doc.text.magnifyingglass"
+                        )
+                    }
                 }
-                .searchable(text: $query, prompt: Text("Titles, authors and text", bundle: .module))
-                .task(id: query) {
-                    try? await Task.sleep(for: .milliseconds(200))
-                    guard !Task.isCancelled else { return }
-                    let current = query
-                    let found = await model.search(current)
-                    guard !Task.isCancelled else { return }
-                    results = found
-                    searchedQuery = current
-                }
+            }
+        } else {
+            NavigationStack {
+                searchColumn
+                    .navigationDestination(for: String.self) { itemID in
+                        ReaderView(model: model, itemID: itemID)
+                    }
+            }
         }
+    }
+
+    private var searchColumn: some View {
+        content
+            .background(GwydionColor.canvas)
+            .navigationTitle(Text("Search", bundle: .module))
+            .searchable(text: $query, prompt: Text("Titles, authors and text", bundle: .module))
+            .task(id: query) {
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled else { return }
+                let current = query
+                let found = await model.search(current)
+                guard !Task.isCancelled else { return }
+                results = found
+                searchedQuery = current
+                if let selection, !found.contains(where: { $0.item.id == selection }) { self.selection = nil }
+            }
     }
 
     @ViewBuilder
@@ -41,23 +68,44 @@ struct SearchView: View {
         } else if results.isEmpty && searchedQuery == query {
             ContentUnavailableView.search(text: query)
         } else {
-            List(results) { result in
-                NavigationLink(value: result.item.id) {
-                    VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
-                        Text(result.item.title).font(.headline).foregroundStyle(GwydionColor.ink)
-                        Text(result.snippet).font(.subheadline).foregroundStyle(GwydionColor.muted).lineLimit(3)
-                        HStack {
-                            Text(result.sourceTitle)
-                            Text(result.item.publishedAt, format: .dateTime.year().month().day())
-                        }
-                        .font(.footnote)
-                        .foregroundStyle(GwydionColor.muted)
+            List(selection: sizeClass == .regular ? $selection : nil) {
+                ForEach(results) { result in
+                    SelectableLink(value: result.item.id, isSplit: sizeClass == .regular, isSelected: selection == result.item.id) {
+                        SearchResultRow(result: result)
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
             .scrollContentBackground(.hidden)
             .readableColumn()
         }
+    }
+}
+
+/// One search hit. Title-less social posts lead with the matching snippet instead of an empty
+/// headline; colours follow the on-accent flag when the row is selected in a split view.
+struct SearchResultRow: View {
+    let result: SearchResult
+    @Environment(\.gwydionOnAccent) private var onAccent
+
+    private var ink: Color { onAccent ? GwydionColor.canvas : GwydionColor.ink }
+    private var muted: Color { onAccent ? GwydionColor.canvas.opacity(0.85) : GwydionColor.muted }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
+            if result.item.title.isEmpty {
+                Text(verbatim: result.snippet).font(.body).foregroundStyle(ink).lineLimit(4)
+            } else {
+                Text(verbatim: result.item.title).font(.headline).foregroundStyle(ink)
+                Text(verbatim: result.snippet).font(.subheadline).foregroundStyle(muted).lineLimit(3)
+            }
+            HStack {
+                Text(verbatim: result.item.author.map { "\(result.sourceTitle) · \($0)" } ?? result.sourceTitle)
+                    .lineLimit(1)
+                Text(result.item.publishedAt, format: .dateTime.year().month().day())
+            }
+            .font(.footnote)
+            .foregroundStyle(muted)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

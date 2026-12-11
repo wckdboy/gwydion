@@ -6,44 +6,71 @@ struct SavedView: View {
     @Bindable var model: AppModel
     @State private var export: ExportDocument?
     @State private var exportName = ""
+    @State private var selection: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// Default export file name (without extension); localized, as the user sees it in Files.
     private var exportBaseName: String { String(localized: "Gwydion Saved", bundle: .module) }
 
     var body: some View {
-        NavigationStack {
-            content
-                .background(GwydionColor.canvas)
-                .navigationTitle(Text("Saved", bundle: .module))
-                .navigationDestination(for: Bookmark.self) { bookmark in
-                    BookmarkDetailView(model: model, bookmark: bookmark)
-                }
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu {
-                            Button(LocalizedStringResource("Export as JSON", bundle: .module), systemImage: "curlybraces") {
-                                if let data = try? model.exportBookmarksJSON() {
-                                    exportName = exportBaseName + ".json"
-                                    export = ExportDocument(data: data, contentType: .json)
-                                }
-                            }
-                            Button(LocalizedStringResource("Export as Markdown", bundle: .module), systemImage: "doc.plaintext") {
-                                exportName = exportBaseName + ".md"
-                                export = ExportDocument(data: Data(model.exportBookmarksMarkdown().utf8), contentType: .markdownText)
-                            }
-                        } label: {
-                            Label(LocalizedStringResource("Export", bundle: .module), systemImage: "square.and.arrow.up")
-                        }
-                        .disabled(model.bookmarks.isEmpty)
+        if sizeClass == .regular {
+            NavigationSplitView {
+                savedColumn
+                    .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 500)
+            } detail: {
+                NavigationStack {
+                    if let selection, let bookmark = model.bookmarks.first(where: { $0.id == selection }) {
+                        BookmarkDetailView(model: model, bookmark: bookmark).id(bookmark.id)
+                    } else {
+                        SplitDetailPlaceholder(
+                            title: Text("Select a saved item", bundle: .module),
+                            message: Text("Your notes and tags appear here. Everything stays on this device.", bundle: .module),
+                            systemImage: "bookmark"
+                        )
                     }
                 }
-                .fileExporter(
-                    isPresented: Binding(get: { export != nil }, set: { if !$0 { export = nil } }),
-                    document: export,
-                    contentType: export?.contentType ?? .json,
-                    defaultFilename: exportName
-                ) { _ in export = nil }
+            }
+        } else {
+            NavigationStack {
+                savedColumn
+                    .navigationDestination(for: String.self) { id in
+                        if let bookmark = model.bookmarks.first(where: { $0.id == id }) {
+                            BookmarkDetailView(model: model, bookmark: bookmark)
+                        }
+                    }
+            }
         }
+    }
+
+    private var savedColumn: some View {
+        content
+            .background(GwydionColor.canvas)
+            .navigationTitle(Text("Saved", bundle: .module))
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button(LocalizedStringResource("Export as JSON", bundle: .module), systemImage: "curlybraces") {
+                            if let data = try? model.exportBookmarksJSON() {
+                                exportName = exportBaseName + ".json"
+                                export = ExportDocument(data: data, contentType: .json)
+                            }
+                        }
+                        Button(LocalizedStringResource("Export as Markdown", bundle: .module), systemImage: "doc.plaintext") {
+                            exportName = exportBaseName + ".md"
+                            export = ExportDocument(data: Data(model.exportBookmarksMarkdown().utf8), contentType: .markdownText)
+                        }
+                    } label: {
+                        Label(LocalizedStringResource("Export", bundle: .module), systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(model.bookmarks.isEmpty)
+                }
+            }
+            .fileExporter(
+                isPresented: Binding(get: { export != nil }, set: { if !$0 { export = nil } }),
+                document: export,
+                contentType: export?.contentType ?? .json,
+                defaultFilename: exportName
+            ) { _ in export = nil }
     }
 
     @ViewBuilder
@@ -55,21 +82,10 @@ struct SavedView: View {
                 systemImage: "bookmark"
             )
         } else {
-            List {
+            List(selection: sizeClass == .regular ? $selection : nil) {
                 ForEach(model.bookmarks) { bookmark in
-                    NavigationLink(value: bookmark) {
-                        VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
-                            Text(bookmark.title).font(.headline).foregroundStyle(GwydionColor.ink)
-                            Text(verbatim: "\(bookmark.sourceTitle) · \(bookmark.savedAt.formatted(date: .abbreviated, time: .omitted))")
-                                .font(.footnote)
-                                .foregroundStyle(GwydionColor.muted)
-                            if !bookmark.notes.isEmpty {
-                                Text(bookmark.notes).font(.subheadline).lineLimit(2).foregroundStyle(GwydionColor.muted)
-                            }
-                            if bookmark.itemID == nil {
-                                StatusLabel(Text("Original item no longer cached; link kept", bundle: .module), systemImage: "link")
-                            }
-                        }
+                    SelectableLink(value: bookmark.id, isSplit: sizeClass == .regular, isSelected: selection == bookmark.id) {
+                        SavedRow(bookmark: bookmark)
                     }
                     .swipeActions {
                         Button(LocalizedStringResource("Remove", bundle: .module), systemImage: "trash", role: .destructive) {
@@ -127,6 +143,30 @@ struct BookmarkDetailView: View {
             draft.tags = tagText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             let updated = draft
             Task { await model.updateBookmark(updated) }
+        }
+    }
+}
+
+/// One saved item; colours follow the on-accent flag when selected in a split view.
+struct SavedRow: View {
+    let bookmark: Bookmark
+    @Environment(\.gwydionOnAccent) private var onAccent
+
+    private var ink: Color { onAccent ? GwydionColor.canvas : GwydionColor.ink }
+    private var muted: Color { onAccent ? GwydionColor.canvas.opacity(0.85) : GwydionColor.muted }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
+            Text(verbatim: bookmark.title).font(.headline).foregroundStyle(ink)
+            Text(verbatim: "\(bookmark.sourceTitle) · \(bookmark.savedAt.formatted(date: .abbreviated, time: .omitted))")
+                .font(.footnote)
+                .foregroundStyle(muted)
+            if !bookmark.notes.isEmpty {
+                Text(verbatim: bookmark.notes).font(.subheadline).lineLimit(2).foregroundStyle(muted)
+            }
+            if bookmark.itemID == nil {
+                StatusLabel(Text("Original item no longer cached; link kept", bundle: .module), systemImage: "link")
+            }
         }
     }
 }

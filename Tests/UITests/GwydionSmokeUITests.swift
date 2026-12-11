@@ -93,8 +93,14 @@ final class GwydionSmokeUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("finite")
-        XCTAssertTrue(app.staticTexts["Why Finite Editions Restore Reading Closure"].waitForExistence(timeout: 5))
+        let hit = app.staticTexts["Why Finite Editions Restore Reading Closure"]
+        XCTAssertTrue(hit.waitForExistence(timeout: 5))
         snapshot("06-search")
+        // Opening a result: pushed reader on iPhone, detail column on iPad.
+        hit.tap()
+        let body = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "When new articles arrive during a reading session")).firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        snapshot("06b-search-result")
     }
 
     /// The connect-account sheet opens, rejects a private-network server locally (no request is

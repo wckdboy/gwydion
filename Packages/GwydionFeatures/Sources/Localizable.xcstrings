@@ -1594,6 +1594,17 @@
         }
       }
     },
+    "Results come from articles stored on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultaterne kommer fra artikler, der er gemt på denne enhed."
+          }
+        }
+      }
+    },
     "Resume" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1691,6 +1702,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Søger i cachelagrede artikler på denne enhed – også offline."
+          }
+        }
+      }
+    },
+    "Select a result to read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vælg et resultat at læse"
+          }
+        }
+      }
+    },
+    "Select a saved item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vælg et gemt element"
           }
         }
       }
@@ -2112,6 +2145,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Din udgave står i rækkefølge til venstre. Der kommer intet nyt til, mens du læser."
+          }
+        }
+      }
+    },
+    "Your notes and tags appear here. Everything stays on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine noter og mærker vises her. Alt bliver på denne enhed."
           }
         }
       }
