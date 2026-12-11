@@ -33,18 +33,26 @@ public enum HTMLSanitizer {
         var working = rawHTML
 
         // 1. Remove dangerous element blocks and their inner payloads completely.
-        for tag in dangerousBlockTags {
-            working = replacingRegex(
-                pattern: "<\(tag)\\b[^>]*>[\\s\\S]*?</\(tag)>",
-                in: working,
-                with: " "
-            )
-            working = replacingRegex(
-                pattern: "<\(tag)\\b[^>]*/?>",
-                in: working,
-                with: " "
-            )
-        }
+        // One pass per shape for all dangerous tags (was two passes per tag). The backreference makes each block
+        // end at its own closing tag; unclosed or self-closing tags are removed by the second pass.
+        let alternation = dangerousBlockTags.joined(separator: "|")
+        working = replacingRegex(
+            pattern: "<(\(alternation))\\b[^>]*>[\\s\\S]*?</\\1\\s*>",
+            in: working,
+            with: " "
+        )
+        // An unclosed raw-text element swallows the rest of the document in a browser; drop it too,
+        // so script or style source never surfaces as reader text.
+        working = replacingRegex(
+            pattern: "<(?:script|style|noscript|iframe)\\b[^>]*>[\\s\\S]*$",
+            in: working,
+            with: " "
+        )
+        working = replacingRegex(
+            pattern: "</?(?:\(alternation))\\b[^>]*/?>",
+            in: working,
+            with: " "
+        )
 
         // 2. Remove HTML comments.
         working = replacingRegex(pattern: "<!--[\\s\\S]*?-->", in: working, with: "")
@@ -143,8 +151,12 @@ public enum HTMLSanitizer {
         return prefix + "…"
     }
 
+    /// Compiled once per pattern (the pattern set is small and fixed); `NSRegularExpression` is
+    /// immutable and safe to share across threads for matching.
+    private static let regexCache = RegexCache()
+
     private static func replacingRegex(pattern: String, in text: String, with replacement: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+        guard let regex = regexCache.regex(pattern) else {
             return text
         }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
@@ -152,7 +164,7 @@ public enum HTMLSanitizer {
     }
 
     private static func matchesRegex(pattern: String, in text: String) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+        guard let regex = regexCache.regex(pattern) else {
             return []
         }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
@@ -211,5 +223,19 @@ public enum HTMLSanitizer {
             return String(Character(scalar))
         }
         return namedEntities[String(name)]
+    }
+}
+
+private final class RegexCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var compiled: [String: NSRegularExpression] = [:]
+
+    func regex(_ pattern: String) -> NSRegularExpression? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let regex = compiled[pattern] { return regex }
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        compiled[pattern] = regex
+        return regex
     }
 }
