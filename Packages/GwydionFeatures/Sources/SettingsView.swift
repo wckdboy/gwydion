@@ -1,0 +1,76 @@
+import GwydionDesignSystem
+import SwiftUI
+
+struct SettingsView: View {
+    @Bindable var preferences: ReadingPreferences
+    @Environment(\.dismiss) private var dismiss
+    @State private var newKeyword = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Stepper(value: $preferences.itemBudget, in: 0...500, step: 10) {
+                        LabeledContent {
+                            preferences.itemBudget == 0 ? Text("No limit", bundle: .module) : Text(preferences.itemBudget, format: .number)
+                        } label: {
+                            Text("Items per edition", bundle: .module)
+                        }
+                    }
+                    Stepper(value: $preferences.windowDays, in: 0...30) {
+                        LabeledContent {
+                            preferences.windowDays == 0
+                                ? Text("No limit", bundle: .module)
+                                : Text("\(preferences.windowDays) days", bundle: .module)
+                        } label: {
+                            Text("Reading window", bundle: .module)
+                        }
+                    }
+                } header: {
+                    Text("Editions", bundle: .module)
+                } footer: {
+                    Text("Applies to the next edition you start. Items left out are counted and stay available in All.", bundle: .module)
+                }
+                Section {
+                    Toggle(LocalizedStringResource("Serif article text", bundle: .module), isOn: $preferences.useSerifBody)
+                } header: {
+                    Text("Reader", bundle: .module)
+                } footer: {
+                    Text("Text size follows your system Dynamic Type setting.", bundle: .module)
+                }
+                Section {
+                    ForEach(preferences.mutedKeywords, id: \.self) { keyword in
+                        Text(verbatim: keyword)
+                    }
+                    .onDelete { preferences.mutedKeywords.remove(atOffsets: $0) }
+                    HStack {
+                        TextField(LocalizedStringResource("Add keyword", bundle: .module), text: $newKeyword).onSubmit(addKeyword)
+                        Button(LocalizedStringResource("Add", bundle: .module), action: addKeyword)
+                            .disabled(newKeyword.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                } header: {
+                    Text("Muted keywords", bundle: .module)
+                } footer: {
+                    Text("Matching items move to Filtered with the reason shown. Nothing is deleted, and you can move any item back.", bundle: .module)
+                }
+                Section(LocalizedStringResource("Privacy", bundle: .module)) {
+                    Text("Everything stays on this device. Gwydion has no account, analytics or advertising, and only contacts the feed addresses you add.", bundle: .module)
+                        .font(.footnote)
+                }
+            }
+            .navigationTitle(Text("Settings", bundle: .module))
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(LocalizedStringResource("Done", bundle: .module)) { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func addKeyword() {
+        let trimmed = newKeyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !preferences.mutedKeywords.contains(trimmed) else { return }
+        preferences.mutedKeywords.append(trimmed)
+        newKeyword = ""
+    }
+}

@@ -1,0 +1,359 @@
+import Foundation
+import GwydionCore
+import GwydionNetworking
+
+// Mastodon REST API, verified against docs.joinmastodon.org on 2026-12-11 (ADR-0002).
+
+public struct MastodonAppRegistration: Codable, Sendable, Equatable {
+    public let clientID: String
+    public let clientSecret: String
+
+    public init(clientID: String, clientSecret: String) {
+        self.clientID = clientID
+        self.clientSecret = clientSecret
+    }
+}
+
+/// Everything needed to call a server on the user's behalf. Stored only in the `CredentialStore`.
+public struct MastodonCredential: Codable, Sendable, Equatable {
+    public let serverURL: URL
+    public let registration: MastodonAppRegistration
+    public let accessToken: String
+
+    public init(serverURL: URL, registration: MastodonAppRegistration, accessToken: String) {
+        self.serverURL = serverURL
+        self.registration = registration
+        self.accessToken = accessToken
+    }
+
+    public static func key(accountID: String) -> String { "mastodon:\(accountID)" }
+}
+
+public struct MastodonAccountInfo: Decodable, Sendable, Equatable {
+    public let id: String
+    public let username: String
+    public let acct: String
+    public let displayName: String
+    public let url: String?
+}
+
+public struct MastodonMedia: Decodable, Sendable, Equatable {
+    public let type: String
+    public let url: String?
+    public let description: String?
+}
+
+public struct MastodonFilterResult: Decodable, Sendable, Equatable {
+    public struct Filter: Decodable, Sendable, Equatable {
+        public let title: String
+        public let filterAction: String?
+    }
+    public let filter: Filter
+}
+
+public final class MastodonStatus: Decodable, Sendable {
+    public let id: String
+    public let uri: String
+    public let url: String?
+    public let createdAt: String
+    public let account: MastodonAccountInfo
+    public let content: String
+    public let spoilerText: String
+    public let sensitive: Bool
+    public let visibility: String
+    public let language: String?
+    public let reblog: MastodonStatus?
+    public let mediaAttachments: [MastodonMedia]
+    public let filtered: [MastodonFilterResult]?
+}
+
+public struct MastodonClient: Sendable {
+    public static let redirectURI = "app.gwydion://oauth/mastodon"
+    public static let callbackPath = "/oauth/mastodon"
+    /// Least privilege: read the home timeline and the signed-in identity, nothing else.
+    public static let scopes = "read:statuses read:accounts"
+    public static let pageLimit = 40
+
+    private let http: any HTTPClient
+
+    public init(http: any HTTPClient) {
+        self.http = http
+    }
+
+    /// Accepts `example.social`, `https://example.social/`, `alice@example.social` or `@alice@example.social`.
+    public static func serverURL(from input: String) throws -> URL {
+        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.contains("://"), let at = text.lastIndex(of: "@") {
+            text = String(text[text.index(after: at)...])
+        }
+        if !text.contains("://") { text = "https://" + text }
+        guard let parsed = URL(string: text), let host = parsed.host, !host.isEmpty else {
+            throw GwydionError.unsafeURL("Enter a server name such as mastodon.social.")
+        }
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = host.lowercased()
+        components.port = parsed.port
+        guard let url = components.url else { throw GwydionError.unsafeURL("Invalid server name.") }
+        return try URLValidator.validateFetchURL(url)
+    }
+
+    static func decoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse, context: String) throws -> T {
+        do {
+            return try Self.decoder().decode(type, from: response.body)
+        } catch {
+            throw GwydionError.malformed("Unexpected \(context) response from the server.")
+        }
+    }
+
+    public func registerApp(server: URL) async throws -> MastodonAppRegistration {
+        struct Body: Encodable {
+            let client_name: String
+            let redirect_uris: [String]
+            let scopes: String
+            let website: String
+        }
+        struct Response: Decodable { let clientId: String; let clientSecret: String }
+        let body = try JSONEncoder().encode(
+            Body(client_name: "Gwydion", redirect_uris: [Self.redirectURI], scopes: Self.scopes, website: "https://gwydion.app")
+        )
+        let response = try await http.perform(
+            HTTPRequest(
+                url: server.appendingPathComponent("api/v1/apps"),
+                method: "POST",
+                headers: ["Content-Type": "application/json", "Accept": "application/json"],
+                body: body
+            )
+        )
+        let decoded = try decode(Response.self, from: response, context: "app registration")
+        return MastodonAppRegistration(clientID: decoded.clientId, clientSecret: decoded.clientSecret)
+    }
+
+    public func authorizationURL(
+        server: URL,
+        registration: MastodonAppRegistration,
+        state: String,
+        pkce: PKCEPair
+    ) -> URL {
+        var components = URLComponents(url: server.appendingPathComponent("oauth/authorize"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "response_type", value: "code"),
+            URLQueryItem(name: "client_id", value: registration.clientID),
+            URLQueryItem(name: "redirect_uri", value: Self.redirectURI),
+            URLQueryItem(name: "scope", value: Self.scopes),
+            URLQueryItem(name: "state", value: state),
+            URLQueryItem(name: "code_challenge", value: pkce.challenge),
+            URLQueryItem(name: "code_challenge_method", value: "S256"),
+            URLQueryItem(name: "force_login", value: "true"),
+        ]
+        return components.url!
+    }
+
+    public func exchangeCode(
+        server: URL,
+        registration: MastodonAppRegistration,
+        code: String,
+        pkce: PKCEPair
+    ) async throws -> String {
+        struct Response: Decodable { let accessToken: String; let tokenType: String? }
+        let response = try await http.perform(
+            HTTPRequest(
+                url: server.appendingPathComponent("oauth/token"),
+                method: "POST",
+                headers: ["Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"],
+                body: HTTPRequest.formEncoded([
+                    ("grant_type", "authorization_code"),
+                    ("code", code),
+                    ("client_id", registration.clientID),
+                    ("client_secret", registration.clientSecret),
+                    ("redirect_uri", Self.redirectURI),
+                    ("code_verifier", pkce.verifier),
+                ])
+            )
+        )
+        let token = try decode(Response.self, from: response, context: "token")
+        guard !token.accessToken.isEmpty else { throw GwydionError.malformed("Empty access token.") }
+        return token.accessToken
+    }
+
+    public func verifyCredentials(server: URL, token: String) async throws -> MastodonAccountInfo {
+        let response = try await http.perform(
+            HTTPRequest(
+                url: server.appendingPathComponent("api/v1/accounts/verify_credentials"),
+                headers: ["Authorization": "Bearer \(token)", "Accept": "application/json"]
+            )
+        )
+        return try decode(MastodonAccountInfo.self, from: response, context: "account")
+    }
+
+    /// Best effort: account removal proceeds locally even if the server is unreachable.
+    public func revoke(credential: MastodonCredential) async {
+        _ = try? await http.perform(
+            HTTPRequest(
+                url: credential.serverURL.appendingPathComponent("oauth/revoke"),
+                method: "POST",
+                headers: ["Content-Type": "application/x-www-form-urlencoded"],
+                body: HTTPRequest.formEncoded([
+                    ("client_id", credential.registration.clientID),
+                    ("client_secret", credential.registration.clientSecret),
+                    ("token", credential.accessToken),
+                ]),
+                timeoutInterval: 10
+            )
+        )
+    }
+
+    public func homeTimeline(credential: MastodonCredential, minID: String?, limit: Int) async throws -> [MastodonStatus] {
+        var components = URLComponents(
+            url: credential.serverURL.appendingPathComponent("api/v1/timelines/home"),
+            resolvingAgainstBaseURL: false
+        )!
+        var query = [URLQueryItem(name: "limit", value: String(min(max(limit, 1), Self.pageLimit)))]
+        if let minID { query.append(URLQueryItem(name: "min_id", value: minID)) }
+        components.queryItems = query
+        let response = try await http.perform(
+            HTTPRequest(
+                url: components.url!,
+                headers: ["Authorization": "Bearer \(credential.accessToken)", "Accept": "application/json"]
+            )
+        )
+        if response.statusCode == 206 {
+            throw GwydionError.transient("Your Mastodon home timeline is being rebuilt by the server. Try again shortly.")
+        }
+        return try decode([MastodonStatus].self, from: response, context: "timeline")
+    }
+
+    /// Mastodon IDs are opaque strings; newer IDs sort by length, then lexically (API guidelines).
+    public static func isNewer(_ lhs: String, than rhs: String) -> Bool {
+        lhs.count != rhs.count ? lhs.count > rhs.count : lhs > rhs
+    }
+}
+
+/// Reads an authorized Mastodon home timeline (read-only).
+public struct MastodonTimelineConnector: FeedConnector {
+    public let capabilities: ConnectorCapabilities = [.readTimeline, .auth, .pagination]
+    private let client: MastodonClient
+    private let credentials: any CredentialStore
+    private let clock: any Clock
+
+    public init(client: MastodonClient, credentials: any CredentialStore, clock: any Clock = SystemClock()) {
+        self.client = client
+        self.credentials = credentials
+        self.clock = clock
+    }
+
+    public func fetch(_ request: FetchRequest) async throws -> FetchPage {
+        guard let accountID = request.source.accountID,
+              let data = try credentials.load(MastodonCredential.key(accountID: accountID)),
+              let credential = try? JSONDecoder().decode(MastodonCredential.self, from: data)
+        else { throw GwydionError.unauthorized }
+
+        let budget = max(1, request.pageSize)
+        var newest = request.cursor?.opaqueCursor
+        var collected: [MastodonStatus] = []
+        if newest == nil {
+            collected = try await client.homeTimeline(credential: credential, minID: nil, limit: MastodonClient.pageLimit)
+        } else {
+            // Page forward from the stored cursor; bounded so one refresh never loops unbounded.
+            while collected.count < budget, let cursor = newest {
+                try Task.checkCancellation()
+                let page = try await client.homeTimeline(credential: credential, minID: cursor, limit: MastodonClient.pageLimit)
+                guard let pageNewest = page.map(\.id).max(by: { MastodonClient.isNewer($1, than: $0) }) else { break }
+                collected += page
+                guard MastodonClient.isNewer(pageNewest, than: cursor) else { break }
+                newest = pageNewest
+                if page.count < MastodonClient.pageLimit { break }
+            }
+        }
+        for status in collected where newest.map({ MastodonClient.isNewer(status.id, than: $0) }) ?? true {
+            newest = status.id
+        }
+
+        let now = clock.now()
+        var seen = Set<String>()
+        let items = collected.compactMap { status -> FeedItem? in
+            guard seen.insert(status.id).inserted else { return nil }
+            return MastodonMapper.item(from: status, sourceID: request.source.id, ingestedAt: now)
+        }
+        return FetchPage(
+            items: items,
+            nextCursor: FetchCursor(sourceID: request.source.id, opaqueCursor: newest)
+        )
+    }
+}
+
+public enum MastodonMapper {
+    /// Maps a status to a feed item, or `nil` when it must not be shown: direct messages (out of
+    /// scope) and statuses hidden by the user's own server-side filters.
+    public static func item(from status: MastodonStatus, sourceID: String, ingestedAt: Date) -> FeedItem? {
+        let original = status.reblog ?? status
+        guard status.visibility != "direct", original.visibility != "direct" else { return nil }
+        let filters = (status.filtered ?? []) + (original.filtered ?? [])
+        if filters.contains(where: { $0.filter.filterAction == "hide" }) { return nil }
+
+        let sanitized = HTMLSanitizer.sanitize(original.content)
+        let published = FeedDateParser.parse(status.createdAt)
+        var warning: String?
+        if !original.spoilerText.trimmingCharacters(in: .whitespaces).isEmpty {
+            warning = original.spoilerText
+        } else if let filter = filters.first {
+            warning = "Filtered by your server: \(filter.filter.title)"
+        } else if original.sensitive {
+            warning = "Marked sensitive by the author"
+        }
+        let link = URL(string: original.url ?? original.uri)
+            .flatMap { try? URLValidator.validateExternalLinkURL($0) }
+        let itemID = ContentHasher.stableItemID(sourceID: sourceID, externalID: status.id)
+        let attachments = original.mediaAttachments.compactMap { media -> Attachment? in
+            guard let raw = media.url, let url = URL(string: raw),
+                  let safe = try? URLValidator.validateExternalLinkURL(url)
+            else { return nil }
+            let kind: AttachmentKind
+            switch media.type {
+            case "image": kind = .image
+            case "video", "gifv": kind = .video
+            case "audio": kind = .audio
+            default: kind = .link
+            }
+            return Attachment(
+                id: ContentHasher.sha256Hex("\(itemID)::\(safe.absoluteString)"),
+                itemID: itemID,
+                mediaURL: safe,
+                kind: kind,
+                altText: media.description
+            )
+        }
+        return FeedItem(
+            id: itemID,
+            sourceID: sourceID,
+            externalID: status.id,
+            canonicalURL: link,
+            author: displayName(original.account),
+            publishedAt: published ?? ingestedAt,
+            publishedAtFallback: published == nil,
+            ingestedAt: ingestedAt,
+            updatedAt: nil,
+            title: "",
+            summary: sanitized.summary,
+            sanitizedBody: sanitized.plainText,
+            contentHash: ContentHasher.sha256Hex(sanitized.plainText),
+            hasRemoteMedia: !attachments.isEmpty || sanitized.hasRemoteMedia,
+            isLikelyPartial: false,
+            contentWarning: warning,
+            language: original.language,
+            attribution: status.reblog != nil ? "Boosted by \(displayName(status.account))" : nil,
+            attachments: attachments
+        )
+    }
+
+    static func displayName(_ account: MastodonAccountInfo) -> String {
+        let name = account.displayName.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? "@\(account.acct)" : "\(name) (@\(account.acct))"
+    }
+}

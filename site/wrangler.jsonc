@@ -1,0 +1,16 @@
+// Cloudflare Workers static-assets deployment for https://gwydion.app.
+// Assets only: there is no Worker script. Deploy steps are in README.md and are run by the owner.
+{
+  "name": "gwydion-site",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  // Attach the apex domain as a Workers Custom Domain.
+  // Requires the gwydion.app zone to be in the same Cloudflare account you deploy from.
+  "routes": [
+    { "pattern": "gwydion.app", "custom_domain": true }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "schema": "eng-config/v1",
+  "project": "gwydion",
+  "commands": {
+    "fast": [
+      {
+        "name": "architecture",
+        "run": "python3 scripts/check_architecture.py",
+        "timeout": 120
+      },
+      {
+        "name": "swift-build",
+        "run": "swift build",
+        "timeout": 1800
+      },
+      {
+        "name": "swift-test",
+        "run": "swift test",
+        "timeout": 1800
+      }
+    ],
+    "full": [
+      {
+        "name": "architecture",
+        "run": "python3 scripts/check_architecture.py",
+        "timeout": 120
+      },
+      {
+        "name": "swift-build",
+        "run": "swift build",
+        "timeout": 1800
+      },
+      {
+        "name": "swift-test",
+        "run": "swift test",
+        "timeout": 1800
+      },
+      {
+        "name": "xcodegen",
+        "run": "xcodegen generate --quiet",
+        "timeout": 300
+      },
+      {
+        "name": "test-ios",
+        "run": "./.agents/bin/eng apple test --platform ios --project Gwydion.xcodeproj --scheme Gwydion",
+        "timeout": 3600
+      },
+      {
+        "name": "test-ipados",
+        "run": "./.agents/bin/eng apple test --platform ipados --project Gwydion.xcodeproj --scheme Gwydion",
+        "timeout": 3600
+      }
+    ]
+  },
+  "security": {
+    "required": [
+      "gitleaks",
+      "semgrep"
+    ],
+    "optional": [
+      "osv-scanner",
+      "actionlint"
+    ],
+    "gitleaks_config": ".agents/config/gitleaks.toml",
+    "semgrep_config": ".agents/config/semgrep.yml",
+    "gitleaks_history": false,
+    "timeout": 600
+  },
+  "budgets": {
+    "fast_seconds": 300,
+    "full_seconds": 1800
+  },
+  "parallel": {
+    "max_worktrees": 4
+  },
+  "impact": {
+    "base": "origin/main"
+  }
+}
