@@ -34,7 +34,7 @@ public struct AtprotoIdentityResolver: Sendable {
         }
         guard handle.count <= 253, labels.count >= 2, labels.allSatisfy(validLabel),
               labels.last?.first?.isLetter == true
-        else { throw GwydionError.malformed("Enter a Bluesky handle such as alice.bsky.social.") }
+        else { throw GwydionError.malformed(String(localized: "Enter a Bluesky handle such as alice.bsky.social.", bundle: .module)) }
         return handle
     }
 
@@ -43,7 +43,7 @@ public struct AtprotoIdentityResolver: Sendable {
         let did = try await resolveHandle(handle)
         let document = try await didDocument(did)
         guard document.alsoKnownAs?.contains("at://\(handle)") == true else {
-            throw GwydionError.malformed("The handle \(handle) is not confirmed by its identity document.")
+            throw GwydionError.malformed(String(localized: "The handle \(handle) is not confirmed by its identity document.", bundle: .module))
         }
         return AtprotoIdentity(did: did, handle: handle, pdsURL: try document.pdsURL())
     }
@@ -69,7 +69,7 @@ public struct AtprotoIdentityResolver: Sendable {
         struct Response: Decodable { let did: String }
         let response = try await http.perform(HTTPRequest(url: components.url!, headers: ["Accept": "application/json"]))
         guard let did = try? JSONDecoder().decode(Response.self, from: response.body).did, Self.isValidDID(did) else {
-            throw GwydionError.notFound("No Bluesky account was found for \(handle).")
+            throw GwydionError.notFound(String(localized: "No Bluesky account was found for \(handle).", bundle: .module))
         }
         return did
     }
@@ -87,7 +87,7 @@ public struct AtprotoIdentityResolver: Sendable {
         func pdsURL() throws -> URL {
             guard let service = service?.first(where: { ($0.id == "#atproto_pds" || $0.id.hasSuffix("#atproto_pds")) && $0.type == "AtprotoPersonalDataServer" }),
                   let url = URL(string: service.serviceEndpoint)
-            else { throw GwydionError.malformed("The account's identity document lists no data server.") }
+            else { throw GwydionError.malformed(String(localized: "The account's identity document lists no data server.", bundle: .module)) }
             return try URLValidator.validateFetchURL(url)
         }
     }
@@ -98,15 +98,15 @@ public struct AtprotoIdentityResolver: Sendable {
             url = Self.plcDirectory.appendingPathComponent(did)
         } else if did.hasPrefix("did:web:"), let host = did.split(separator: ":").last, !host.contains("%") {
             guard let web = URL(string: "https://\(host)/.well-known/did.json") else {
-                throw GwydionError.malformed("Unsupported DID.")
+                throw GwydionError.malformed(String(localized: "Unsupported DID.", bundle: .module))
             }
             url = web
         } else {
-            throw GwydionError.unsupported("Unsupported DID method.")
+            throw GwydionError.unsupported(String(localized: "Unsupported DID method.", bundle: .module))
         }
         let response = try await http.perform(HTTPRequest(url: url, headers: ["Accept": "application/json"]))
         guard let document = try? JSONDecoder().decode(DIDDocument.self, from: response.body), document.id == did else {
-            throw GwydionError.malformed("Invalid identity document for \(did).")
+            throw GwydionError.malformed(String(localized: "Invalid identity document for \(did).", bundle: .module))
         }
         return document
     }

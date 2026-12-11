@@ -27,7 +27,7 @@ public struct SystemHostResolver: HostResolver {
             try await withCheckedThrowingContinuation { continuation in
                 gate.install(continuation)
                 DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + timeout) {
-                    gate.resume(.failure(GwydionError.transient("Looking up \(name) timed out.")))
+                    gate.resume(.failure(GwydionError.transient(String(localized: "Looking up \(name) timed out.", bundle: .module))))
                 }
                 DispatchQueue.global(qos: .userInitiated).async {
                     gate.resume(Result { try Self.lookup(name) })
@@ -112,7 +112,7 @@ public enum AddressGuard {
         let addresses = try await resolver.resolve(host)
         guard !addresses.isEmpty else { throw GwydionError.offline }
         if addresses.contains(where: URLValidator.isPrivateAddress) {
-            throw GwydionError.unsafeURL("'\(host)' resolves to a private or local network address.")
+            throw GwydionError.unsafeURL(String(localized: "'\(host)' resolves to a private or local network address.", bundle: .module))
         }
     }
 }

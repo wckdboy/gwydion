@@ -15,10 +15,21 @@ struct LocalizationTests {
 
     private static let catalogPaths = [
         "Packages/GwydionCore/Sources/Localizable.xcstrings",
+        "Packages/GwydionNetworking/Sources/Localizable.xcstrings",
+        "Packages/GwydionConnectors/Sources/Localizable.xcstrings",
         "Packages/GwydionEditions/Sources/Localizable.xcstrings",
         "Packages/GwydionDesignSystem/Sources/Localizable.xcstrings",
         "Packages/GwydionFeatures/Sources/Localizable.xcstrings",
         "Apps/Gwydion/Resources/InfoPlist.xcstrings",
+    ]
+
+    /// Foundation-only packages localize with `String(localized: "…", bundle: .module)`; each literal
+    /// must have a key in the package's own catalog or it silently stays English.
+    private static let foundationPackages = [
+        "Packages/GwydionCore",
+        "Packages/GwydionNetworking",
+        "Packages/GwydionConnectors",
+        "Packages/GwydionEditions",
     ]
 
     private static func catalog(_ path: String) throws -> [String: [String: Any]] {
@@ -42,6 +53,68 @@ struct LocalizationTests {
         let variations = localization["variations"] as? [String: Any]
         let plural = variations?["plural"] as? [String: [String: Any]] ?? [:]
         return plural.values.compactMap { ($0["stringUnit"] as? [String: Any])?["value"] as? String }
+    }
+
+    /// The literals passed to `String(localized: "…"`, as regular expressions that match the catalog
+    /// key: literal text is escaped and each `\(…)` interpolation becomes a `%@`/`%lld` placeholder.
+    private static func localizedLiteralPatterns(in source: String) throws -> [(literal: String, pattern: Regex<AnyRegexOutput>)] {
+        let marker = "String(localized: \""
+        var results: [(String, Regex<AnyRegexOutput>)] = []
+        var rest = source[...]
+        while let start = rest.range(of: marker) {
+            var index = start.upperBound
+            var literal = "", pattern = "", text = ""
+            func flushText() {
+                pattern += NSRegularExpression.escapedPattern(for: text)
+                text = ""
+            }
+            while index < rest.endIndex, rest[index] != "\"" {
+                let character = rest[index]
+                index = rest.index(after: index)
+                guard character == "\\", index < rest.endIndex else {
+                    text.append(character)
+                    literal.append(character)
+                    continue
+                }
+                let escaped = rest[index]
+                index = rest.index(after: index)
+                guard escaped == "(" else {
+                    text.append(escaped)
+                    literal.append(escaped)
+                    continue
+                }
+                var depth = 1
+                while index < rest.endIndex, depth > 0 {
+                    if rest[index] == "(" { depth += 1 }
+                    if rest[index] == ")" { depth -= 1 }
+                    index = rest.index(after: index)
+                }
+                flushText()
+                pattern += "%(?:lld|@)"
+                literal += "%…"
+            }
+            flushText()
+            results.append((literal, try Regex(pattern)))
+            rest = rest[index...]
+        }
+        return results
+    }
+
+    @Test("Every String(localized:) literal in a Foundation-only package has a key in its catalog",
+          arguments: foundationPackages)
+    func foundationLiteralsHaveCatalogKeys(package: String) throws {
+        let keys = Array(try Self.catalog("\(package)/Sources/Localizable.xcstrings").keys)
+        let sources = Self.repositoryRoot.appendingPathComponent("\(package)/Sources")
+        let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+        var count = 0
+        for file in files {
+            for (literal, pattern) in try Self.localizedLiteralPatterns(in: String(contentsOf: file, encoding: .utf8)) {
+                count += 1
+                #expect(keys.contains { $0.wholeMatch(of: pattern) != nil }, "No catalog key for “\(literal)” (\(file.lastPathComponent))")
+            }
+        }
+        #expect(count > 0, "No localized literals found in \(package)")
     }
 
     @Test("Every key has a translated Danish value with the same placeholders", arguments: catalogPaths)
@@ -87,5 +160,20 @@ struct LocalizationTests {
         #expect(resolve("Response exceeded maximum allowed size (\(many) bytes).", "da").hasSuffix("bytes)."))
         #expect(resolve("Response exceeded maximum allowed size (\(one) bytes).", "da").hasSuffix("(1 byte)."))
         #expect(resolve("Blocked unsafe URL: \("x")", "da") == "Usikker URL blokeret: x")
+        let host = "10.0.0.1"
+        #expect(resolve("Private or local network host '\(host)' is blocked by default.", "en")
+            == "Private or local network host '10.0.0.1' is blocked by default.")
+        #expect(resolve("Private or local network host '\(host)' is blocked by default.", "da")
+            == "Værten '10.0.0.1' på et privat eller lokalt netværk er blokeret som standard.")
+    }
+
+    @Test("URL validation messages keep their English wording (UI tests match it)")
+    func urlValidationEnglishIsUnchanged() {
+        #expect(throws: GwydionError.unsafeURL("Private or local network host 'localhost' is blocked by default.")) {
+            try URLValidator.validateFetchURL(URL(string: "https://localhost/feed")!)
+        }
+        #expect(throws: GwydionError.unsafeURL("Scheme 'ftp' is not permitted for feed fetching.")) {
+            try URLValidator.validateFetchURL(URL(string: "ftp://example.com/feed")!)
+        }
     }
 }

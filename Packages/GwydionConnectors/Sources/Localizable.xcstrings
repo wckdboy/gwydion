@@ -1,0 +1,443 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Bluesky sign-in is not available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login med Bluesky er ikke tilgængeligt."
+          }
+        }
+      }
+    },
+    "Empty access token." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomt adgangstoken."
+          }
+        }
+      }
+    },
+    "Enter a Bluesky handle such as alice.bsky.social." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indtast et Bluesky-brugernavn, f.eks. alice.bsky.social."
+          }
+        }
+      }
+    },
+    "Enter a server name such as mastodon.social." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indtast et servernavn, f.eks. mastodon.social."
+          }
+        }
+      }
+    },
+    "Invalid DPoP target URL." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ugyldig mål-URL til DPoP."
+          }
+        }
+      }
+    },
+    "Invalid JSON Feed payload: %@" : {
+      "comment" : "Argument: system parser error description.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ugyldigt JSON Feed-indhold: %@"
+          }
+        }
+      }
+    },
+    "Invalid OPML document." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ugyldigt OPML-dokument."
+          }
+        }
+      }
+    },
+    "Invalid identity document for %@." : {
+      "comment" : "Argument: account identifier (DID).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ugyldigt identitetsdokument for %@."
+          }
+        }
+      }
+    },
+    "Invalid server name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ugyldigt servernavn."
+          }
+        }
+      }
+    },
+    "Invalid sign-in server endpoints." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ugyldige endepunkter på loginserveren."
+          }
+        }
+      }
+    },
+    "No Bluesky account was found for %@." : {
+      "comment" : "Argument: Bluesky handle, e.g. alice.bsky.social.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der blev ikke fundet nogen Bluesky-konto for %@."
+          }
+        }
+      }
+    },
+    "No demo content for source %@." : {
+      "comment" : "Argument: internal source identifier.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intet demoindhold for kilden %@."
+          }
+        }
+      }
+    },
+    "Refresh cancelled." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opdateringen blev annulleret."
+          }
+        }
+      }
+    },
+    "Sign-in failed: %@" : {
+      "comment" : "Argument: error code returned by the sign-in server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login mislykkedes: %@"
+          }
+        }
+      }
+    },
+    "Sign-in response came from an unexpected server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loginsvaret kom fra en uventet server."
+          }
+        }
+      }
+    },
+    "Sign-in returned no authorization code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login returnerede ingen godkendelseskode."
+          }
+        }
+      }
+    },
+    "Sign-in state did not match; the request was discarded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logintilstanden passede ikke, så anmodningen blev kasseret."
+          }
+        }
+      }
+    },
+    "The account's data server does not trust this sign-in server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontoens dataserver har ikke tillid til denne loginserver."
+          }
+        }
+      }
+    },
+    "The account's identity document lists no data server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontoens identitetsdokument angiver ingen dataserver."
+          }
+        }
+      }
+    },
+    "The data server did not name a single sign-in server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dataserveren angav ikke én bestemt loginserver."
+          }
+        }
+      }
+    },
+    "The handle %@ is not confirmed by its identity document." : {
+      "comment" : "Argument: Bluesky handle, e.g. alice.bsky.social.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brugernavnet %@ bekræftes ikke af dets identitetsdokument."
+          }
+        }
+      }
+    },
+    "The sign-in server does not support ES256 DPoP." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loginserveren understøtter ikke ES256 DPoP."
+          }
+        }
+      }
+    },
+    "The sign-in server rejected the request (HTTP %lld)." : {
+      "comment" : "Argument: HTTP status code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loginserveren afviste anmodningen (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "The sign-in server returned an unexpected session." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loginserveren returnerede en uventet session."
+          }
+        }
+      }
+    },
+    "The sign-in server's metadata did not match its address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loginserverens metadata passede ikke til dens adresse."
+          }
+        }
+      }
+    },
+    "Unexpected account response from the server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uventet kontosvar fra serveren."
+          }
+        }
+      }
+    },
+    "Unexpected app registration response from the server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uventet svar på app-registreringen fra serveren."
+          }
+        }
+      }
+    },
+    "Unexpected sign-in callback path." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uventet sti i tilbagekaldet fra login."
+          }
+        }
+      }
+    },
+    "Unexpected sign-in callback." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uventet tilbagekald fra login."
+          }
+        }
+      }
+    },
+    "Unexpected timeline response from Bluesky." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uventet tidslinjesvar fra Bluesky."
+          }
+        }
+      }
+    },
+    "Unexpected timeline response from the server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uventet tidslinjesvar fra serveren."
+          }
+        }
+      }
+    },
+    "Unexpected token response from the server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uventet tokensvar fra serveren."
+          }
+        }
+      }
+    },
+    "Unrecognized XML syndication document." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukendt XML-syndikeringsdokument."
+          }
+        }
+      }
+    },
+    "Unsupported DID method." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DID-metoden understøttes ikke."
+          }
+        }
+      }
+    },
+    "Unsupported DID." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DID'en understøttes ikke."
+          }
+        }
+      }
+    },
+    "Unsupported JSON Feed version '%@'." : {
+      "comment" : "Argument: version URL declared by the feed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON Feed-versionen '%@' understøttes ikke."
+          }
+        }
+      }
+    },
+    "XML entity declarations (<!ENTITY>) are rejected for security." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XML-entitetserklæringer (<!ENTITY>) afvises af sikkerhedshensyn."
+          }
+        }
+      }
+    },
+    "XML entity declarations are rejected in OPML." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XML-entitetserklæringer afvises i OPML."
+          }
+        }
+      }
+    },
+    "Your Mastodon home timeline is being rebuilt by the server. Try again shortly." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren er ved at genopbygge din Mastodon-hjemmetidslinje. Prøv igen om lidt."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

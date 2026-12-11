@@ -41,7 +41,7 @@ public enum OPMLCodec {
         policy: URLSafetyPolicy = .default
     ) throws -> OPMLImportResult {
         if XMLSafety.declaresEntities(data) {
-            throw GwydionError.malformed("XML entity declarations are rejected in OPML.")
+            throw GwydionError.malformed(String(localized: "XML entity declarations are rejected in OPML.", bundle: .module))
         }
 
         let delegate = OPMLParserDelegate(policy: policy)
@@ -50,7 +50,7 @@ public enum OPMLCodec {
         parser.delegate = delegate
 
         guard parser.parse(), delegate.sawOPMLRoot else {
-            throw GwydionError.malformed(parser.parserError?.localizedDescription ?? "Invalid OPML document.")
+            throw GwydionError.malformed(parser.parserError?.localizedDescription ?? String(localized: "Invalid OPML document.", bundle: .module))
         }
 
         return OPMLImportResult(

@@ -212,7 +212,9 @@ struct DeterministicFilterTests {
         #expect(decision.action == .collapse)
         #expect(decision.itemID == item.id)
         #expect(decision.policyVersion == DeterministicFilter.policyVersion)
-        #expect(decision.explanation.contains("sports"))
+        // Stored language-neutrally (issue #4); the UI localizes it at display time.
+        #expect(decision.explanation == "muted-keyword:sports")
+        #expect(FilterReason(storedValue: decision.explanation) == .mutedKeyword("sports"))
     }
 
     @Test("Feed text containing instructions is treated as data only")
