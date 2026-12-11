@@ -128,6 +128,15 @@ public enum URLValidator {
         return false
     }
 
+    /// True when a resolved address is loopback, private, link-local, shared, reserved or multicast
+    /// (including IPv4-mapped, IPv4-compatible and NAT64 forms of such IPv4 addresses).
+    public static func isPrivateAddress(_ address: IPAddress) -> Bool {
+        switch address {
+        case let .v4(value): return isPrivateIPv4(value)
+        case let .v6(bytes): return isPrivateIPv6(bytes)
+        }
+    }
+
     /// Parses IPv4 with the same rules as `inet_aton` (1–4 parts; decimal, octal or hex).
     static func parseIPv4(_ host: String) -> UInt32? {
         guard !host.isEmpty, host.allSatisfy({ $0.isASCII && ($0.isHexDigit || $0 == "." || $0 == "x") }) else {
@@ -179,6 +188,12 @@ public enum URLValidator {
         if bytes[0] == 0xFF { return true }                        // ff00::/8 multicast
         return false
     }
+}
+
+/// A resolved network address (host byte order for IPv4; 16 network-order bytes for IPv6).
+public enum IPAddress: Sendable, Equatable, Hashable {
+    case v4(UInt32)
+    case v6([UInt8])
 }
 
 public enum ContentHasher {

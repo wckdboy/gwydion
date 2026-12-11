@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "'%@' resolves to a private or local network address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' peger på en privat eller lokal netværksadresse."
+          }
+        }
+      }
+    },
     "Exceeded maximum redirect count (%lld)." : {
       "comment" : "Argument: maximum number of redirects.",
       "extractionState" : "manual",
@@ -25,6 +36,17 @@
         }
       }
     },
+    "Looking up %@ timed out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opslaget af %@ tog for lang tid."
+          }
+        }
+      }
+    },
     "Non-HTTP response received." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32,17 +54,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der blev modtaget et svar, som ikke er HTTP."
-          }
-        }
-      }
-    },
-    "Redirect missing destination URL." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Omdirigeringen mangler en destinations-URL."
           }
         }
       }
