@@ -8,6 +8,9 @@ public struct HTTPRequest: Sendable, Equatable {
     public let body: Data?
     public let timeoutInterval: TimeInterval
     public let maxResponseBytes: Int
+    /// When false, non-2xx responses are returned (not thrown) so protocols that carry state in error
+    /// responses (e.g. DPoP nonces on 400/401) can read headers and bodies.
+    public let validatesStatus: Bool
 
     public init(
         url: URL,
@@ -15,7 +18,8 @@ public struct HTTPRequest: Sendable, Equatable {
         headers: [String: String] = [:],
         body: Data? = nil,
         timeoutInterval: TimeInterval = 20,
-        maxResponseBytes: Int = 5 * 1024 * 1024
+        maxResponseBytes: Int = 5 * 1024 * 1024,
+        validatesStatus: Bool = true
     ) {
         self.url = url
         self.method = method
@@ -23,6 +27,7 @@ public struct HTTPRequest: Sendable, Equatable {
         self.body = body
         self.timeoutInterval = timeoutInterval
         self.maxResponseBytes = maxResponseBytes
+        self.validatesStatus = validatesStatus
     }
 }
 
@@ -238,7 +243,7 @@ public final class URLSessionHTTPClient: HTTPClient, Sendable {
                 body: buffer,
                 finalURL: finalURL
             )
-            return try HTTPStatusMapper.validate(response)
+            return request.validatesStatus ? try HTTPStatusMapper.validate(response) : response
         } catch let err as GwydionError {
             throw err
         } catch let urlError as URLError {

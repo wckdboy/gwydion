@@ -1,0 +1,14 @@
+{
+  "client_id": "https://gwydion.app/oauth/client-metadata.json",
+  "client_name": "Gwydion",
+  "client_uri": "https://gwydion.app",
+  "logo_uri": "https://gwydion.app/favicon.svg",
+  "policy_uri": "https://gwydion.app/privacy/",
+  "application_type": "native",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "scope": "atproto rpc:app.bsky.feed.getTimeline?aud=*",
+  "redirect_uris": ["app.gwydion:/oauth/bluesky"],
+  "token_endpoint_auth_method": "none",
+  "dpop_bound_access_tokens": true
+}

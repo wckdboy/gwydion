@@ -18,6 +18,8 @@ public actor AccountService {
     private let sources: any SourceRepository
     private let credentials: any CredentialStore
     private let mastodon: MastodonClient
+    private let bluesky: BlueskyAuth?
+    private let blueskySessions: BlueskySessionManager?
     private let clock: any Clock
 
     public init(
@@ -25,13 +27,57 @@ public actor AccountService {
         sources: any SourceRepository,
         credentials: any CredentialStore,
         mastodon: MastodonClient,
+        bluesky: BlueskyAuth? = nil,
+        blueskySessions: BlueskySessionManager? = nil,
         clock: any Clock = SystemClock()
     ) {
         self.accounts = accounts
         self.sources = sources
         self.credentials = credentials
         self.mastodon = mastodon
+        self.bluesky = bluesky
+        self.blueskySessions = blueskySessions
         self.clock = clock
+    }
+
+    // MARK: Bluesky
+
+    public func beginBlueskyLogin(handleInput: String) async throws -> PendingBlueskyLogin {
+        guard let bluesky else { throw GwydionError.unsupported("Bluesky sign-in is not available.") }
+        return try await bluesky.begin(handleInput: handleInput)
+    }
+
+    @discardableResult
+    public func completeBlueskyLogin(_ pending: PendingBlueskyLogin, callbackURL: URL) async throws -> Account {
+        guard let bluesky else { throw GwydionError.unsupported("Bluesky sign-in is not available.") }
+        let credential = try await bluesky.complete(pending, callbackURL: callbackURL)
+        let id = Account.makeID(provider: .bluesky, serverURL: credential.pdsURL, remoteID: credential.did)
+        let account = Account(
+            id: id,
+            provider: .bluesky,
+            serverURL: credential.pdsURL,
+            remoteID: credential.did,
+            handle: credential.handle,
+            displayName: "",
+            createdAt: clock.now()
+        )
+        try credentials.save(try JSONEncoder().encode(credential), for: BlueskyCredential.key(accountID: id))
+        try await accounts.upsertAccount(account)
+        let profileURL = URL(string: "https://bsky.app/profile/\(credential.did)")!
+        var source = try await sources.listSources().first { $0.accountID == id } ?? Source(
+            id: ContentHasher.stableSourceID(feedURL: profileURL),
+            accountID: id,
+            feedURL: profileURL,
+            siteURL: profileURL,
+            title: "@\(credential.handle)",
+            groupName: "Social",
+            provider: .bluesky,
+            capabilities: [.readTimeline, .auth, .pagination]
+        )
+        source.health = .healthy
+        source.lastErrorMessage = nil
+        try await sources.upsertSource(source)
+        return account
     }
 
     public func beginMastodonLogin(serverInput: String) async throws -> PendingMastodonLogin {
@@ -102,13 +148,15 @@ public actor AccountService {
     /// Removes an account: revokes the token (best effort), deletes Keychain items, then deletes the
     /// account and its sources (cascading items, cursors, states, search rows, edition entries).
     public func removeAccount(id: String) async throws {
-        let key = MastodonCredential.key(accountID: id)
-        if let data = try? credentials.load(key),
+        let mastodonKey = MastodonCredential.key(accountID: id)
+        if let data = try? credentials.load(mastodonKey),
            let credential = try? JSONDecoder().decode(MastodonCredential.self, from: data)
         {
             await mastodon.revoke(credential: credential)
         }
-        try credentials.delete(key)
+        await blueskySessions?.revoke(accountID: id)
+        try credentials.delete(mastodonKey)
+        try credentials.delete(BlueskyCredential.key(accountID: id))
         try await accounts.removeAccount(id: id)
     }
 }
