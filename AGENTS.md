@@ -32,7 +32,9 @@ Phase 1 (native foundation) layout. One root [`Package.swift`](Package.swift) (S
 - `docs/adr/` — Architecture decision records. `scripts/` — repository checks.
 - `.agents/` — Invincible standard, `eng` CLI, skills, hooks, gate config. `AGENTS.md` / `CLAUDE.md` — charter and agent entrypoint.
 
-Not yet created (later phases, [`GWYDION.md`](GWYDION.md) §§6, 15): `Extensions/Share/`, `Packages/GwydionIntelligence/`, `Packages/GwydionWebSpaces/`, `Tests/{Fixtures,Integration}/`, `docs/{architecture,platform-policies,design}/`, `.github/workflows/`.
+- `.github/workflows/agent-verify.yml` — lightweight CI (architecture + security scanners only).
+
+Not yet created (later phases, [`GWYDION.md`](GWYDION.md) §§6, 15): `Extensions/Share/`, `Packages/GwydionIntelligence/`, `Packages/GwydionWebSpaces/`, `Tests/{Fixtures,Integration}/`, `docs/{architecture,platform-policies,design}/`.
 
 Relevant Invincible skills in `.agents/skills/`: `apple-platforms`, `architecture`, `ui-ux`, `contract-guardian`, `security-auditor`, `performance-engineer`, `code-review`, `change-impact`, `regression-guardian`, `release-verifier`, `failure-investigator`, `safe-refactor`, `repo-intelligence`, `parallel-executor`.
 
@@ -52,6 +54,7 @@ Configured in [`.agents/engineering.json`](.agents/engineering.json). Requires X
 - **Format/lint:** `TBD` (no SwiftFormat/SwiftLint configured; adding one is a dependency decision)
 - **Build/package:** `xcodebuild build -project Gwydion.xcodeproj -scheme Gwydion -destination 'generic/platform=iOS Simulator'`; signed archives `TBD` (no team/signing configured)
 - **Security:** `./.agents/bin/eng security`
+- **CI:** `.github/workflows/agent-verify.yml` on Ubuntu runs only the architecture check and security scanners. By owner decision, Apple builds and all tests run locally (`eng verify --profile full` before pushing; the pre-push hook enforces the fast profile). CI passing is not evidence that the app builds.
 
 If a command cannot run in this environment (for example physical-device WebView auth checks), state that explicitly and record it as unverified.
 

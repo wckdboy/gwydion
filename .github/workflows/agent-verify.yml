@@ -1,8 +1,10 @@
 name: agent-verify
 
-# Standalone quality gate. Repositories that already have CI should add the
-# "Verify" step after their toolchain setup instead of replacing working CI.
-# Actions are pinned to commit SHAs; update them deliberately.
+# Lightweight server-side cross-check. By owner decision (2026-12-11) everything that can run
+# locally runs locally: Swift builds, package tests and simulator UI tests run on the developer's
+# Mac via `./.agents/bin/eng verify --profile full` (the pre-push hook enforces the fast profile).
+# CI only repeats checks that need no Apple toolchain: the architecture fitness check and the
+# security scanners (gitleaks, Semgrep, OSV, actionlint). Actions are pinned to commit SHAs.
 
 on:
   pull_request:
@@ -18,9 +20,8 @@ concurrency:
 
 jobs:
   verify:
-    # Apple Silicon image with Xcode 26.x and iOS 26 simulators (runner-images: macos-26-arm64).
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -45,23 +46,11 @@ jobs:
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-      - name: Install XcodeGen (pinned, checksum-verified)
-        run: |
-          set -euo pipefail
-          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/xcodegen.zip" \
-            https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
-          echo "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Architecture fitness check
+        run: python3 scripts/check_architecture.py
 
-      - name: Toolchain versions
-        run: |
-          xcodebuild -version
-          swift --version
-          xcodegen --version
-
-      - name: Verify
-        run: ./.agents/bin/eng verify --profile full --ci
+      - name: Security scanners
+        run: ./.agents/bin/eng security --require
 
       - name: Upload evidence
         if: always()
