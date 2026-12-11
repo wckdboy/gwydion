@@ -10,28 +10,66 @@ struct TodayView: View {
     var selectTab: (AppTab) -> Void
     @State private var segment: Segment = .edition
     @State private var path: [String] = []
+    @State private var selection: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        NavigationStack(path: $path) {
-            content
-                .background(GwydionColor.canvas)
-                .navigationTitle(Text("Today", bundle: .module))
-                .navigationDestination(for: String.self) { itemID in
-                    ReaderView(model: model, itemID: itemID)
-                }
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            Task { await model.refresh() }
-                        } label: {
-                            Label(LocalizedStringResource("Refresh", bundle: .module), systemImage: "arrow.clockwise")
-                        }
-                        .disabled(model.isRefreshing || model.sources.isEmpty)
-                        .keyboardShortcut("r", modifiers: .command)
+        if sizeClass == .regular {
+            // iPad / large windows: list and reader side by side (GWYDION.md §4). Arrow keys move the
+            // list selection; handled items advance to the next unread entry of the frozen edition.
+            NavigationSplitView {
+                decorated(content)
+                    .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 520)
+            } detail: {
+                NavigationStack {
+                    if let selection {
+                        ReaderView(model: model, itemID: selection, onHandled: { advance(from: selection) })
+                            .id(selection)
+                    } else {
+                        StateMessage(
+                            Text("Select an item to read", bundle: .module),
+                            message: Text("Your edition stays in order on the left. Nothing new is added while you read.", bundle: .module),
+                            systemImage: "doc.text"
+                        )
+                        .background(GwydionColor.canvas)
                     }
                 }
-                .refreshable { await model.refresh() }
+            }
+        } else {
+            NavigationStack(path: $path) {
+                decorated(content)
+                    .navigationDestination(for: String.self) { itemID in
+                        ReaderView(model: model, itemID: itemID)
+                    }
+            }
         }
+    }
+
+    private func decorated(_ view: some View) -> some View {
+        view
+            .background(GwydionColor.canvas)
+            .navigationTitle(Text("Today", bundle: .module))
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task { await model.refresh() }
+                    } label: {
+                        Label(LocalizedStringResource("Refresh", bundle: .module), systemImage: "arrow.clockwise")
+                    }
+                    .disabled(model.isRefreshing || model.sources.isEmpty)
+                    .keyboardShortcut("r", modifiers: .command)
+                }
+            }
+            .refreshable { await model.refresh() }
+    }
+
+    /// Next unread visible entry after `itemID` in edition order; `nil` at the end (the edition is
+    /// finite, so the reader shows the empty detail rather than looping or pulling in new items).
+    private func advance(from itemID: String) {
+        guard segment == .edition, let entries = model.edition?.visibleEntries,
+              let index = entries.firstIndex(where: { $0.itemID == itemID })
+        else { return }
+        selection = entries[(index + 1)...].first(where: { $0.completionState == .unread })?.itemID
     }
 
     @ViewBuilder
@@ -39,7 +77,7 @@ struct TodayView: View {
         if model.sources.isEmpty {
             OnboardingView(model: model, selectTab: selectTab)
         } else {
-            List {
+            List(selection: sizeClass == .regular ? $selection : nil) {
                 Section {
                     header
                 }
@@ -161,7 +199,7 @@ struct TodayView: View {
     @ViewBuilder
     private func entryRow(_ entry: EditionEntry) -> some View {
         if let item = model.itemsByID[entry.itemID] {
-            NavigationLink(value: item.id) {
+            ItemLink(itemID: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
                 ItemRow(
                     item: item,
                     sourceTitle: model.source(for: item)?.title ?? "",
@@ -188,6 +226,7 @@ struct TodayView: View {
                     Button { Task { await model.setState(.skipped, itemID: item.id) } } label: {
                         Label(LocalizedStringResource("Skip", bundle: .module), systemImage: "forward")
                     }
+                    .accessibilityIdentifier("row-skip")
                 }
                 Button { Task { await model.toggleSaved(item) } } label: {
                     Label(saveTitle(isSaved: model.isSaved(item.id)), systemImage: "bookmark")
@@ -219,7 +258,7 @@ struct TodayView: View {
                 )
             }
             ForEach(model.allItems) { item in
-                NavigationLink(value: item.id) {
+                ItemLink(itemID: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
                     ItemRow(item: item, sourceTitle: model.source(for: item)?.title ?? "", isSaved: model.isSaved(item.id))
                 }
             }
@@ -242,7 +281,7 @@ struct TodayView: View {
             ForEach(filtered) { entry in
                 if let item = model.itemsByID[entry.itemID] {
                     VStack(alignment: .leading) {
-                        NavigationLink(value: item.id) {
+                        ItemLink(itemID: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
                             ItemRow(
                                 item: item,
                                 sourceTitle: model.source(for: item)?.title ?? "",
@@ -341,6 +380,23 @@ struct OnboardingView: View {
             .padding(GwydionSpacing.l)
             .frame(maxWidth: GwydionSpacing.readableWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Opens an item: a pushed reader on compact widths, or the list selection (driving the detail
+/// column) in the regular-width split view, where value links have no navigation destination.
+private struct ItemLink<Label: View>: View {
+    let itemID: String
+    let isSplit: Bool
+    var isSelected = false
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        if isSplit {
+            label.tag(itemID).environment(\.gwydionOnAccent, isSelected)
+        } else {
+            NavigationLink(value: itemID) { label }
         }
     }
 }
