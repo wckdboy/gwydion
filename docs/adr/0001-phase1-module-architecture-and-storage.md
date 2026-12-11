@@ -58,7 +58,14 @@ Key constraints from `AGENTS.md` and `GWYDION.md`:
 - **Risks:** Hand-maintained SQLite3 bindings and XML/HTML parsing require thorough unit and fuzz-like malformed-fixture tests to avoid pointer/lifetime bugs or missed RSS/Atom edge cases. Mitigated by strict `defer { sqlite3_finalize(stmt) }` helpers, parameterized bindings only (zero SQL interpolation of user values), and extensive malformed-input tests in `Tests/`.
 
 - **Known residual risks (Phase 1):**
-  - SSRF checks are syntactic: literal private/loopback/link-local addresses are blocked in every notation `inet_aton`/`inet_pton` accept, and every redirect hop is revalidated, but a public DNS name that *resolves* to a private address is not detected. Mitigation candidates: resolve-then-connect pinning, or `NWConnection` with a path check; requires a follow-up decision.
+  - SSRF (updated for issue #3): literal private, loopback and link-local addresses are blocked in every
+    notation `inet_aton`/`inet_pton` accept. Every host, including every redirect hop, is also resolved
+    (`AddressGuard`), and the request is refused if *any* resolved address is private. Redirects are
+    followed manually (`RedirectPlanner`), and `Authorization`, `DPoP`, `Cookie` and `Proxy-Authorization`
+    headers are dropped when a redirect changes origin. Remaining risk: URLSession resolves the name
+    again when it connects, so a hostile DNS server with a very short TTL could still race the check
+    (DNS rebinding). Closing that would need connection-level address pinning, for example
+    `Network.framework` with a resolved endpoint, which is a larger change.
   - The reader renders sanitized plain text (paragraph structure only). Links, emphasis and images inside article bodies are dropped rather than rendered.
   - UI strings are written as SwiftUI localizable literals but no `Localizable.xcstrings` (English/Danish) exists yet.
 

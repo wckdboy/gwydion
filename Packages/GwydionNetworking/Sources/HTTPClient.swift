@@ -104,7 +104,7 @@ public enum HTTPStatusMapper {
     }
 }
 
-/// Validates every redirect hop against `URLSafetyPolicy` to prevent SSRF via 30x redirects.
+/// Counts and validates redirect hops against `URLSafetyPolicy` to prevent SSRF via 30x redirects.
 public final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private let policy: URLSafetyPolicy
     private let maxRedirects: Int
@@ -145,6 +145,8 @@ public final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate,
         }
     }
 
+    /// Redirects are never followed automatically: `URLSessionHTTPClient` follows them itself so it
+    /// can validate and resolve each hop and drop credentials on cross-origin hops.
     public func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -152,42 +154,73 @@ public final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate,
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        guard let targetURL = request.url else {
-            lock.lock()
-            blockedError = .unsafeURL("Redirect missing destination URL.")
-            lock.unlock()
-            completionHandler(nil)
-            return
-        }
-
-        switch validateRedirectTarget(targetURL) {
-        case .success:
-            completionHandler(request)
-        case .failure:
-            task.cancel()
-            completionHandler(nil)
-        }
+        completionHandler(nil)
     }
 }
 
-public final class URLSessionHTTPClient: HTTPClient, Sendable {
+public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // immutable; AnyClass is not Sendable
     private let policy: URLSafetyPolicy
     private let userAgent: String
     private let maxRedirects: Int
+    private let resolver: any HostResolver
+    /// Test seam only: extra `URLProtocol` classes for the ephemeral session (stub transports).
+    private let protocolClasses: [AnyClass]
 
     public init(
         policy: URLSafetyPolicy = .default,
         userAgent: String = "Gwydion/0.1",
-        maxRedirects: Int = 5
+        maxRedirects: Int = 5,
+        resolver: any HostResolver = SystemHostResolver(),
+        protocolClasses: [AnyClass] = []
     ) {
         self.policy = policy
         self.userAgent = userAgent
         self.maxRedirects = maxRedirects
+        self.resolver = resolver
+        self.protocolClasses = protocolClasses
     }
 
     public func perform(_ request: HTTPRequest) async throws -> HTTPResponse {
-        let safeURL = try URLValidator.validateFetchURL(request.url, policy: policy)
-        var urlRequest = URLRequest(url: safeURL, timeoutInterval: request.timeoutInterval)
+        let hops = RedirectValidatingDelegate(policy: policy, maxRedirects: maxRedirects)
+        // One deadline for the whole chain, DNS checks included, so redirects cannot extend it.
+        let deadline = Date().addingTimeInterval(request.timeoutInterval * 2)
+        var current = request
+        var url = try URLValidator.validateFetchURL(request.url, policy: policy)
+        while true {
+            let remaining = deadline.timeIntervalSinceNow
+            guard remaining > 0 else { throw GwydionError.transient("Request timed out.") }
+            try await AddressGuard.check(url, policy: policy, resolver: resolver)
+            let response = try await performSingle(current, url: url, delegate: hops, remaining: deadline.timeIntervalSinceNow)
+            if let next = RedirectPlanner.next(after: HTTPRequest(
+                url: url,
+                method: current.method,
+                headers: current.headers,
+                body: current.body,
+                timeoutInterval: current.timeoutInterval,
+                maxResponseBytes: current.maxResponseBytes,
+                validatesStatus: current.validatesStatus
+            ), response: response) {
+                switch hops.validateRedirectTarget(next.url) {
+                case let .failure(error): throw error
+                case let .success(safe):
+                    current = next
+                    url = safe
+                    continue
+                }
+            }
+            return request.validatesStatus ? try HTTPStatusMapper.validate(response) : response
+        }
+    }
+
+    private func performSingle(
+        _ request: HTTPRequest,
+        url: URL,
+        delegate: RedirectValidatingDelegate,
+        remaining: TimeInterval
+    ) async throws -> HTTPResponse {
+        guard remaining > 0 else { throw GwydionError.transient("Request timed out.") }
+        let hopTimeout = min(request.timeoutInterval, remaining)
+        var urlRequest = URLRequest(url: url, timeoutInterval: hopTimeout)
         urlRequest.httpMethod = request.method
         urlRequest.httpBody = request.body
         urlRequest.setValue(userAgent, forHTTPHeaderField: "User-Agent")
@@ -200,26 +233,33 @@ public final class URLSessionHTTPClient: HTTPClient, Sendable {
         configuration.httpCookieAcceptPolicy = .never
         configuration.httpShouldSetCookies = false
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = request.timeoutInterval
-        configuration.timeoutIntervalForResource = request.timeoutInterval * 2
+        configuration.timeoutIntervalForRequest = hopTimeout
+        configuration.timeoutIntervalForResource = remaining
+        if !protocolClasses.isEmpty {
+            configuration.protocolClasses = protocolClasses + (configuration.protocolClasses ?? [])
+        }
 
-        let delegate = RedirectValidatingDelegate(policy: policy, maxRedirects: maxRedirects)
         let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
 
         do {
             let (bytes, rawResponse) = try await session.bytes(for: urlRequest)
-            if let redirectError = delegate.capturedError {
-                throw redirectError
-            }
             guard let httpResponse = rawResponse as? HTTPURLResponse else {
                 throw GwydionError.malformed("Non-HTTP response received.")
             }
-
+            var headers: [String: String] = [:]
+            for (k, v) in httpResponse.allHeaderFields {
+                headers[String(describing: k)] = String(describing: v)
+            }
+            // A redirect's own body is never needed: return its headers without reading (or
+            // size-checking) the body, and cancel the transfer.
+            if RedirectPlanner.isRedirect(httpResponse.statusCode), httpResponse.value(forHTTPHeaderField: "Location") != nil {
+                bytes.task.cancel()
+                return HTTPResponse(statusCode: httpResponse.statusCode, headers: headers, body: Data(), finalURL: httpResponse.url ?? url)
+            }
             if httpResponse.expectedContentLength > Int64(request.maxResponseBytes) {
                 throw GwydionError.responseTooLarge(request.maxResponseBytes)
             }
-
             var buffer = Data()
             if httpResponse.expectedContentLength > 0 {
                 buffer.reserveCapacity(min(Int(httpResponse.expectedContentLength), request.maxResponseBytes))
@@ -230,26 +270,15 @@ public final class URLSessionHTTPClient: HTTPClient, Sendable {
                 }
                 buffer.append(byte)
             }
-
-            var headers: [String: String] = [:]
-            for (k, v) in httpResponse.allHeaderFields {
-                headers[String(describing: k)] = String(describing: v)
-            }
-
-            let finalURL = httpResponse.url ?? safeURL
-            let response = HTTPResponse(
+            return HTTPResponse(
                 statusCode: httpResponse.statusCode,
                 headers: headers,
                 body: buffer,
-                finalURL: finalURL
+                finalURL: httpResponse.url ?? url
             )
-            return request.validatesStatus ? try HTTPStatusMapper.validate(response) : response
         } catch let err as GwydionError {
             throw err
         } catch let urlError as URLError {
-            if let redirectError = delegate.capturedError {
-                throw redirectError
-            }
             switch urlError.code {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .cannotFindHost:
                 throw GwydionError.offline
@@ -259,9 +288,6 @@ public final class URLSessionHTTPClient: HTTPClient, Sendable {
                 throw GwydionError.transient(urlError.localizedDescription)
             }
         } catch {
-            if let redirectError = delegate.capturedError {
-                throw redirectError
-            }
             throw GwydionError.transient(error.localizedDescription)
         }
     }
