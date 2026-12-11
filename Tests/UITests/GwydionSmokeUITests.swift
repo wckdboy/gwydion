@@ -1,0 +1,110 @@
+import XCTest
+
+/// Critical-path smoke test: demo onboarding → begin edition → read an item → skip the rest →
+/// completion. Runs against an in-memory store (`--uitesting`) and synthetic demo feeds; no network.
+/// Set `GWYDION_SCREENSHOT_DIR` (via `TEST_RUNNER_GWYDION_SCREENSHOT_DIR`) to save screenshots.
+final class GwydionSmokeUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testDemoEditionCanBeFinished() throws {
+        app = XCUIApplication()
+        app.launchArguments = ["--uitesting"]
+        app.launch()
+
+        let demo = app.buttons["Explore with demo feeds"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 15))
+        snapshot("01-onboarding")
+        demo.tap()
+
+        let begin = app.buttons["Begin edition"]
+        XCTAssertTrue(begin.waitForExistence(timeout: 10))
+        begin.tap()
+
+        let entries = app.buttons.matching(identifier: "edition-entry")
+        XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(
+            label("Edition progress: 0 of 6 handled").waitForExistence(timeout: 5),
+            "Demo edition should freeze all six synthetic items"
+        )
+        snapshot("02-edition")
+
+        entries.element(boundBy: 0).tap()
+        let markRead = app.buttons["Mark read"]
+        XCTAssertTrue(markRead.waitForExistence(timeout: 5))
+        snapshot("03-reader")
+        markRead.tap()
+        XCTAssertTrue(app.buttons["Read · Undo"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Skip every remaining entry (chronological demo order) with the trailing swipe action.
+        let remaining = [
+            "Why Finite Editions Restore Reading Closure",
+            "Autonomous Drift Buoys Map Winter Sea-Ice Thickness Across Fram Strait",
+            "Structured Concurrency Patterns for Feed Fetch Coordinators",
+            "Auditing Editorial Color Palettes for WCAG AA Contrast",
+            "Sponsored Announcement: Annual Hardware Showcase Passes",
+        ]
+        for (offset, title) in remaining.enumerated() {
+            let row = entries.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            // Scroll until the whole row sits above the floating tab bar (iPhone) so the swipe
+            // gesture lands on the row rather than on bar chrome.
+            let safeBottom = app.windows.firstMatch.frame.maxY - 160
+            var attempts = 0
+            while !(row.exists && row.isHittable && row.frame.maxY < safeBottom) && attempts < 6 {
+                app.swipeUp(velocity: .slow)
+                attempts += 1
+            }
+            XCTAssertTrue(row.isHittable, "Row not reachable: \(title)")
+            row.swipeLeft()
+            let skip = app.buttons["Skip"]
+            XCTAssertTrue(skip.waitForExistence(timeout: 3), "Skip action did not appear for: \(title)")
+            skip.tap()
+            // Completing the edition re-lays out the list, so only intermediate rows are checked;
+            // the completion card below proves the final skip landed.
+            guard offset < remaining.count - 1 else { continue }
+            let skipped = entries.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", title, "Skipped"))
+            XCTAssertTrue(skipped.firstMatch.waitForExistence(timeout: 5), "Entry \(offset + 2) not marked skipped")
+        }
+
+        let complete = label("You're caught up with this edition.")
+        for _ in 0..<4 where !complete.exists { app.swipeDown() }
+        XCTAssertTrue(complete.waitForExistence(timeout: 10))
+        snapshot("04-complete")
+
+        app.buttons["Sources"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Systems & Compilers Dispatch (Demo)"].waitForExistence(timeout: 5))
+        snapshot("05-sources")
+
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("finite")
+        XCTAssertTrue(app.staticTexts["Why Finite Editions Restore Reading Closure"].waitForExistence(timeout: 5))
+        snapshot("06-search")
+    }
+
+    @MainActor
+    private func label(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", text)).firstMatch
+    }
+
+    @MainActor
+    private func snapshot(_ name: String) {
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let dir = ProcessInfo.processInfo.environment["GWYDION_SCREENSHOT_DIR"], !dir.isEmpty {
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(name).png")
+            try? shot.pngRepresentation.write(to: url)
+        }
+    }
+}

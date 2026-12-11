@@ -15,15 +15,23 @@ Repository charter for Gwydion. Universal engineering rules live in [`.agents/ST
 
 ## Repository map
 
-Current observed layout (`./.agents/bin/eng detect`: no build manifests, packages, tests, or CI workflows yet):
+Phase 1 (native foundation) layout. One root [`Package.swift`](Package.swift) (SwiftPM, Swift 6 language mode) defines every package target; module boundaries and dependency direction are in [ADR-0001](docs/adr/0001-phase1-module-architecture-and-storage.md) and enforced by [`scripts/check_architecture.py`](scripts/check_architecture.py).
 
-- `GWYDION.md` — Product and engineering specification (`v0.2`, proposed, not yet implemented).
-- `README.md` — Repository overview.
-- `assets/` — Static repository assets (`assets/icon.svg`).
-- `.agents/` — Invincible standard, `eng` CLI, task skills, guard hooks, and gate config (`.agents/engineering.json`).
-- `AGENTS.md` / `CLAUDE.md` — Repository charter and agent entrypoint.
+- `GWYDION.md` — Product and engineering specification (`v0.2`).
+- `Packages/GwydionCore/` — Domain models, repository/connector protocols, typed errors, URL safety (SSRF host checks), HTML sanitizer, content hashing, palette contrast math. Foundation only.
+- `Packages/GwydionStorage/` — Actor-isolated SQLite3 + FTS5, forward-versioned transactional migrations, repositories, bookmark JSON/Markdown export.
+- `Packages/GwydionNetworking/` — SSRF-safe `URLSession` client (redirect revalidation, body-size cap, status → `GwydionError`, `Retry-After`).
+- `Packages/GwydionConnectors/` — RSS 2.0 / Atom 1.0 / JSON Feed parser (XXE-safe), feed discovery, OPML 2.0, `OpenFeedConnector`, `FeedRefreshCoordinator` actor, synthetic demo fixtures.
+- `Packages/GwydionEditions/` — Deterministic finite-edition builder, keyword filter rules, `EditionEngine` actor.
+- `Packages/GwydionDesignSystem/` — SwiftUI colour/spacing/type tokens and shared components (depends on Core for palette hex only).
+- `Packages/GwydionFeatures/` — SwiftUI screens (Today, Reader, Sources, Saved, Search, Settings) and the `@MainActor` `AppModel` composition root.
+- `Apps/Gwydion/` — Thin iOS/iPadOS app entry point and `PrivacyInfo.xcprivacy`.
+- `project.yml` — XcodeGen spec. `Gwydion.xcodeproj/` is generated and git-ignored; run `xcodegen generate`.
+- `Tests/UITests/` — XCUITest smoke test of the critical path (demo → edition → read/skip → completion → sources → search).
+- `docs/adr/` — Architecture decision records. `scripts/` — repository checks.
+- `.agents/` — Invincible standard, `eng` CLI, skills, hooks, gate config. `AGENTS.md` / `CLAUDE.md` — charter and agent entrypoint.
 
-Planned layout once implementation begins ([`GWYDION.md`](GWYDION.md) §6): `Gwydion.xcodeproj/`, `Apps/Gwydion/`, `Extensions/Share/`, `Packages/Gwydion{Core,Storage,Networking,Connectors,Intelligence,Editions,WebSpaces,DesignSystem,Features}/`, `Tests/{Fixtures,Integration,UITests}/`, `docs/{architecture,adr,platform-policies,design}/`, `scripts/`, `.github/workflows/`. Update this map and module ownership boundaries as targets are created.
+Not yet created (later phases, [`GWYDION.md`](GWYDION.md) §§6, 15): `Extensions/Share/`, `Packages/GwydionIntelligence/`, `Packages/GwydionWebSpaces/`, `Tests/{Fixtures,Integration}/`, `docs/{architecture,platform-policies,design}/`, `.github/workflows/`.
 
 Relevant Invincible skills in `.agents/skills/`: `apple-platforms`, `architecture`, `ui-ux`, `contract-guardian`, `security-auditor`, `performance-engineer`, `code-review`, `change-impact`, `regression-guardian`, `release-verifier`, `failure-investigator`, `safe-refactor`, `repo-intelligence`, `parallel-executor`.
 
@@ -34,14 +42,14 @@ Relevant Invincible skills in `.agents/skills/`: `apple-platforms`, `architectur
 
 ## Authoritative commands
 
-No build files, Swift packages, Xcode projects, or CI workflows exist yet, so `.agents/engineering.json` currently defines empty `fast` and `full` project command lists. Do not invent commands; populate `.agents/engineering.json` and this section in the same change that introduces the first Xcode project or Swift packages (using `./.agents/bin/eng apple test --platform <p>` or `swift test --package-path <dir>` as appropriate).
+Configured in [`.agents/engineering.json`](.agents/engineering.json). Requires Xcode 26+ (verified with Xcode 27.2 / Swift 6.4.2) and XcodeGen.
 
-- **Bootstrap:** `TBD`
-- **Fast check:** `./.agents/bin/eng verify --profile fast` (currently no project commands configured)
-- **Full check:** `./.agents/bin/eng verify --profile full` (runs security scanners; project build/test commands `TBD`)
-- **Targeted test:** `TBD`
-- **Format/lint:** `TBD`
-- **Build/package:** `TBD`
+- **Bootstrap:** `xcodegen generate` (creates the git-ignored `Gwydion.xcodeproj`)
+- **Fast check:** `./.agents/bin/eng verify --profile fast` — architecture fitness check, `swift build`, `swift test` (all package tests, on macOS)
+- **Full check:** `./.agents/bin/eng verify --profile full` — fast commands + `xcodegen generate` + `eng apple test --platform ios` and `--platform ipados` (UI smoke test on simulators) + security scanners
+- **Targeted test:** `swift test --filter <SuiteOrTestName>`; one Xcode test: `xcodebuild test -project Gwydion.xcodeproj -scheme Gwydion -destination '<sim>' -only-testing:GwydionUITests/GwydionSmokeUITests`
+- **Format/lint:** `TBD` (no SwiftFormat/SwiftLint configured; adding one is a dependency decision)
+- **Build/package:** `xcodebuild build -project Gwydion.xcodeproj -scheme Gwydion -destination 'generic/platform=iOS Simulator'`; signed archives `TBD` (no team/signing configured)
 - **Security:** `./.agents/bin/eng security`
 
 If a command cannot run in this environment (for example physical-device WebView auth checks), state that explicitly and record it as unverified.
@@ -60,7 +68,8 @@ All invariants below derive from [`GWYDION.md`](GWYDION.md) §§1, 3, 6–11, 16
 
 ## Public compatibility
 
-- **Supported API/ABI/schema window:** `TBD` (pre-v1; no shipped storage schema or public exports yet).
+- **Supported API/ABI/schema window:** `TBD` (pre-v1). SQLite schema is at migration v1 and has not shipped; `gwydion-bookmarks/v1` JSON export and OPML export exist but carry no compatibility promise until v1.
+- **Bundle identifier:** `app.gwydion.Gwydion` in `project.yml` is a placeholder pending owner confirmation; changing it after any TestFlight build is a breaking change.
 - Once released, SQLite migrations must be tested from every supported prior release, and `FeedConnector` contracts plus OPML/JSON/Markdown export schemas are treated as versioned public contracts ([`GWYDION.md`](GWYDION.md) §§4, 7, 8).
 - Use the `contract-guardian` skill for breaking changes.
 

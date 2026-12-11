@@ -1,0 +1,90 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "GwydionKit",
+    defaultLocalization: "en",
+    platforms: [
+        .iOS(.v26),
+        .macOS(.v26),
+    ],
+    products: [
+        .library(name: "GwydionCore", targets: ["GwydionCore"]),
+        .library(name: "GwydionStorage", targets: ["GwydionStorage"]),
+        .library(name: "GwydionNetworking", targets: ["GwydionNetworking"]),
+        .library(name: "GwydionConnectors", targets: ["GwydionConnectors"]),
+        .library(name: "GwydionEditions", targets: ["GwydionEditions"]),
+        .library(name: "GwydionDesignSystem", targets: ["GwydionDesignSystem"]),
+        .library(name: "GwydionFeatures", targets: ["GwydionFeatures"]),
+    ],
+    targets: [
+        .target(
+            name: "GwydionCore",
+            path: "Packages/GwydionCore/Sources"
+        ),
+        .target(
+            name: "GwydionStorage",
+            dependencies: ["GwydionCore"],
+            path: "Packages/GwydionStorage/Sources",
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
+        .target(
+            name: "GwydionNetworking",
+            dependencies: ["GwydionCore"],
+            path: "Packages/GwydionNetworking/Sources"
+        ),
+        .target(
+            name: "GwydionConnectors",
+            dependencies: ["GwydionCore", "GwydionNetworking"],
+            path: "Packages/GwydionConnectors/Sources"
+        ),
+        .target(
+            name: "GwydionEditions",
+            dependencies: ["GwydionCore"],
+            path: "Packages/GwydionEditions/Sources"
+        ),
+        .target(
+            name: "GwydionDesignSystem",
+            dependencies: ["GwydionCore"],
+            path: "Packages/GwydionDesignSystem/Sources"
+        ),
+        .target(
+            name: "GwydionFeatures",
+            dependencies: [
+                "GwydionCore",
+                "GwydionStorage",
+                "GwydionNetworking",
+                "GwydionConnectors",
+                "GwydionEditions",
+                "GwydionDesignSystem",
+            ],
+            path: "Packages/GwydionFeatures/Sources"
+        ),
+        .testTarget(
+            name: "GwydionCoreTests",
+            dependencies: ["GwydionCore"],
+            path: "Packages/GwydionCore/Tests"
+        ),
+        .testTarget(
+            name: "GwydionStorageTests",
+            dependencies: ["GwydionStorage", "GwydionCore"],
+            path: "Packages/GwydionStorage/Tests"
+        ),
+        .testTarget(
+            name: "GwydionNetworkingTests",
+            dependencies: ["GwydionNetworking", "GwydionCore"],
+            path: "Packages/GwydionNetworking/Tests"
+        ),
+        .testTarget(
+            name: "GwydionConnectorsTests",
+            dependencies: ["GwydionConnectors", "GwydionNetworking", "GwydionCore"],
+            path: "Packages/GwydionConnectors/Tests"
+        ),
+        .testTarget(
+            name: "GwydionEditionsTests",
+            dependencies: ["GwydionEditions", "GwydionStorage", "GwydionConnectors", "GwydionNetworking", "GwydionCore"],
+            path: "Packages/GwydionEditions/Tests"
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)

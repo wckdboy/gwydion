@@ -2,3 +2,11 @@
 .eng-evidence/
 .worktrees/
 .agents/**/__pycache__/
+
+# Swift / Xcode
+.build/
+.build-*/
+.swiftpm/
+Gwydion.xcodeproj/
+xcuserdata/
+*.xcresult
