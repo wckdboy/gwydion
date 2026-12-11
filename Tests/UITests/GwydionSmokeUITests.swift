@@ -37,6 +37,9 @@ final class GwydionSmokeUITests: XCTestCase {
         let markRead = app.buttons["Mark read"]
         XCTAssertTrue(markRead.waitForExistence(timeout: 5))
         snapshot("03-reader")
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
         markRead.tap()
         if UIDevice.current.userInterfaceIdiom == .phone {
             XCTAssertTrue(app.buttons["Read · Undo"].waitForExistence(timeout: 5))
@@ -84,17 +87,31 @@ final class GwydionSmokeUITests: XCTestCase {
         XCTAssertTrue(complete.waitForExistence(timeout: 10))
         snapshot("04-complete")
 
-        app.buttons["Sources"].firstMatch.tap()
+        // Saved: the item saved from the reader is listed and opens its notes (split on iPad).
+        tab("Saved").tap()
+        let savedRow = app.staticTexts["Designing Local-First Full-Text Search with SQLite FTS5"].firstMatch
+        XCTAssertTrue(savedRow.waitForExistence(timeout: 5))
+        savedRow.tap()
+        XCTAssertTrue(app.buttons["Open original"].firstMatch.waitForExistence(timeout: 5))
+        snapshot("05a-saved")
+
+        tab("Sources").tap()
         XCTAssertTrue(app.staticTexts["Systems & Compilers Dispatch (Demo)"].waitForExistence(timeout: 5))
         snapshot("05-sources")
 
-        app.buttons["Search"].firstMatch.tap()
+        tab("Search").tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("finite")
-        XCTAssertTrue(app.staticTexts["Why Finite Editions Restore Reading Closure"].waitForExistence(timeout: 5))
+        let hit = app.staticTexts["Why Finite Editions Restore Reading Closure"]
+        XCTAssertTrue(hit.waitForExistence(timeout: 5))
         snapshot("06-search")
+        // Opening a result: pushed reader on iPhone, detail column on iPad.
+        hit.tap()
+        let body = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "When new articles arrive during a reading session")).firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        snapshot("06b-search-result")
     }
 
     /// The connect-account sheet opens, rejects a private-network server locally (no request is
@@ -108,7 +125,7 @@ final class GwydionSmokeUITests: XCTestCase {
         let demo = app.buttons["Explore with demo feeds"]
         XCTAssertTrue(demo.waitForExistence(timeout: 15))
         demo.tap()
-        app.buttons["Sources"].firstMatch.tap()
+        tab("Sources").tap()
         let add = app.buttons["Add"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
@@ -127,6 +144,13 @@ final class GwydionSmokeUITests: XCTestCase {
         snapshot("08-connect-blocked")
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["Systems & Compilers Dispatch (Demo)"].waitForExistence(timeout: 5))
+    }
+
+    /// The tab-bar button, not a same-named control elsewhere (the reader's "Saved" state, say).
+    @MainActor
+    private func tab(_ name: String) -> XCUIElement {
+        let inTabBar = app.tabBars.buttons[name]
+        return inTabBar.exists ? inTabBar : app.buttons[name].firstMatch
     }
 
     @MainActor
