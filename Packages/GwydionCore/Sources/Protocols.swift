@@ -132,3 +132,47 @@ public protocol BookmarkRepository: Sendable {
 public protocol FullTextSearchRepository: Sendable {
     func search(_ query: SearchQuery) async throws -> [SearchResult]
 }
+
+/// Secret storage (Keychain in production). Keys are opaque; values are never logged.
+public protocol CredentialStore: Sendable {
+    func save(_ secret: Data, for key: String) throws
+    func load(_ key: String) throws -> Data?
+    func delete(_ key: String) throws
+}
+
+public protocol AccountRepository: Sendable {
+    func listAccounts() async throws -> [Account]
+    func account(id: String) async throws -> Account?
+    func upsertAccount(_ account: Account) async throws
+    /// Deletes the account and, in the same transaction, every source it owns (cascading to items,
+    /// attachments, cursors, item states, search rows and edition entries).
+    func removeAccount(id: String) async throws
+}
+
+/// Test and preview credential store. Not for production use.
+public final class InMemoryCredentialStore: CredentialStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String: Data] = [:]
+
+    public init() {}
+
+    public func save(_ secret: Data, for key: String) throws {
+        lock.lock(); defer { lock.unlock() }
+        values[key] = secret
+    }
+
+    public func load(_ key: String) throws -> Data? {
+        lock.lock(); defer { lock.unlock() }
+        return values[key]
+    }
+
+    public func delete(_ key: String) throws {
+        lock.lock(); defer { lock.unlock() }
+        values[key] = nil
+    }
+
+    public var keys: [String] {
+        lock.lock(); defer { lock.unlock() }
+        return Array(values.keys)
+    }
+}

@@ -1,7 +1,7 @@
 import Foundation
 import GwydionCore
 
-public final class GwydionStore: SourceRepository, ItemRepository, EditionRepository, BookmarkRepository, FullTextSearchRepository, Sendable {
+public final class GwydionStore: SourceRepository, ItemRepository, AccountRepository, EditionRepository, BookmarkRepository, FullTextSearchRepository, Sendable {
     public let database: SQLiteDatabase
 
     public init(database: SQLiteDatabase) {
@@ -178,7 +178,8 @@ public final class GwydionStore: SourceRepository, ItemRepository, EditionReposi
                             has_remote_media = ?,
                             is_likely_partial = ?,
                             content_warning = ?,
-                            language = ?
+                            language = ?,
+                            attribution = ?
                         WHERE id = ?;
                         """,
                         bindings: [
@@ -195,6 +196,7 @@ public final class GwydionStore: SourceRepository, ItemRepository, EditionReposi
                             .integer(item.isLikelyPartial ? 1 : 0),
                             item.contentWarning.map { .text($0) } ?? .null,
                             item.language.map { .text($0) } ?? .null,
+                            item.attribution.map { .text($0) } ?? .null,
                             .text(targetID),
                         ]
                     )
@@ -207,8 +209,8 @@ public final class GwydionStore: SourceRepository, ItemRepository, EditionReposi
                             id, source_id, external_id, canonical_url, author,
                             published_at, published_at_fallback, ingested_at, updated_at,
                             title, summary, sanitized_body, content_hash,
-                            has_remote_media, is_likely_partial, content_warning, language
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                            has_remote_media, is_likely_partial, content_warning, language, attribution
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                         """,
                         bindings: [
                             .text(targetID),
@@ -228,6 +230,7 @@ public final class GwydionStore: SourceRepository, ItemRepository, EditionReposi
                             .integer(item.isLikelyPartial ? 1 : 0),
                             item.contentWarning.map { .text($0) } ?? .null,
                             item.language.map { .text($0) } ?? .null,
+                            item.attribution.map { .text($0) } ?? .null,
                         ]
                     )
                 }
@@ -661,6 +664,65 @@ public final class GwydionStore: SourceRepository, ItemRepository, EditionReposi
         return rows.first?.int("c") ?? 0
     }
 
+    // MARK: - AccountRepository
+
+    public func listAccounts() async throws -> [Account] {
+        try await database.query("SELECT * FROM accounts ORDER BY provider ASC, handle ASC;").compactMap(mapAccount)
+    }
+
+    public func account(id: String) async throws -> Account? {
+        try await database.query("SELECT * FROM accounts WHERE id = ? LIMIT 1;", bindings: [.text(id)])
+            .first.flatMap(mapAccount)
+    }
+
+    public func upsertAccount(_ account: Account) async throws {
+        try await database.execute(
+            """
+            INSERT INTO accounts (id, provider, server_url, remote_id, handle, display_name, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                handle = excluded.handle,
+                display_name = excluded.display_name;
+            """,
+            bindings: [
+                .text(account.id),
+                .text(account.provider.rawValue),
+                .text(account.serverURL.absoluteString),
+                .text(account.remoteID),
+                .text(account.handle),
+                .text(account.displayName),
+                .double(account.createdAt.timeIntervalSince1970),
+            ]
+        )
+    }
+
+    public func removeAccount(id: String) async throws {
+        try await database.transaction { db in
+            // Sources cascade to items, attachments, cursors, item states, edition entries and (via
+            // trigger) FTS rows. Bookmarks survive with item_id nulled: they are the user's own data.
+            try db.execute("DELETE FROM sources WHERE account_id = ?;", bindings: [.text(id)])
+            try db.execute("DELETE FROM accounts WHERE id = ?;", bindings: [.text(id)])
+        }
+    }
+
+    private func mapAccount(_ row: SQLiteRow) -> Account? {
+        guard let id = row.string("id"),
+              let provider = row.string("provider").flatMap(SourceProvider.init(rawValue:)),
+              let server = row.string("server_url").flatMap(URL.init(string:)),
+              let remoteID = row.string("remote_id"),
+              let created = row.double("created_at")
+        else { return nil }
+        return Account(
+            id: id,
+            provider: provider,
+            serverURL: server,
+            remoteID: remoteID,
+            handle: row.string("handle") ?? "",
+            displayName: row.string("display_name") ?? "",
+            createdAt: Date(timeIntervalSince1970: created)
+        )
+    }
+
     // MARK: - Private helpers
 
     private func buildSafeFTSQuery(_ raw: String) -> String {
@@ -713,6 +775,7 @@ public final class GwydionStore: SourceRepository, ItemRepository, EditionReposi
                 isLikelyPartial: item.isLikelyPartial,
                 contentWarning: item.contentWarning,
                 language: item.language,
+                attribution: item.attribution,
                 attachments: grouped[item.id] ?? []
             )
         }
@@ -772,7 +835,8 @@ public final class GwydionStore: SourceRepository, ItemRepository, EditionReposi
             hasRemoteMedia: row.bool("has_remote_media"),
             isLikelyPartial: row.bool("is_likely_partial"),
             contentWarning: row.string("content_warning"),
-            language: row.string("language")
+            language: row.string("language"),
+            attribution: row.string("attribution")
         )
     }
 

@@ -5,6 +5,8 @@ public enum SourceProvider: String, Sendable, Codable, CaseIterable {
     case atom
     case jsonFeed
     case demo
+    case mastodon
+    case bluesky
 
     public var displayName: String {
         switch self {
@@ -12,7 +14,14 @@ public enum SourceProvider: String, Sendable, Codable, CaseIterable {
         case .atom: return "Atom"
         case .jsonFeed: return "JSON Feed"
         case .demo: return "Demo Feed"
+        case .mastodon: return "Mastodon"
+        case .bluesky: return "Bluesky"
         }
+    }
+
+    /// Social providers are read through an authorized account, not a public feed URL.
+    public var requiresAccount: Bool {
+        self == .mastodon || self == .bluesky
     }
 }
 
@@ -150,6 +159,8 @@ public struct FeedItem: Sendable, Codable, Identifiable, Equatable, Hashable {
     public let isLikelyPartial: Bool
     public let contentWarning: String?
     public let language: String?
+    /// Provenance beyond the author, e.g. "Boosted by Alice (@alice@example.social)". Never used for ranking.
+    public let attribution: String?
     public let attachments: [Attachment]
 
     public init(
@@ -170,6 +181,7 @@ public struct FeedItem: Sendable, Codable, Identifiable, Equatable, Hashable {
         isLikelyPartial: Bool = false,
         contentWarning: String? = nil,
         language: String? = nil,
+        attribution: String? = nil,
         attachments: [Attachment] = []
     ) {
         self.id = id
@@ -189,6 +201,7 @@ public struct FeedItem: Sendable, Codable, Identifiable, Equatable, Hashable {
         self.isLikelyPartial = isLikelyPartial
         self.contentWarning = contentWarning
         self.language = language
+        self.attribution = attribution
         self.attachments = attachments
     }
 }
@@ -472,5 +485,42 @@ public struct IngestSummary: Sendable, Equatable {
         self.insertedCount = insertedCount
         self.updatedCount = updatedCount
         self.totalProcessed = totalProcessed
+    }
+}
+
+/// An authorized social account. Holds no secrets; credentials live in a `CredentialStore`.
+public struct Account: Sendable, Codable, Identifiable, Equatable, Hashable {
+    public let id: String
+    public let provider: SourceProvider
+    /// Server the account lives on (Mastodon instance, or Bluesky PDS).
+    public let serverURL: URL
+    /// Provider-scoped stable identity (Mastodon account ID, or Bluesky DID).
+    public let remoteID: String
+    /// Public handle, e.g. `alice@example.social` or `alice.bsky.social`.
+    public var handle: String
+    public var displayName: String
+    public let createdAt: Date
+
+    public init(
+        id: String,
+        provider: SourceProvider,
+        serverURL: URL,
+        remoteID: String,
+        handle: String,
+        displayName: String,
+        createdAt: Date
+    ) {
+        self.id = id
+        self.provider = provider
+        self.serverURL = serverURL
+        self.remoteID = remoteID
+        self.handle = handle
+        self.displayName = displayName
+        self.createdAt = createdAt
+    }
+
+    /// Stable local ID: one account per (provider, server, remote identity).
+    public static func makeID(provider: SourceProvider, serverURL: URL, remoteID: String) -> String {
+        "acct_" + String(ContentHasher.sha256Hex("gwydion:account:v1:\(provider.rawValue):\(serverURL.absoluteString):\(remoteID)").prefix(20))
     }
 }

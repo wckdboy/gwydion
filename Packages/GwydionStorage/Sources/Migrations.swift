@@ -138,6 +138,26 @@ public enum GwydionMigrations {
             END;
             """
         ),
+        SchemaMigration(
+            version: 2,
+            name: "accounts_and_item_attribution",
+            sql: """
+            CREATE TABLE IF NOT EXISTS accounts (
+                id TEXT PRIMARY KEY NOT NULL,
+                provider TEXT NOT NULL,
+                server_url TEXT NOT NULL,
+                remote_id TEXT NOT NULL,
+                handle TEXT NOT NULL,
+                display_name TEXT NOT NULL DEFAULT '',
+                created_at REAL NOT NULL,
+                UNIQUE(provider, server_url, remote_id)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_sources_account ON sources(account_id);
+
+            ALTER TABLE items ADD COLUMN attribution TEXT;
+            """
+        ),
     ]
 
     public static func apply(to database: SQLiteDatabase, migrations: [SchemaMigration] = all) async throws {

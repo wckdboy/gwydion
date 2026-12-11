@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+
+private let latestVersion = GwydionMigrations.all.map(\.version).max() ?? 0
 import GwydionCore
 @testable import GwydionStorage
 
@@ -28,25 +30,26 @@ struct MigrationTests {
     @Test("New migrations apply forward exactly once")
     func forwardMigration() async throws {
         let store = try await makeStore()
-        let v2 = SchemaMigration(version: 2, name: "add_test_table", sql: "CREATE TABLE test_v2 (id INTEGER PRIMARY KEY);")
-        try await GwydionMigrations.apply(to: store.database, migrations: GwydionMigrations.all + [v2])
-        try await GwydionMigrations.apply(to: store.database, migrations: GwydionMigrations.all + [v2])
-        #expect(try await GwydionMigrations.currentVersion(of: store.database) == 2)
-        #expect(try await store.count("schema_migrations", where: "version = 2") == 1)
+        let next = latestVersion + 1
+        let extra = SchemaMigration(version: next, name: "add_test_table", sql: "CREATE TABLE test_next (id INTEGER PRIMARY KEY);")
+        try await GwydionMigrations.apply(to: store.database, migrations: GwydionMigrations.all + [extra])
+        try await GwydionMigrations.apply(to: store.database, migrations: GwydionMigrations.all + [extra])
+        #expect(try await GwydionMigrations.currentVersion(of: store.database) == next)
+        #expect(try await store.count("schema_migrations", where: "version = \(next)") == 1)
     }
 
     @Test("A failing migration rolls back completely and leaves the version unchanged")
     func failingMigrationRollsBack() async throws {
         let store = try await makeStore()
         let broken = SchemaMigration(
-            version: 2,
+            version: latestVersion + 1,
             name: "broken",
             sql: "CREATE TABLE half_done (id INTEGER); INSERT INTO table_that_does_not_exist VALUES (1);"
         )
         await #expect(throws: GwydionError.self) {
             try await GwydionMigrations.apply(to: store.database, migrations: GwydionMigrations.all + [broken])
         }
-        #expect(try await GwydionMigrations.currentVersion(of: store.database) == 1)
+        #expect(try await GwydionMigrations.currentVersion(of: store.database) == latestVersion)
         #expect(try await store.count("sqlite_master", where: "name = 'half_done'") == 0)
     }
 

@@ -5,6 +5,7 @@ public struct HTTPRequest: Sendable, Equatable {
     public let url: URL
     public let method: String
     public let headers: [String: String]
+    public let body: Data?
     public let timeoutInterval: TimeInterval
     public let maxResponseBytes: Int
 
@@ -12,12 +13,14 @@ public struct HTTPRequest: Sendable, Equatable {
         url: URL,
         method: String = "GET",
         headers: [String: String] = [:],
+        body: Data? = nil,
         timeoutInterval: TimeInterval = 20,
         maxResponseBytes: Int = 5 * 1024 * 1024
     ) {
         self.url = url
         self.method = method
         self.headers = headers
+        self.body = body
         self.timeoutInterval = timeoutInterval
         self.maxResponseBytes = maxResponseBytes
     }
@@ -181,6 +184,7 @@ public final class URLSessionHTTPClient: HTTPClient, Sendable {
         let safeURL = try URLValidator.validateFetchURL(request.url, policy: policy)
         var urlRequest = URLRequest(url: safeURL, timeoutInterval: request.timeoutInterval)
         urlRequest.httpMethod = request.method
+        urlRequest.httpBody = request.body
         urlRequest.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         urlRequest.setValue("application/feed+json, application/atom+xml, application/rss+xml, application/xml;q=0.9, text/xml;q=0.8", forHTTPHeaderField: "Accept")
         for (key, value) in request.headers {
@@ -255,5 +259,17 @@ public final class URLSessionHTTPClient: HTTPClient, Sendable {
             }
             throw GwydionError.transient(error.localizedDescription)
         }
+    }
+}
+
+extension HTTPRequest {
+    /// `application/x-www-form-urlencoded` body per the WHATWG URL standard (space as `+`).
+    public static func formEncoded(_ fields: [(String, String)]) -> Data {
+        // ASCII only: `CharacterSet.alphanumerics` would leave non-ASCII letters unencoded.
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._*")
+        func encode(_ value: String) -> String {
+            value.addingPercentEncoding(withAllowedCharacters: allowed)?.replacingOccurrences(of: "%20", with: "+") ?? ""
+        }
+        return Data(fields.map { "\(encode($0.0))=\(encode($0.1))" }.joined(separator: "&").utf8)
     }
 }
