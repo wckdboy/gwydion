@@ -111,8 +111,8 @@ struct AccountServiceTests {
     }
 }
 
-@Suite("Migration v2")
-struct MigrationV2Tests {
+@Suite("Schema upgrades")
+struct SchemaUpgradeTests {
     @Test func upgradesAVersionOneDatabaseInPlace() async throws {
         let db = try SQLiteDatabase(path: ":memory:")
         try await GwydionMigrations.apply(to: db, migrations: Array(GwydionMigrations.all.prefix(1)))
@@ -122,15 +122,35 @@ struct MigrationV2Tests {
         try await db.execute(
             """
             INSERT INTO items (id, source_id, external_id, published_at, ingested_at, title, summary, sanitized_body, content_hash)
-            VALUES ('i1', 's1', 'e1', 1, 1, 'T', 'S', 'B', 'h');
+            VALUES ('i1', 's1', 'e1', 1, 1, 'Lattice harbor', 'S', 'B', 'h');
             """
+        )
+        // v1 wrote FTS rows keyed only by item_id.
+        try await db.execute(
+            "INSERT INTO items_fts (item_id, title, author, sanitized_body, source_title) VALUES ('i1', 'Lattice harbor', '', 'B', 'A');"
         )
         #expect(try await GwydionMigrations.currentVersion(of: db) == 1)
         try await GwydionMigrations.apply(to: db)
-        #expect(try await GwydionMigrations.currentVersion(of: db) == 2)
+        #expect(try await GwydionMigrations.currentVersion(of: db) == GwydionMigrations.all.map(\.version).max())
         let store = GwydionStore(database: db)
         let item = try #require(try await store.item(id: "i1"))
-        #expect(item.title == "T" && item.attribution == nil)
+        #expect(item.attribution == nil)
         #expect(try await store.listAccounts().isEmpty)
+
+        // v3 rebuilt the index with rowid addressing: search works, no duplicate rows, and
+        // re-ingesting and deleting keep the index in step with the items table.
+        #expect(try await store.ftsRowCount() == 1)
+        #expect(try await store.search(SearchQuery(text: "lattice")).map(\.item.id) == ["i1"])
+        let updated = FeedItem(
+            id: "i1", sourceID: "s1", externalID: "e1", publishedAt: Date(timeIntervalSince1970: 1),
+            ingestedAt: Date(timeIntervalSince1970: 1), title: "Meridian quartz", summary: "S",
+            sanitizedBody: "B", contentHash: "h2"
+        )
+        _ = try await store.ingest(items: [updated], cursor: nil, sourceID: "s1", fetchedAt: Date())
+        #expect(try await store.ftsRowCount() == 1)
+        #expect(try await store.search(SearchQuery(text: "lattice")).isEmpty)
+        #expect(try await store.search(SearchQuery(text: "meridian")).count == 1)
+        try await store.deleteItem(id: "i1")
+        #expect(try await store.ftsRowCount() == 0)
     }
 }

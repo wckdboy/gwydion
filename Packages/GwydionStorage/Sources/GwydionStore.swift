@@ -156,7 +156,7 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                     throw GwydionError.storage("Item sourceID '\(item.sourceID)' does not match ingest sourceID '\(sourceID)'.")
                 }
                 let existing = try db.query(
-                    "SELECT id FROM items WHERE source_id = ? AND external_id = ? LIMIT 1;",
+                    "SELECT id, fts_rowid FROM items WHERE source_id = ? AND external_id = ? LIMIT 1;",
                     bindings: [.text(item.sourceID), .text(item.externalID)]
                 )
                 let targetID: String
@@ -250,8 +250,12 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                     )
                 }
 
-                // Synchronize FTS5 index inside the transaction.
-                try db.execute("DELETE FROM items_fts WHERE item_id = ?;", bindings: [.text(targetID)])
+                // Synchronize FTS5 inside the transaction. FTS rows are addressed by rowid (stored in
+                // items.fts_rowid): `item_id` is UNINDEXED, so deleting by it scanned the whole index
+                // per item and made ingest quadratic (issue #10, migration v3).
+                if let oldRowID = existing.first?.int64("fts_rowid") {
+                    try db.execute("DELETE FROM items_fts WHERE rowid = ?;", bindings: [.integer(oldRowID)])
+                }
                 try db.execute(
                     "INSERT INTO items_fts (item_id, title, author, sanitized_body, source_title) VALUES (?, ?, ?, ?, ?);",
                     bindings: [
@@ -261,6 +265,10 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                         .text(item.sanitizedBody),
                         .text(sourceTitle),
                     ]
+                )
+                try db.execute(
+                    "UPDATE items SET fts_rowid = ? WHERE id = ?;",
+                    bindings: [.integer(db.lastInsertRowID()), .text(targetID)]
                 )
             }
 
