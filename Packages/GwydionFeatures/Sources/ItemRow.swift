@@ -27,15 +27,30 @@ struct ItemRow: View {
                 Spacer(minLength: GwydionSpacing.xs)
                 Timestamp(date: item.publishedAt, isFallback: item.publishedAtFallback)
             }
-            Text(item.title)
-                .font(.headline)
-                .foregroundStyle(state == .unread || state == nil ? GwydionColor.ink : GwydionColor.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            if !item.summary.isEmpty, item.summary != item.title {
-                Text(item.summary)
-                    .font(.subheadline)
+            if let attribution = item.attribution {
+                Label { Text(verbatim: attribution) } icon: { Image(systemName: "arrow.2.squarepath") }
+                    .font(.caption)
                     .foregroundStyle(GwydionColor.muted)
-                    .lineLimit(3)
+            }
+            if let warning = item.contentWarning {
+                // Content behind a warning stays collapsed in lists; the reader reveals it on request.
+                StatusLabel(Text(verbatim: warning), systemImage: "exclamationmark.bubble", tone: .caution)
+                if !item.title.isEmpty { headline }
+            } else if item.title.isEmpty {
+                // Social posts have no title: the post text is the primary line.
+                Text(verbatim: item.summary)
+                    .font(.body)
+                    .foregroundStyle(state == .unread || state == nil ? GwydionColor.ink : GwydionColor.muted)
+                    .lineLimit(6)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                headline
+                if !item.summary.isEmpty, item.summary != item.title {
+                    Text(verbatim: item.summary)
+                        .font(.subheadline)
+                        .foregroundStyle(GwydionColor.muted)
+                        .lineLimit(3)
+                }
             }
             HStack(spacing: GwydionSpacing.s) {
                 switch state {
@@ -51,6 +66,13 @@ struct ItemRow: View {
         }
         .padding(.vertical, GwydionSpacing.xs)
         .accessibilityElement(children: .combine)
+    }
+
+    private var headline: some View {
+        Text(verbatim: item.title)
+            .font(.headline)
+            .foregroundStyle(state == .unread || state == nil ? GwydionColor.ink : GwydionColor.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

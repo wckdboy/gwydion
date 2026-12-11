@@ -53,7 +53,7 @@ Sources consulted on 2026-12-11:
      `warn` become a content warning.
    - The per-server client secret is stored in Keychain alongside the token, because Mastodon only issues
      confidential clients (docs: "Treat the client_id and client_secret … as if they are passwords").
-5. **Bluesky (next step, same infrastructure).**
+5. **Bluesky (implemented, same infrastructure).**
    - AT Protocol OAuth as a native public client. The `client_id` is `https://gwydion.app/oauth/client-metadata.json`,
      served by the static site, which keeps Gwydion serverless.
    - Metadata: `application_type: native`, `token_endpoint_auth_method: none`, `dpop_bound_access_tokens: true`,
@@ -63,9 +63,12 @@ Sources consulted on 2026-12-11:
      tracked per server.
    - Identity resolution goes handle → DID → PDS → `/.well-known/oauth-protected-resource` →
      `/.well-known/oauth-authorization-server`, and the issuer and `sub` are verified after token exchange.
-   - Scope is least privilege: `atproto` plus granular `rpc:app.bsky.feed.getTimeline` against the Bluesky
-     AppView, instead of the broad `transition:generic`. This depends on server support for granular
-     permissions and must be verified against a real account before release.
+   - Scope is least privilege: `atproto rpc:app.bsky.feed.getTimeline?aud=*`, instead of the broad
+     `transition:generic`. Timeline requests go to the PDS with `atproto-proxy: did:web:api.bsky.app#bsky_appview`.
+     This depends on server support for granular permissions and must be verified against a real account
+     before release. If it is rejected, the fallback is a documented scope change, recorded in an ADR amendment.
+   - Incremental sync uses `getTimeline` `since` + `startCursor` (current lexicon), bounded by the page budget.
+   - Bluesky sign-in only works once `https://gwydion.app/oauth/client-metadata.json` is deployed.
 
 ## Alternatives and tradeoffs
 

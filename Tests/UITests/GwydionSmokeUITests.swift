@@ -89,6 +89,38 @@ final class GwydionSmokeUITests: XCTestCase {
         snapshot("06-search")
     }
 
+    /// The connect-account sheet opens, rejects a private-network server locally (no request is
+    /// made), and cancels without storing anything. Real provider sign-in is a manual device check.
+    @MainActor
+    func testConnectMastodonRejectsPrivateServerLocally() throws {
+        app = XCUIApplication()
+        app.launchArguments = ["--uitesting"]
+        app.launch()
+
+        let demo = app.buttons["Explore with demo feeds"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 15))
+        demo.tap()
+        app.buttons["Sources"].firstMatch.tap()
+        let add = app.buttons["Add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let connect = app.buttons["Connect Mastodon account"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 5))
+        connect.tap()
+
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        snapshot("07-connect-mastodon")
+        field.tap()
+        field.typeText("localhost")
+        app.buttons["Continue"].tap()
+        let blocked = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "blocked")).firstMatch
+        XCTAssertTrue(blocked.waitForExistence(timeout: 5))
+        snapshot("08-connect-blocked")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.staticTexts["Systems & Compilers Dispatch (Demo)"].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     private func label(_ text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", text)).firstMatch

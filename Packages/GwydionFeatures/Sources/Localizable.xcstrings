@@ -493,6 +493,72 @@
         }
       }
     },
+    "Connect Bluesky" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forbind Bluesky"
+          }
+        }
+      }
+    },
+    "Connect Bluesky account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forbind Bluesky-konto"
+          }
+        }
+      }
+    },
+    "Connect Mastodon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forbind Mastodon"
+          }
+        }
+      }
+    },
+    "Connect Mastodon account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forbind Mastodon-konto"
+          }
+        }
+      }
+    },
+    "Contacting your server…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakter din server …"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsæt"
+          }
+        }
+      }
+    },
     "Deletion Sync" : {
       "comment" : "Connector capability.",
       "extractionState" : "manual",
@@ -786,6 +852,17 @@
         }
       }
     },
+    "Handle, e.g. alice.bsky.social" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brugernavn, f.eks. alice.bsky.social"
+          }
+        }
+      }
+    },
     "Healthy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1035,6 +1112,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leder efter feeds…"
+          }
+        }
+      }
+    },
+    "Looking up your account…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slår din konto op …"
           }
         }
       }
@@ -1407,6 +1495,28 @@
         }
       }
     },
+    "Read-only: your following timeline. Gwydion cannot post, like, follow or read messages." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun læseadgang: tidslinjen med dem, du følger. Gwydion kan ikke skrive opslag, like, følge eller læse beskeder."
+          }
+        }
+      }
+    },
+    "Read-only: your home timeline and basic profile. Gwydion cannot post, like, follow or read direct messages." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun læseadgang: din hjemmetidslinje og din grundlæggende profil. Gwydion kan ikke skrive opslag, like, følge eller læse direkte beskeder."
+          }
+        }
+      }
+    },
     "Reader" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1596,6 +1706,17 @@
         }
       }
     },
+    "Server, e.g. mastodon.social" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server, f.eks. mastodon.social"
+          }
+        }
+      }
+    },
     "Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1607,6 +1728,17 @@
         }
       }
     },
+    "Show content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis indhold"
+          }
+        }
+      }
+    },
     "Show in edition" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1614,6 +1746,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vis i udgaven"
+          }
+        }
+      }
+    },
+    "Sign in again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ind igen"
+          }
+        }
+      }
+    },
+    "Sign-in expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login er udløbet"
+          }
+        }
+      }
+    },
+    "Sign-in was cancelled. Nothing was saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login blev annulleret. Intet blev gemt."
           }
         }
       }
@@ -1892,6 +2057,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skriv"
+          }
+        }
+      }
+    },
+    "You will sign in on Bluesky’s own page. Gwydion never sees your password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du logger ind på Blueskys egen side. Gwydion ser aldrig din adgangskode."
+          }
+        }
+      }
+    },
+    "You will sign in on your server’s own page. Gwydion registers itself there as an app called Gwydion." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du logger ind på din servers egen side. Gwydion registrerer sig der som en app ved navn Gwydion."
           }
         }
       }

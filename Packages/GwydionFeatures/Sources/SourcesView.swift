@@ -15,6 +15,7 @@ private func displayGroupName(_ group: String) -> Text {
 struct SourcesView: View {
     @Bindable var model: AppModel
     @State private var showingAdd = false
+    @State private var connecting: ConnectAccountView.Provider?
     @State private var showingImporter = false
     @State private var showingSettings = false
     @State private var export: ExportDocument?
@@ -30,6 +31,10 @@ struct SourcesView: View {
                         Menu {
                             Button(LocalizedStringResource("Add feed URL", bundle: .module), systemImage: "link.badge.plus") { showingAdd = true }
                             Button(LocalizedStringResource("Import OPML", bundle: .module), systemImage: "square.and.arrow.down") { showingImporter = true }
+                            Divider()
+                            Button(LocalizedStringResource("Connect Mastodon account", bundle: .module), systemImage: "person.crop.circle.badge.plus") { connecting = .mastodon }
+                            Button(LocalizedStringResource("Connect Bluesky account", bundle: .module), systemImage: "person.crop.circle.badge.plus") { connecting = .bluesky }
+                            Divider()
                             Button(LocalizedStringResource("Export OPML", bundle: .module), systemImage: "square.and.arrow.up") {
                                 export = ExportDocument(data: Data(model.exportOPML().utf8), contentType: .opml)
                             }
@@ -48,6 +53,7 @@ struct SourcesView: View {
                 }
                 .refreshable { await model.refresh() }
                 .sheet(isPresented: $showingAdd) { AddSourceView(model: model) }
+                .sheet(item: $connecting) { provider in ConnectAccountView(model: model, provider: provider) }
                 .sheet(isPresented: $showingSettings) { SettingsView(preferences: model.preferences) }
                 .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.opml, .xml]) { result in
                     Task { await handleImport(result) }
@@ -87,7 +93,7 @@ struct SourcesView: View {
                 ForEach(groups.keys.sorted(), id: \.self) { group in
                     Section {
                         ForEach(groups[group] ?? []) { source in
-                            SourceRow(source: source)
+                            SourceRow(source: source, reconnect: { connecting = $0 })
                                 .swipeActions {
                                     Button(LocalizedStringResource("Remove", bundle: .module), systemImage: "trash", role: .destructive) {
                                         Task { await model.remove(source) }
@@ -143,6 +149,7 @@ struct SourcesView: View {
 
 struct SourceRow: View {
     let source: Source
+    var reconnect: (ConnectAccountView.Provider) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
@@ -181,7 +188,19 @@ struct SourceRow: View {
             case .healthy: StatusLabel(Text("Healthy", bundle: .module), systemImage: "checkmark.circle", tone: .positive)
             case .stale: StatusLabel(Text("Stale", bundle: .module), systemImage: "clock", tone: .caution)
             case .rateLimited: StatusLabel(Text("Rate limited, will retry later", bundle: .module), systemImage: "hourglass", tone: .caution)
-            case .unauthorized: StatusLabel(Text("Access denied", bundle: .module), systemImage: "lock", tone: .critical)
+            case .unauthorized:
+                if source.provider.requiresAccount {
+                    VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
+                        StatusLabel(Text("Sign-in expired", bundle: .module), systemImage: "lock", tone: .critical)
+                        Button(LocalizedStringResource("Sign in again", bundle: .module)) {
+                            reconnect(source.provider == .mastodon ? .mastodon : .bluesky)
+                        }
+                        .font(.footnote)
+                        .frame(minHeight: GwydionSpacing.touchTarget)
+                    }
+                } else {
+                    StatusLabel(Text("Access denied", bundle: .module), systemImage: "lock", tone: .critical)
+                }
             case .failed: StatusLabel(Text("Refresh failed", bundle: .module), systemImage: "exclamationmark.triangle", tone: .critical)
             }
         }

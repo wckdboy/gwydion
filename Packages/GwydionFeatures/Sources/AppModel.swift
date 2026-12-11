@@ -241,8 +241,9 @@ public final class AppModel {
                         id: String(bookmarkID),
                         itemID: item.id,
                         url: url,
-                        title: item.title,
-                        sourceTitle: source?.title ?? "",
+                        // Social posts have no title; use the start of the post, attributed to its author.
+                        title: item.title.isEmpty ? String(item.summary.prefix(120)) : item.title,
+                        sourceTitle: item.title.isEmpty ? (item.author ?? source?.title ?? "") : (source?.title ?? ""),
                         savedAt: now,
                         excerpt: item.summary
                     )

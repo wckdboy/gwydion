@@ -22,14 +22,15 @@ Phase 1 (native foundation) layout. One root [`Package.swift`](Package.swift) (S
 - `Packages/GwydionCore/` — Domain models, repository/connector protocols, typed errors, URL safety (SSRF host checks), HTML sanitizer, content hashing, palette contrast math. Foundation only.
 - `Packages/GwydionStorage/` — Actor-isolated SQLite3 + FTS5, forward-versioned transactional migrations, repositories, bookmark JSON/Markdown export.
 - `Packages/GwydionNetworking/` — SSRF-safe `URLSession` client (redirect revalidation, body-size cap, status → `GwydionError`, `Retry-After`).
-- `Packages/GwydionConnectors/` — RSS 2.0 / Atom 1.0 / JSON Feed parser (XXE-safe), feed discovery, OPML 2.0, `OpenFeedConnector`, `FeedRefreshCoordinator` actor, synthetic demo fixtures.
+- `Packages/GwydionConnectors/` — RSS 2.0 / Atom 1.0 / JSON Feed parser (XXE-safe), feed discovery, OPML 2.0, `OpenFeedConnector`, `FeedRefreshCoordinator` actor, synthetic demo fixtures, Mastodon and Bluesky (AT Protocol OAuth, DPoP) connectors and the `AccountService` actor ([ADR-0002](docs/adr/0002-accounts-oauth-and-open-social-connectors.md)).
 - `Packages/GwydionEditions/` — Deterministic finite-edition builder, keyword filter rules, `EditionEngine` actor.
 - `Packages/GwydionDesignSystem/` — SwiftUI colour/spacing/type tokens and shared components (depends on Core for palette hex only).
 - `Packages/GwydionFeatures/` — SwiftUI screens (Today, Reader, Sources, Saved, Search, Settings) and the `@MainActor` `AppModel` composition root.
 - `Apps/Gwydion/` — Thin iOS/iPadOS app entry point and `PrivacyInfo.xcprivacy`.
 - `project.yml` — XcodeGen spec. `Gwydion.xcodeproj/` is generated and git-ignored; run `xcodegen generate`.
 - `Tests/UITests/` — XCUITest smoke test of the critical path (demo → edition → read/skip → completion → sources → search).
-- `docs/adr/` — Architecture decision records. `scripts/` — repository checks.
+- `site/` — static website for `gwydion.app` (landing, privacy, support, Bluesky OAuth client metadata) with Cloudflare Workers static-assets config; deployed by the owner.
+- `docs/adr/` — Architecture decision records. `scripts/` — repository checks and `render_icon.swift` (app icon source of truth).
 - `.agents/` — Invincible standard, `eng` CLI, skills, hooks, gate config. `AGENTS.md` / `CLAUDE.md` — charter and agent entrypoint.
 
 - `.github/workflows/agent-verify.yml` — lightweight CI (architecture + security scanners only).

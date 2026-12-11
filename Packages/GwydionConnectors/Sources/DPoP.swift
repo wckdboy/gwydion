@@ -5,10 +5,10 @@ import GwydionCore
 /// RFC 9449 DPoP proof signer with a per-session ES256 key (ADR-0002). The private key is persisted
 /// only inside the account's credential in the `CredentialStore`.
 public struct DPoPSigner: Sendable {
-    private let key: P256.Signing.PrivateKey
+    private let p256: P256.Signing.PrivateKey
 
     public init(rawKey: Data) throws {
-        key = try P256.Signing.PrivateKey(rawRepresentation: rawKey)
+        p256 = try P256.Signing.PrivateKey(rawRepresentation: rawKey)
     }
 
     public static func generate() -> (signer: DPoPSigner, rawKey: Data) {
@@ -18,7 +18,7 @@ public struct DPoPSigner: Sendable {
 
     /// Public JWK (RFC 7517) for the proof header.
     var jwk: [String: String] {
-        let raw = key.publicKey.rawRepresentation   // x || y, 32 bytes each
+        let raw = p256.publicKey.rawRepresentation   // x || y, 32 bytes each
         return [
             "kty": "EC",
             "crv": "P-256",
@@ -49,7 +49,7 @@ public struct DPoPSigner: Sendable {
         let encodedPayload = OAuthSupport.base64URL(try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]))
         let signingInput = Data("\(encodedHeader).\(encodedPayload)".utf8)
         // CryptoKit's raw ECDSA signature is r || s (64 bytes), exactly the JWS ES256 format.
-        let signature = try key.signature(for: signingInput).rawRepresentation
+        let signature = try p256.signature(for: signingInput).rawRepresentation
         return "\(encodedHeader).\(encodedPayload).\(OAuthSupport.base64URL(signature))"
     }
 }

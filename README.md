@@ -8,7 +8,7 @@ A local-first, chronological, finite reading inbox for RSS, Atom and JSON Feed o
 No account, server, analytics or remote AI. See [`GWYDION.md`](GWYDION.md) for the product and
 engineering specification and [`AGENTS.md`](AGENTS.md) for the repository charter.
 
-**Status:** Phase 1 (native foundation) in progress. Not released.
+**Status:** Phase 1 (native foundation) complete; Phase 2 (Mastodon and Bluesky) implemented and awaiting real-account device testing. Not released.
 
 ## What works today
 
@@ -19,6 +19,8 @@ engineering specification and [`AGENTS.md`](AGENTS.md) for the repository charte
 - Offline reader for sanitized, script-free text. Remote images are never loaded.
 - Saved items with notes and tags, exported as JSON or Markdown. Offline full-text search (SQLite FTS5).
 - Demo mode with synthetic feeds and no network access.
+- Mastodon and Bluesky: read-only home/following timelines via the provider's own sign-in page (OAuth with PKCE; Bluesky with PAR and DPoP). Tokens live in the Keychain. *Not yet verified against real accounts.*
+- English and Danish.
 
 ## Build
 

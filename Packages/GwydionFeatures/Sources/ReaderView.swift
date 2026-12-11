@@ -7,6 +7,7 @@ struct ReaderView: View {
     let model: AppModel
     let itemID: String
     @Environment(\.openURL) private var openURL
+    @State private var revealed = false
 
     var body: some View {
         Group {
@@ -52,10 +53,17 @@ struct ReaderView: View {
                 }
                 .foregroundStyle(GwydionColor.ink)
 
-                Text(item.title)
-                    .font(GwydionTypography.headline(serif: serif))
-                    .foregroundStyle(GwydionColor.ink)
-                    .accessibilityAddTraits(.isHeader)
+                if !item.title.isEmpty {
+                    Text(verbatim: item.title)
+                        .font(GwydionTypography.headline(serif: serif))
+                        .foregroundStyle(GwydionColor.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                if let attribution = item.attribution {
+                    Label { Text(verbatim: attribution) } icon: { Image(systemName: "arrow.2.squarepath") }
+                        .font(.footnote)
+                        .foregroundStyle(GwydionColor.muted)
+                }
 
                 VStack(alignment: .leading, spacing: 2) {
                     if let author = item.author {
@@ -72,11 +80,16 @@ struct ReaderView: View {
 
                 if let warning = item.contentWarning {
                     StatusLabel(Text(verbatim: warning), systemImage: "exclamationmark.bubble", tone: .caution)
+                    if !revealed {
+                        Button(LocalizedStringResource("Show content", bundle: .module)) { revealed = true }
+                            .buttonStyle(.bordered)
+                            .frame(minHeight: GwydionSpacing.touchTarget)
+                    }
                 }
 
                 Divider().overlay(GwydionColor.line)
 
-                ForEach(Array(paragraphs(item).enumerated()), id: \.offset) { _, paragraph in
+                ForEach(Array((item.contentWarning == nil || revealed ? paragraphs(item) : []).enumerated()), id: \.offset) { _, paragraph in
                     Text(paragraph)
                         .font(GwydionTypography.body(serif: serif))
                         .foregroundStyle(GwydionColor.ink)
