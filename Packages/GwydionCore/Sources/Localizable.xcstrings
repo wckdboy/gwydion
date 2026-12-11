@@ -1,0 +1,169 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Access forbidden by source." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilden har nægtet adgang."
+          }
+        }
+      }
+    },
+    "Authentication expired or unauthorized." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Godkendelsen er udløbet, eller adgangen er ikke tilladt."
+          }
+        }
+      }
+    },
+    "Blocked unsafe URL: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usikker URL blokeret: %@"
+          }
+        }
+      }
+    },
+    "Local storage error: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fejl i lokal lagring: %@"
+          }
+        }
+      }
+    },
+    "Malformed content: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ugyldigt indhold: %@"
+          }
+        }
+      }
+    },
+    "No network connection available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen netværksforbindelse."
+          }
+        }
+      }
+    },
+    "Resource not found: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ressourcen blev ikke fundet: %@"
+          }
+        }
+      }
+    },
+    "Response exceeded maximum allowed size (%lld bytes)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Svaret oversteg den maksimalt tilladte størrelse (%lld byte)."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Svaret oversteg den maksimalt tilladte størrelse (%lld bytes)."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Response exceeded maximum allowed size (%lld byte)."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Response exceeded maximum allowed size (%lld bytes)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Source rate limited." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilden begrænser antallet af forespørgsler."
+          }
+        }
+      }
+    },
+    "Source rate limited. Retry after %llds." : {
+      "comment" : "Argument: seconds to wait.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilden begrænser antallet af forespørgsler. Prøv igen om %lld s."
+          }
+        }
+      }
+    },
+    "Temporary error: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midlertidig fejl: %@"
+          }
+        }
+      }
+    },
+    "Unsupported capability: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funktionen understøttes ikke: %@"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

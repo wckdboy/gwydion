@@ -5,31 +5,34 @@ import SwiftUI
 struct SavedView: View {
     @Bindable var model: AppModel
     @State private var export: ExportDocument?
-    @State private var exportName = "Gwydion Saved"
+    @State private var exportName = ""
+
+    /// Default export file name (without extension); localized, as the user sees it in Files.
+    private var exportBaseName: String { String(localized: "Gwydion Saved", bundle: .module) }
 
     var body: some View {
         NavigationStack {
             content
                 .background(GwydionColor.canvas)
-                .navigationTitle("Saved")
+                .navigationTitle(Text("Saved", bundle: .module))
                 .navigationDestination(for: Bookmark.self) { bookmark in
                     BookmarkDetailView(model: model, bookmark: bookmark)
                 }
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
-                            Button("Export as JSON", systemImage: "curlybraces") {
+                            Button(LocalizedStringResource("Export as JSON", bundle: .module), systemImage: "curlybraces") {
                                 if let data = try? model.exportBookmarksJSON() {
-                                    exportName = "Gwydion Saved.json"
+                                    exportName = exportBaseName + ".json"
                                     export = ExportDocument(data: data, contentType: .json)
                                 }
                             }
-                            Button("Export as Markdown", systemImage: "doc.plaintext") {
-                                exportName = "Gwydion Saved.md"
+                            Button(LocalizedStringResource("Export as Markdown", bundle: .module), systemImage: "doc.plaintext") {
+                                exportName = exportBaseName + ".md"
                                 export = ExportDocument(data: Data(model.exportBookmarksMarkdown().utf8), contentType: .markdownText)
                             }
                         } label: {
-                            Label("Export", systemImage: "square.and.arrow.up")
+                            Label(LocalizedStringResource("Export", bundle: .module), systemImage: "square.and.arrow.up")
                         }
                         .disabled(model.bookmarks.isEmpty)
                     }
@@ -47,8 +50,8 @@ struct SavedView: View {
     private var content: some View {
         if model.bookmarks.isEmpty {
             StateMessage(
-                "Nothing saved yet",
-                message: "Save items from Today or the reader. Saved items keep their original link and your notes, and stay on this device.",
+                Text("Nothing saved yet", bundle: .module),
+                message: Text("Save items from Today or the reader. Saved items keep their original link and your notes, and stay on this device.", bundle: .module),
                 systemImage: "bookmark"
             )
         } else {
@@ -57,19 +60,19 @@ struct SavedView: View {
                     NavigationLink(value: bookmark) {
                         VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
                             Text(bookmark.title).font(.headline).foregroundStyle(GwydionColor.ink)
-                            Text("\(bookmark.sourceTitle) · \(bookmark.savedAt.formatted(date: .abbreviated, time: .omitted))")
+                            Text(verbatim: "\(bookmark.sourceTitle) · \(bookmark.savedAt.formatted(date: .abbreviated, time: .omitted))")
                                 .font(.footnote)
                                 .foregroundStyle(GwydionColor.muted)
                             if !bookmark.notes.isEmpty {
                                 Text(bookmark.notes).font(.subheadline).lineLimit(2).foregroundStyle(GwydionColor.muted)
                             }
                             if bookmark.itemID == nil {
-                                StatusLabel("Original item no longer cached; link kept", systemImage: "link")
+                                StatusLabel(Text("Original item no longer cached; link kept", bundle: .module), systemImage: "link")
                             }
                         }
                     }
                     .swipeActions {
-                        Button("Remove", systemImage: "trash", role: .destructive) {
+                        Button(LocalizedStringResource("Remove", bundle: .module), systemImage: "trash", role: .destructive) {
                             Task { await model.removeBookmark(bookmark) }
                         }
                     }
@@ -99,27 +102,27 @@ struct BookmarkDetailView: View {
                 Text(draft.title).font(.headline)
                 Text(draft.sourceTitle).foregroundStyle(GwydionColor.muted)
                 if !draft.excerpt.isEmpty { Text(draft.excerpt).font(.subheadline) }
-                Button("Open original", systemImage: "safari") { openURL(draft.url) }
+                Button(LocalizedStringResource("Open original", bundle: .module), systemImage: "safari") { openURL(draft.url) }
                     .frame(minHeight: GwydionSpacing.touchTarget)
             }
-            Section("Notes") {
+            Section(LocalizedStringResource("Notes", bundle: .module)) {
                 TextEditor(text: $draft.notes).frame(minHeight: 120)
             }
             Section {
-                TextField("Tags, separated by commas", text: $tagText)
+                TextField(LocalizedStringResource("Tags, separated by commas", bundle: .module), text: $tagText)
             } header: {
-                Text("Tags")
+                Text("Tags", bundle: .module)
             }
             if let itemID = draft.itemID, model.itemsByID[itemID] != nil {
                 Section {
-                    NavigationLink("Read cached text") { ReaderView(model: model, itemID: itemID) }
+                    NavigationLink(LocalizedStringResource("Read cached text", bundle: .module)) { ReaderView(model: model, itemID: itemID) }
                 }
             }
         }
         .scrollContentBackground(.hidden)
         .readableColumn()
         .background(GwydionColor.canvas)
-        .navigationTitle("Saved item")
+        .navigationTitle(Text("Saved item", bundle: .module))
         .onDisappear {
             draft.tags = tagText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             let updated = draft

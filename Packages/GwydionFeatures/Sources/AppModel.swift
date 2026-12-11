@@ -325,7 +325,9 @@ public final class AppModel {
     public func discoverFeeds(from input: String) async throws -> [DiscoveredFeed] {
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.contains("://") { text = "https://" + text }
-        guard let url = URL(string: text) else { throw GwydionError.unsafeURL("Not a valid web address.") }
+        guard let url = URL(string: text) else {
+            throw GwydionError.unsafeURL(String(localized: "Not a valid web address.", bundle: .module))
+        }
         let safe = try URLValidator.validateFetchURL(url)
         let response = try await httpClient.perform(
             HTTPRequest(url: safe, headers: ["Accept": "application/feed+json, application/atom+xml, application/rss+xml, text/html;q=0.8, */*;q=0.5"])
@@ -342,7 +344,7 @@ public final class AppModel {
         let html = String(decoding: response.body.prefix(512 * 1024), as: UTF8.self)
         let found = FeedDiscovery.discover(inHTML: html, baseURL: response.finalURL)
         guard !found.isEmpty else {
-            throw GwydionError.unsupported("No RSS, Atom or JSON Feed was found at that address.")
+            throw GwydionError.unsupported(String(localized: "No RSS, Atom or JSON Feed was found at that address.", bundle: .module))
         }
         return found
     }

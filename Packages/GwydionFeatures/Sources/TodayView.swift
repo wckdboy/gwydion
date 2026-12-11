@@ -15,7 +15,7 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             content
                 .background(GwydionColor.canvas)
-                .navigationTitle("Today")
+                .navigationTitle(Text("Today", bundle: .module))
                 .navigationDestination(for: String.self) { itemID in
                     ReaderView(model: model, itemID: itemID)
                 }
@@ -24,7 +24,7 @@ struct TodayView: View {
                         Button {
                             Task { await model.refresh() }
                         } label: {
-                            Label("Refresh", systemImage: "arrow.clockwise")
+                            Label(LocalizedStringResource("Refresh", bundle: .module), systemImage: "arrow.clockwise")
                         }
                         .disabled(model.isRefreshing || model.sources.isEmpty)
                         .keyboardShortcut("r", modifiers: .command)
@@ -45,10 +45,10 @@ struct TodayView: View {
                 }
                 if model.edition != nil {
                     Section {
-                        Picker("View", selection: $segment) {
-                            Text("Edition").tag(Segment.edition)
-                            Text("All").tag(Segment.all)
-                            Text("Filtered").tag(Segment.filtered)
+                        Picker(LocalizedStringResource("View", bundle: .module), selection: $segment) {
+                            Text("Edition", bundle: .module).tag(Segment.edition)
+                            Text("All", bundle: .module).tag(Segment.all)
+                            Text("Filtered", bundle: .module).tag(Segment.filtered)
                         }
                         .pickerStyle(.segmented)
                         .listRowBackground(Color.clear)
@@ -76,19 +76,19 @@ struct TodayView: View {
                 .foregroundStyle(GwydionColor.ink)
             HStack(spacing: GwydionSpacing.s) {
                 if model.isRefreshing {
-                    StatusLabel("Refreshing…", systemImage: "arrow.triangle.2.circlepath")
+                    StatusLabel(Text("Refreshing…", bundle: .module), systemImage: "arrow.triangle.2.circlepath")
                 } else if let last = model.lastSuccessfulRefresh {
                     StatusLabel(
-                        String(localized: "Updated \(last.formatted(.relative(presentation: .named)))"),
+                        Text("Updated \(last.formatted(.relative(presentation: .named)))", bundle: .module),
                         systemImage: "checkmark.circle"
                     )
                 } else {
-                    StatusLabel("Not refreshed yet", systemImage: "clock", tone: .caution)
+                    StatusLabel(Text("Not refreshed yet", bundle: .module), systemImage: "clock", tone: .caution)
                 }
                 let attention = model.sourcesNeedingAttention.count
                 if attention > 0 {
                     StatusLabel(
-                        String(localized: "\(attention) sources need attention"),
+                        Text("\(attention) sources need attention", bundle: .module),
                         systemImage: "exclamationmark.triangle",
                         tone: .caution
                     )
@@ -98,7 +98,7 @@ struct TodayView: View {
                 EditionProgress(handled: edition.handledVisibleCount, total: edition.visibleEntries.count)
             }
             if let report = model.lastReport, report.isPartialSuccess {
-                Text("Some sources failed to refresh. Cached content is shown; healthy sources were updated.")
+                Text("Some sources failed to refresh. Cached content is shown; healthy sources were updated.", bundle: .module)
                     .font(.footnote)
                     .foregroundStyle(GwydionColor.muted)
             }
@@ -117,7 +117,7 @@ struct TodayView: View {
                         Task { await model.startNewEdition() }
                     } label: {
                         Label(
-                            String(localized: "\(model.newArrivals) new items arrived. Start a new edition"),
+                            LocalizedStringResource("\(model.newArrivals) new items arrived. Start a new edition", bundle: .module),
                             systemImage: "tray.and.arrow.down"
                         )
                     }
@@ -129,8 +129,8 @@ struct TodayView: View {
             } else if edition.visibleEntries.isEmpty {
                 Section {
                     StateMessage(
-                        "Nothing new in this edition",
-                        message: "No unread items were waiting when this edition was created.",
+                        Text("Nothing new in this edition", bundle: .module),
+                        message: Text("No unread items were waiting when this edition was created.", bundle: .module),
                         systemImage: "tray"
                     )
                 }
@@ -141,17 +141,17 @@ struct TodayView: View {
                 }
             } footer: {
                 if edition.edition.omittedCount > 0 {
-                    Text("\(edition.edition.omittedCount) older items were left out by your edition budget. They remain in All.")
+                    Text("\(edition.edition.omittedCount) older items were left out by your edition budget. They remain in All.", bundle: .module)
                 }
             }
         } else {
             Section {
                 StateMessage(
-                    "Begin today's edition",
-                    message: "Gwydion freezes what has arrived so far into a finite, chronological edition. New items wait for you to ask.",
+                    Text("Begin today's edition", bundle: .module),
+                    message: Text("Gwydion freezes what has arrived so far into a finite, chronological edition. New items wait for you to ask.", bundle: .module),
                     systemImage: "book.pages"
                 ) {
-                    Button("Begin edition") { Task { await model.startNewEdition() } }
+                    Button(LocalizedStringResource("Begin edition", bundle: .module)) { Task { await model.startNewEdition() } }
                         .buttonStyle(.borderedProminent)
                 }
             }
@@ -174,32 +174,36 @@ struct TodayView: View {
             .swipeActions(edge: .leading) {
                 if entry.completionState == .unread {
                     Button { Task { await model.setState(.read, itemID: item.id) } } label: {
-                        Label("Read", systemImage: "checkmark")
+                        Label(LocalizedStringResource("Read", bundle: .module), systemImage: "checkmark")
                     }
                     .tint(GwydionColor.accent)
                 } else {
                     Button { Task { await model.reopenAfterUndo(itemID: item.id) } } label: {
-                        Label("Undo", systemImage: "arrow.uturn.backward")
+                        Label(LocalizedStringResource("Undo", bundle: .module), systemImage: "arrow.uturn.backward")
                     }
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if entry.completionState == .unread {
                     Button { Task { await model.setState(.skipped, itemID: item.id) } } label: {
-                        Label("Skip", systemImage: "forward")
+                        Label(LocalizedStringResource("Skip", bundle: .module), systemImage: "forward")
                     }
                 }
                 Button { Task { await model.toggleSaved(item) } } label: {
-                    Label(model.isSaved(item.id) ? "Unsave" : "Save", systemImage: "bookmark")
+                    Label(saveTitle(isSaved: model.isSaved(item.id)), systemImage: "bookmark")
                 }
             }
             .contextMenu {
-                Button("Mark read", systemImage: "checkmark") { Task { await model.setState(.read, itemID: item.id) } }
-                Button("Skip", systemImage: "forward") { Task { await model.setState(.skipped, itemID: item.id) } }
-                Button("Mark unread", systemImage: "arrow.uturn.backward") { Task { await model.reopenAfterUndo(itemID: item.id) } }
-                Button(model.isSaved(item.id) ? "Unsave" : "Save", systemImage: "bookmark") { Task { await model.toggleSaved(item) } }
+                Button(LocalizedStringResource("Mark read", bundle: .module), systemImage: "checkmark") { Task { await model.setState(.read, itemID: item.id) } }
+                Button(LocalizedStringResource("Skip", bundle: .module), systemImage: "forward") { Task { await model.setState(.skipped, itemID: item.id) } }
+                Button(LocalizedStringResource("Mark unread", bundle: .module), systemImage: "arrow.uturn.backward") { Task { await model.reopenAfterUndo(itemID: item.id) } }
+                Button(saveTitle(isSaved: model.isSaved(item.id)), systemImage: "bookmark") { Task { await model.toggleSaved(item) } }
             }
         }
+    }
+
+    private func saveTitle(isSaved: Bool) -> LocalizedStringResource {
+        isSaved ? LocalizedStringResource("Unsave", bundle: .module) : LocalizedStringResource("Save", bundle: .module)
     }
 
     // MARK: All / Filtered
@@ -208,7 +212,11 @@ struct TodayView: View {
     private var allSection: some View {
         Section {
             if model.allItems.isEmpty {
-                StateMessage("No items yet", message: "Refresh to fetch your sources.", systemImage: "tray")
+                StateMessage(
+                    Text("No items yet", bundle: .module),
+                    message: Text("Refresh to fetch your sources.", bundle: .module),
+                    systemImage: "tray"
+                )
             }
             ForEach(model.allItems) { item in
                 NavigationLink(value: item.id) {
@@ -216,7 +224,7 @@ struct TodayView: View {
                 }
             }
         } footer: {
-            Text("Every cached item, newest first. Showing up to 500.")
+            Text("Every cached item, newest first. Showing up to 500.", bundle: .module)
         }
     }
 
@@ -226,8 +234,8 @@ struct TodayView: View {
         Section {
             if filtered.isEmpty {
                 StateMessage(
-                    "Nothing filtered",
-                    message: "Items matching your muted keywords appear here with the reason. Nothing is deleted.",
+                    Text("Nothing filtered", bundle: .module),
+                    message: Text("Items matching your muted keywords appear here with the reason. Nothing is deleted.", bundle: .module),
                     systemImage: "line.3.horizontal.decrease.circle"
                 )
             }
@@ -241,7 +249,7 @@ struct TodayView: View {
                                 filterExplanation: entry.filterExplanation
                             )
                         }
-                        Button("Show in edition") { Task { await model.restoreFiltered(itemID: item.id) } }
+                        Button(LocalizedStringResource("Show in edition", bundle: .module)) { Task { await model.restoreFiltered(itemID: item.id) } }
                             .font(.footnote)
                             .frame(minHeight: GwydionSpacing.touchTarget)
                     }
@@ -265,16 +273,16 @@ struct CompletionView: View {
         let saved = edition.entries.filter { model.isSaved($0.itemID) }.count
         let failed = model.sourcesNeedingAttention.count
         VStack(alignment: .leading, spacing: GwydionSpacing.s) {
-            Label("You're caught up with this edition.", systemImage: "checkmark.seal")
+            Label(LocalizedStringResource("You're caught up with this edition.", bundle: .module), systemImage: "checkmark.seal")
                 .accessibilityIdentifier("edition-complete")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(GwydionColor.ink)
-            Text("\(read) read · \(skipped) skipped · \(saved) saved")
+            Text("\(read) read · \(skipped) skipped · \(saved) saved", bundle: .module)
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(GwydionColor.muted)
             if failed > 0 {
                 StatusLabel(
-                    String(localized: "\(failed) sources could not be refreshed"),
+                    Text("\(failed) sources could not be refreshed", bundle: .module),
                     systemImage: "exclamationmark.triangle",
                     tone: .caution
                 )
@@ -290,10 +298,10 @@ struct CompletionView: View {
     @ViewBuilder
     private var actions: some View {
         if !edition.filteredEntries.isEmpty {
-            Button("Review filtered") { segment = .filtered }.buttonStyle(.bordered)
+            Button(LocalizedStringResource("Review filtered", bundle: .module)) { segment = .filtered }.buttonStyle(.bordered)
         }
-        Button("View saved") { selectTab(.saved) }.buttonStyle(.bordered)
-        Button("Start another edition") { Task { await model.startNewEdition() } }.buttonStyle(.bordered)
+        Button(LocalizedStringResource("View saved", bundle: .module)) { selectTab(.saved) }.buttonStyle(.bordered)
+        Button(LocalizedStringResource("Start another edition", bundle: .module)) { Task { await model.startNewEdition() } }.buttonStyle(.bordered)
     }
 }
 
@@ -305,27 +313,27 @@ struct OnboardingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: GwydionSpacing.l) {
                 GwydionTypography.wordmark("Gwydion")
-                Text("The world, distilled.")
+                Text("The world, distilled.", bundle: .module)
                     .font(.largeTitle.weight(.semibold))
                     .foregroundStyle(GwydionColor.ink)
-                Text("Follow RSS, Atom and JSON feeds in a calm, chronological edition that ends. Everything stays on this device. No account required.")
+                Text("Follow RSS, Atom and JSON feeds in a calm, chronological edition that ends. Everything stays on this device. No account required.", bundle: .module)
                     .foregroundStyle(GwydionColor.muted)
                 VStack(alignment: .leading, spacing: GwydionSpacing.s) {
                     Button {
                         selectTab(.sources)
                     } label: {
-                        Label("Add a feed or import OPML", systemImage: "plus")
+                        Label(LocalizedStringResource("Add a feed or import OPML", bundle: .module), systemImage: "plus")
                             .frame(maxWidth: .infinity, minHeight: GwydionSpacing.touchTarget)
                     }
                     .buttonStyle(.borderedProminent)
                     Button {
                         Task { await model.loadDemo() }
                     } label: {
-                        Label("Explore with demo feeds", systemImage: "sparkles.rectangle.stack")
+                        Label(LocalizedStringResource("Explore with demo feeds", bundle: .module), systemImage: "sparkles.rectangle.stack")
                             .frame(maxWidth: .infinity, minHeight: GwydionSpacing.touchTarget)
                     }
                     .buttonStyle(.bordered)
-                    Text("Demo feeds contain synthetic articles and make no network requests.")
+                    Text("Demo feeds contain synthetic articles and make no network requests.", bundle: .module)
                         .font(.footnote)
                         .foregroundStyle(GwydionColor.muted)
                 }

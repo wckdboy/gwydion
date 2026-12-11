@@ -1,21 +1,29 @@
 import SwiftUI
 
+// Localization pattern (every package with user-facing text): literals resolve from the
+// `Localizable.xcstrings` of the package that declares them, never from the app's main bundle.
+// - A view:            `Text("…", bundle: .module)`
+// - A SwiftUI title:   `LocalizedStringResource("…", bundle: .module)`
+// - A plain `String`:  `String(localized: "…", bundle: .module)`
+// Data (feed titles, authors, URLs, notes, error text from lower layers) stays verbatim:
+// `Text(verbatim:)`. The components below take `Text`, so every caller chooses explicitly.
+
 /// A status label that never relies on colour alone: always icon + text.
 public struct StatusLabel: View {
     public enum Tone: Sendable { case neutral, positive, caution, critical }
 
-    private let title: String
+    private let title: Text
     private let systemImage: String
     private let tone: Tone
 
-    public init(_ title: String, systemImage: String, tone: Tone = .neutral) {
+    public init(_ title: Text, systemImage: String, tone: Tone = .neutral) {
         self.title = title
         self.systemImage = systemImage
         self.tone = tone
     }
 
     public var body: some View {
-        Label(title, systemImage: systemImage)
+        Label { title } icon: { Image(systemName: systemImage) }
             .font(.footnote)
             .foregroundStyle(color)
             .labelStyle(.titleAndIcon)
@@ -71,25 +79,25 @@ public struct EditionProgress: View {
                 .tint(GwydionColor.accent)
                 .frame(maxWidth: 120)
                 .accessibilityHidden(true)
-            Text("\(handled) of \(total)")
+            Text("\(handled) of \(total)", bundle: .module)
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(GwydionColor.muted)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Edition progress: \(handled) of \(total) handled"))
+        .accessibilityLabel(Text("Edition progress: \(handled) of \(total) handled", bundle: .module))
     }
 }
 
 /// Full-width message used for empty, offline, error and completion states.
 public struct StateMessage<Actions: View>: View {
-    private let title: String
-    private let message: String
+    private let title: Text
+    private let message: Text
     private let systemImage: String
     private let actions: Actions
 
     public init(
-        _ title: String,
-        message: String,
+        _ title: Text,
+        message: Text,
         systemImage: String,
         @ViewBuilder actions: () -> Actions = { EmptyView() }
     ) {
@@ -101,9 +109,9 @@ public struct StateMessage<Actions: View>: View {
 
     public var body: some View {
         ContentUnavailableView {
-            Label(title, systemImage: systemImage)
+            Label { title } icon: { Image(systemName: systemImage) }
         } description: {
-            Text(message)
+            message
         } actions: {
             actions
         }

@@ -14,8 +14,8 @@ struct ReaderView: View {
                 article(item)
             } else {
                 StateMessage(
-                    "Item unavailable",
-                    message: "This item was removed by its source or when the source was deleted.",
+                    Text("Item unavailable", bundle: .module),
+                    message: Text("This item was removed by its source or when the source was deleted.", bundle: .module),
                     systemImage: "doc.questionmark"
                 )
             }
@@ -64,14 +64,14 @@ struct ReaderView: View {
                     Text(item.publishedAt, format: .dateTime.year().month().day().hour().minute())
                         .font(.footnote)
                     if item.publishedAtFallback {
-                        Text("The source gave no usable publication time; this is when Gwydion received it.")
+                        Text("The source gave no usable publication time; this is when Gwydion received it.", bundle: .module)
                             .font(.footnote)
                     }
                 }
                 .foregroundStyle(GwydionColor.muted)
 
                 if let warning = item.contentWarning {
-                    StatusLabel(warning, systemImage: "exclamationmark.bubble", tone: .caution)
+                    StatusLabel(Text(verbatim: warning), systemImage: "exclamationmark.bubble", tone: .caution)
                 }
 
                 Divider().overlay(GwydionColor.line)
@@ -86,13 +86,13 @@ struct ReaderView: View {
 
                 if item.isLikelyPartial {
                     StatusLabel(
-                        "This source provides an excerpt. The full article is on the original site.",
+                        Text("This source provides an excerpt. The full article is on the original site.", bundle: .module),
                         systemImage: "text.badge.minus"
                     )
                 }
                 if item.hasRemoteMedia {
                     StatusLabel(
-                        "Images and media from this article were not loaded, to block tracking.",
+                        Text("Images and media from this article were not loaded, to block tracking.", bundle: .module),
                         systemImage: "photo.badge.exclamationmark"
                     )
                 }
@@ -117,7 +117,7 @@ struct ReaderView: View {
                 Button {
                     openURL(url)
                 } label: {
-                    Label("Open original", systemImage: "safari")
+                    Label(LocalizedStringResource("Open original", bundle: .module), systemImage: "safari")
                         .frame(minHeight: GwydionSpacing.touchTarget)
                 }
                 .buttonStyle(.bordered)
@@ -134,25 +134,33 @@ struct ReaderView: View {
         Button {
             Task { await model.toggleSaved(item) }
         } label: {
-            Label(model.isSaved(item.id) ? "Saved" : "Save", systemImage: model.isSaved(item.id) ? "bookmark.fill" : "bookmark")
+            Label(
+                model.isSaved(item.id) ? LocalizedStringResource("Saved", bundle: .module) : LocalizedStringResource("Save", bundle: .module),
+                systemImage: model.isSaved(item.id) ? "bookmark.fill" : "bookmark"
+            )
         }
         if let entry {
             if entry.completionState == .unread {
                 Button {
                     Task { await model.setState(.read, itemID: item.id) }
                 } label: {
-                    Label("Mark read", systemImage: "checkmark")
+                    Label(LocalizedStringResource("Mark read", bundle: .module), systemImage: "checkmark")
                 }
                 Button {
                     Task { await model.setState(.skipped, itemID: item.id) }
                 } label: {
-                    Label("Skip", systemImage: "forward")
+                    Label(LocalizedStringResource("Skip", bundle: .module), systemImage: "forward")
                 }
             } else {
                 Button {
                     Task { await model.reopenAfterUndo(itemID: item.id) }
                 } label: {
-                    Label(entry.completionState == .read ? "Read · Undo" : "Skipped · Undo", systemImage: "arrow.uturn.backward")
+                    Label(
+                        entry.completionState == .read
+                            ? LocalizedStringResource("Read · Undo", bundle: .module)
+                            : LocalizedStringResource("Skipped · Undo", bundle: .module),
+                        systemImage: "arrow.uturn.backward"
+                    )
                 }
             }
         }

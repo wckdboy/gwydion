@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld of %lld" : {
+      "comment" : "Edition progress: handled of total.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld af %2$lld"
+          }
+        }
+      }
+    },
+    "Edition progress: %lld of %lld handled" : {
+      "comment" : "Accessibility label. Arguments: handled count, total count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fremskridt i udgaven: %1$lld af %2$lld gennemgået"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
