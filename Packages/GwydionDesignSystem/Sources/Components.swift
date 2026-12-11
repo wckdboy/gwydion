@@ -29,7 +29,10 @@ public struct StatusLabel: View {
             .labelStyle(.titleAndIcon)
     }
 
+    @Environment(\.gwydionOnAccent) private var onAccent
+
     private var color: Color {
+        if onAccent { return GwydionColor.canvas }
         switch tone {
         case .neutral: return GwydionColor.muted
         case .positive: return GwydionColor.accent
@@ -41,6 +44,7 @@ public struct StatusLabel: View {
 
 /// Monogram glyph derived from a source title (no remote favicons are fetched).
 public struct SourceGlyph: View {
+    @Environment(\.gwydionOnAccent) private var onAccent
     private let title: String
     @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 22
 
@@ -51,9 +55,9 @@ public struct SourceGlyph: View {
     public var body: some View {
         Text(verbatim: monogram)
             .font(.caption2.weight(.bold))
-            .foregroundStyle(GwydionColor.canvas)
+            .foregroundStyle(onAccent ? GwydionColor.accent : GwydionColor.canvas)
             .frame(width: size, height: size)
-            .background(GwydionColor.accent, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background(onAccent ? GwydionColor.canvas : GwydionColor.accent, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .accessibilityHidden(true)
     }
 
@@ -134,4 +138,10 @@ extension View {
     public func readableColumn() -> some View {
         modifier(ReadableColumn())
     }
+}
+
+extension EnvironmentValues {
+    /// True when content sits on an accent-filled background (e.g. a selected list row), so text,
+    /// glyphs and status labels switch to the canvas colour to keep contrast.
+    @Entry public var gwydionOnAccent: Bool = false
 }

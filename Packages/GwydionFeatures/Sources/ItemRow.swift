@@ -9,6 +9,10 @@ struct ItemRow: View {
     var state: EditionEntryState?
     var isSaved = false
     var filterExplanation: String?
+    @Environment(\.gwydionOnAccent) private var onAccent
+
+    private var ink: Color { onAccent ? GwydionColor.canvas : GwydionColor.ink }
+    private var muted: Color { onAccent ? GwydionColor.canvas.opacity(0.85) : GwydionColor.muted }
 
     var body: some View {
         VStack(alignment: .leading, spacing: GwydionSpacing.xs) {
@@ -16,12 +20,12 @@ struct ItemRow: View {
                 SourceGlyph(title: sourceTitle)
                 Text(sourceTitle)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(GwydionColor.ink)
+                    .foregroundStyle(ink)
                     .lineLimit(1)
                 if let author = item.author {
                     Text(verbatim: "· \(author)")
                         .font(.footnote)
-                        .foregroundStyle(GwydionColor.muted)
+                        .foregroundStyle(muted)
                         .lineLimit(1)
                 }
                 Spacer(minLength: GwydionSpacing.xs)
@@ -30,7 +34,7 @@ struct ItemRow: View {
             if let attribution = item.attribution {
                 Label { Text(verbatim: attribution) } icon: { Image(systemName: "arrow.2.squarepath") }
                     .font(.caption)
-                    .foregroundStyle(GwydionColor.muted)
+                    .foregroundStyle(muted)
             }
             if let warning = item.contentWarning {
                 // Content behind a warning stays collapsed in lists; the reader reveals it on request.
@@ -40,7 +44,7 @@ struct ItemRow: View {
                 // Social posts have no title: the post text is the primary line.
                 Text(verbatim: item.summary)
                     .font(.body)
-                    .foregroundStyle(state == .unread || state == nil ? GwydionColor.ink : GwydionColor.muted)
+                    .foregroundStyle(state == .unread || state == nil ? ink : muted)
                     .lineLimit(6)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -48,7 +52,7 @@ struct ItemRow: View {
                 if !item.summary.isEmpty, item.summary != item.title {
                     Text(verbatim: item.summary)
                         .font(.subheadline)
-                        .foregroundStyle(GwydionColor.muted)
+                        .foregroundStyle(muted)
                         .lineLimit(3)
                 }
             }
@@ -71,7 +75,7 @@ struct ItemRow: View {
     private var headline: some View {
         Text(verbatim: item.title)
             .font(.headline)
-            .foregroundStyle(state == .unread || state == nil ? GwydionColor.ink : GwydionColor.muted)
+            .foregroundStyle(state == .unread || state == nil ? ink : muted)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -79,6 +83,7 @@ struct ItemRow: View {
 struct Timestamp: View {
     let date: Date
     var isFallback = false
+    @Environment(\.gwydionOnAccent) private var onAccent
 
     var body: some View {
         HStack(spacing: 2) {
@@ -89,7 +94,7 @@ struct Timestamp: View {
             Text(date, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
         }
         .font(.footnote.monospacedDigit())
-        .foregroundStyle(GwydionColor.muted)
+        .foregroundStyle(onAccent ? GwydionColor.canvas.opacity(0.85) : GwydionColor.muted)
         .help(Text(date, format: .dateTime))
     }
 }
