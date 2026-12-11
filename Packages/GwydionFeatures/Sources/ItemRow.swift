@@ -39,13 +39,13 @@ struct ItemRow: View {
             }
             HStack(spacing: GwydionSpacing.s) {
                 switch state {
-                case .read?: StatusLabel("Read", systemImage: "checkmark.circle", tone: .positive)
-                case .skipped?: StatusLabel("Skipped", systemImage: "forward")
+                case .read?: StatusLabel(Text("Read", bundle: .module), systemImage: "checkmark.circle", tone: .positive)
+                case .skipped?: StatusLabel(Text("Skipped", bundle: .module), systemImage: "forward")
                 default: EmptyView()
                 }
-                if isSaved { StatusLabel("Saved", systemImage: "bookmark.fill", tone: .positive) }
+                if isSaved { StatusLabel(Text("Saved", bundle: .module), systemImage: "bookmark.fill", tone: .positive) }
                 if let filterExplanation {
-                    StatusLabel(filterExplanation, systemImage: "line.3.horizontal.decrease.circle", tone: .caution)
+                    StatusLabel(Text(verbatim: filterExplanation), systemImage: "line.3.horizontal.decrease.circle", tone: .caution)
                 }
             }
         }
@@ -62,7 +62,7 @@ struct Timestamp: View {
         HStack(spacing: 2) {
             if isFallback {
                 Image(systemName: "clock.badge.questionmark")
-                    .accessibilityLabel(Text("Publication time unknown; showing time received"))
+                    .accessibilityLabel(Text("Publication time unknown; showing time received", bundle: .module))
             }
             Text(date, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
         }

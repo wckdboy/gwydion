@@ -18,13 +18,13 @@ public struct RootView: View {
         Group {
             switch model.phase {
             case .loading:
-                ProgressView("Opening your library…")
+                ProgressView(LocalizedStringResource("Opening your library…", bundle: .module))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(GwydionColor.canvas)
             case let .failed(message):
                 StateMessage(
-                    "Library unavailable",
-                    message: "Gwydion could not open its local database. Nothing was deleted. \(message)",
+                    Text("Library unavailable", bundle: .module),
+                    message: Text("Gwydion could not open its local database. Nothing was deleted. \(message)", bundle: .module),
                     systemImage: "externaldrive.badge.exclamationmark"
                 )
             case .ready:
@@ -34,31 +34,31 @@ public struct RootView: View {
         .tint(GwydionColor.accent)
         .task { await model.bootstrap() }
         .alert(
-            "Something went wrong",
+            Text("Something went wrong", bundle: .module),
             isPresented: Binding(
                 get: { model.transientError != nil },
                 set: { if !$0 { model.transientError = nil } }
             ),
             presenting: model.transientError
         ) { _ in
-            Button("OK", role: .cancel) {}
+            Button(LocalizedStringResource("OK", bundle: .module), role: .cancel) {}
         } message: { message in
-            Text(message)
+            Text(verbatim: message)
         }
     }
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            Tab("Today", systemImage: "newspaper", value: AppTab.today) {
+            Tab(LocalizedStringResource("Today", bundle: .module), systemImage: "newspaper", value: AppTab.today) {
                 TodayView(model: model, selectTab: { tab = $0 })
             }
-            Tab("Sources", systemImage: "dot.radiowaves.up.forward", value: AppTab.sources) {
+            Tab(LocalizedStringResource("Sources", bundle: .module), systemImage: "dot.radiowaves.up.forward", value: AppTab.sources) {
                 SourcesView(model: model)
             }
-            Tab("Saved", systemImage: "bookmark", value: AppTab.saved) {
+            Tab(LocalizedStringResource("Saved", bundle: .module), systemImage: "bookmark", value: AppTab.saved) {
                 SavedView(model: model)
             }
-            Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
+            Tab(LocalizedStringResource("Search", bundle: .module), systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView(model: model)
             }
         }

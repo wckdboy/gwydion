@@ -20,7 +20,9 @@ let package = Package(
     targets: [
         .target(
             name: "GwydionCore",
-            path: "Packages/GwydionCore/Sources"
+            path: "Packages/GwydionCore/Sources",
+            // English (development) + Danish strings; each package resolves its own via `bundle: .module`.
+            resources: [.process("Localizable.xcstrings")]
         ),
         .target(
             name: "GwydionStorage",
@@ -41,12 +43,14 @@ let package = Package(
         .target(
             name: "GwydionEditions",
             dependencies: ["GwydionCore"],
-            path: "Packages/GwydionEditions/Sources"
+            path: "Packages/GwydionEditions/Sources",
+            resources: [.process("Localizable.xcstrings")]
         ),
         .target(
             name: "GwydionDesignSystem",
             dependencies: ["GwydionCore"],
-            path: "Packages/GwydionDesignSystem/Sources"
+            path: "Packages/GwydionDesignSystem/Sources",
+            resources: [.process("Localizable.xcstrings")]
         ),
         .target(
             name: "GwydionFeatures",
@@ -58,7 +62,8 @@ let package = Package(
                 "GwydionEditions",
                 "GwydionDesignSystem",
             ],
-            path: "Packages/GwydionFeatures/Sources"
+            path: "Packages/GwydionFeatures/Sources",
+            resources: [.process("Localizable.xcstrings")]
         ),
         .testTarget(
             name: "GwydionCoreTests",

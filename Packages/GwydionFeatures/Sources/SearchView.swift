@@ -13,11 +13,11 @@ struct SearchView: View {
         NavigationStack {
             content
                 .background(GwydionColor.canvas)
-                .navigationTitle("Search")
+                .navigationTitle(Text("Search", bundle: .module))
                 .navigationDestination(for: String.self) { itemID in
                     ReaderView(model: model, itemID: itemID)
                 }
-                .searchable(text: $query, prompt: Text("Titles, authors and text"))
+                .searchable(text: $query, prompt: Text("Titles, authors and text", bundle: .module))
                 .task(id: query) {
                     try? await Task.sleep(for: .milliseconds(200))
                     guard !Task.isCancelled else { return }
@@ -34,8 +34,8 @@ struct SearchView: View {
     private var content: some View {
         if query.trimmingCharacters(in: .whitespaces).isEmpty {
             StateMessage(
-                "Search your library",
-                message: "Searches cached articles on this device, even offline.",
+                Text("Search your library", bundle: .module),
+                message: Text("Searches cached articles on this device, even offline.", bundle: .module),
                 systemImage: "magnifyingglass"
             )
         } else if results.isEmpty && searchedQuery == query {

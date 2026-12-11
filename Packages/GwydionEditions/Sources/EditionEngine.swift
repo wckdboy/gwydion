@@ -6,14 +6,15 @@ public enum EditionEngineError: Error, Sendable, Equatable, LocalizedError {
     case entryNotFound(String)
     case notReadyToComplete(remaining: Int)
 
+    /// User-visible message, resolved from this package's `Localizable.xcstrings` (Foundation only).
     public var errorDescription: String? {
         switch self {
         case .noActiveEdition:
-            return "There is no active edition."
+            return String(localized: "There is no active edition.", bundle: .module)
         case let .entryNotFound(itemID):
-            return "Item \(itemID) is not part of the active edition."
+            return String(localized: "Item \(itemID) is not part of the active edition.", bundle: .module)
         case let .notReadyToComplete(remaining):
-            return "\(remaining) entries still need to be read or skipped."
+            return String(localized: "\(remaining) entries still need to be read or skipped.", bundle: .module)
         }
     }
 }

@@ -54,5 +54,9 @@ schemes:
       targets:
         Gwydion: all
     test:
+      # The smoke test matches English labels; pin the app language so a Danish host/simulator
+      # does not change it. The app itself follows the system language (English/Danish).
+      language: en
+      region: US
       targets:
         - GwydionUITests
