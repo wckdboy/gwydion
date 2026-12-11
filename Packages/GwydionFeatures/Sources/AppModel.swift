@@ -24,6 +24,7 @@ public final class AppModel {
     let httpClient: any HTTPClient
     let demoBundle: DemoFeedFixtures.Bundle
     let preferences: ReadingPreferences
+    let accountService: AccountService
 
     // State
     public private(set) var phase: Phase = .loading
@@ -41,20 +42,41 @@ public final class AppModel {
     public init(
         store: GwydionStore,
         httpClient: any HTTPClient,
+        credentials: any CredentialStore = InMemoryCredentialStore(),
         preferences: ReadingPreferences = ReadingPreferences(),
         clock: any Clock = SystemClock()
     ) {
         let bundle = DemoFeedFixtures.makeBundle(referenceDate: clock.now())
         let demo = DemoFeedConnector(bundle: bundle)
         let open = OpenFeedConnector(httpClient: httpClient, clock: clock)
+        let mastodonClient = MastodonClient(http: httpClient)
+        let mastodon = MastodonTimelineConnector(client: mastodonClient, credentials: credentials, clock: clock)
+        let blueskySessions = BlueskySessionManager(http: httpClient, credentials: credentials, clock: clock)
+        let bluesky = BlueskyTimelineConnector(sessions: blueskySessions, clock: clock)
         self.store = store
         self.httpClient = httpClient
         self.demoBundle = bundle
         self.preferences = preferences
+        self.accountService = AccountService(
+            accounts: store,
+            sources: store,
+            credentials: credentials,
+            mastodon: mastodonClient,
+            bluesky: BlueskyAuth(http: httpClient, clock: clock),
+            blueskySessions: blueskySessions,
+            clock: clock
+        )
         self.coordinator = FeedRefreshCoordinator(
             sources: store,
             items: store,
-            connectorFor: { source -> (any FeedConnector)? in source.provider == .demo ? demo : open },
+            connectorFor: { source -> (any FeedConnector)? in
+                switch source.provider {
+                case .demo: return demo
+                case .mastodon: return mastodon
+                case .bluesky: return bluesky
+                case .rss, .atom, .jsonFeed: return open
+                }
+            },
             clock: clock
         )
         self.engine = EditionEngine(items: store, editions: store, clock: clock)
@@ -75,7 +97,7 @@ public final class AppModel {
                 create: true
             ).appendingPathComponent("Gwydion", isDirectory: true)
             let store = try await GwydionStore.open(path: directory.appendingPathComponent("gwydion.sqlite").path)
-            return AppModel(store: store, httpClient: http)
+            return AppModel(store: store, httpClient: http, credentials: KeychainCredentialStore())
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
             let store = try! await GwydionStore.openInMemory()
@@ -372,7 +394,35 @@ public final class AppModel {
     }
 
     public func exportOPML() -> String {
-        OPMLCodec.export(sources: sources.filter { $0.provider != .demo })
+        // Account timelines are not feeds and carry no portable URL; demo sources are synthetic.
+        OPMLCodec.export(sources: sources.filter { $0.provider != .demo && !$0.provider.requiresAccount })
+    }
+
+    // MARK: - Accounts
+
+    public func beginMastodonLogin(server: String) async throws -> PendingMastodonLogin {
+        try await accountService.beginMastodonLogin(serverInput: server)
+    }
+
+    public func completeMastodonLogin(_ pending: PendingMastodonLogin, callbackURL: URL) async throws {
+        let account = try await accountService.completeMastodonLogin(pending, callbackURL: callbackURL)
+        await refreshAccount(account)
+    }
+
+    public func beginBlueskyLogin(handle: String) async throws -> PendingBlueskyLogin {
+        try await accountService.beginBlueskyLogin(handleInput: handle)
+    }
+
+    public func completeBlueskyLogin(_ pending: PendingBlueskyLogin, callbackURL: URL) async throws {
+        let account = try await accountService.completeBlueskyLogin(pending, callbackURL: callbackURL)
+        await refreshAccount(account)
+    }
+
+    private func refreshAccount(_ account: Account) async {
+        if let source = try? await store.listSources().first(where: { $0.accountID == account.id }) {
+            _ = await coordinator.refresh(sourceID: source.id, reason: .initialImport)
+        }
+        await reload()
     }
 
     public func setPaused(_ source: Source, paused: Bool) async {
@@ -385,9 +435,14 @@ public final class AppModel {
     }
 
     /// Removes a source and cascades its items, cursor, states, search rows and edition entries.
+    /// An account's timeline is removed with its account: token revoked, Keychain entry deleted.
     public func remove(_ source: Source) async {
         do {
-            try await store.removeSource(id: source.id)
+            if let accountID = source.accountID {
+                try await accountService.removeAccount(id: accountID)
+            } else {
+                try await store.removeSource(id: source.id)
+            }
             await reload()
         } catch {
             transientError = error.localizedDescription

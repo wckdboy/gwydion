@@ -45,7 +45,7 @@
         <p class="muted">Effective 11 December 2026</p>
 
         <div class="callout">
-          <p><strong>In short:</strong> the Gwydion app keeps your data on your device. There is no account, no Gwydion server, and no analytics, tracking, advertising or crash-reporting software. The app connects only to the feed and website addresses you add. This website sets no cookies and runs no analytics.</p>
+          <p><strong>In short:</strong> the Gwydion app keeps your data on your device. There is no account, no Gwydion server, and no analytics, tracking, advertising or crash-reporting software. The app connects only to the feed and website addresses you add and, if you choose to sign in, to your own Mastodon or Bluesky server. This website sets no cookies and runs no analytics.</p>
         </div>
 
         <p>Gwydion is an independent open-source project. This policy covers the Gwydion app for iPhone and iPad, which is in development and not yet available on the App Store, and the website at gwydion.app. Because the app’s source code is public, you can check every statement here against what the app actually does.</p>
@@ -71,6 +71,7 @@
         <ul>
           <li><strong>Your library:</strong> the sources you add, the items fetched from them (titles, authors, dates, links and article text), your editions and what you have read, skipped or saved, your saved items and notes, and the full-text search index. These are kept in a local SQLite database.</li>
           <li><strong>Your settings:</strong> reading preferences and muted keywords are kept in the app’s local preferences storage (UserDefaults) on your device.</li>
+          <li><strong>Sign-in tokens</strong> (only if you connect a Mastodon or Bluesky account): kept in the iOS Keychain on this device only. They are marked so they are not included in backups, not moved to a new device and not synced to iCloud. They are never written to the database, logs or exports.</li>
         </ul>
         <p>Whether this on-device data is included in your own iCloud or computer backups is controlled by your device’s backup settings, not by Gwydion. Gwydion has no sync feature of its own.</p>
 
@@ -86,6 +87,16 @@
         <p><strong>Remote images are not loaded.</strong> Images and other media embedded in articles are not fetched by the reader, which also blocks tracking pixels. When this happens the reader tells you.</p>
         <p><strong>Opening the original.</strong> If you choose to open an article’s original page, it opens in your browser, where that website’s own privacy practices, cookies and trackers apply.</p>
         <p><strong>Demo mode</strong> uses made-up sample content stored in the app and makes no network requests.</p>
+
+        <h3 id="social">If you connect Mastodon or Bluesky</h3>
+        <p>Connecting an account is optional. When you do:</p>
+        <ul>
+          <li><strong>You sign in on the provider’s own page,</strong> shown in a private browser session that does not share cookies with Safari. Gwydion never sees your password.</li>
+          <li><strong>Gwydion asks for read access only:</strong> on Mastodon, permission to read your home timeline and your basic profile (<code>read:statuses read:accounts</code>); on Bluesky, permission to read your following timeline (<code>atproto</code> plus <code>app.bsky.feed.getTimeline</code>). It cannot post, like, follow or read your direct messages.</li>
+          <li><strong>Who is contacted.</strong> Mastodon: the server you name. Gwydion registers itself there as an app called “Gwydion”, which is how Mastodon sign-in works. Bluesky: your handle’s domain or Bluesky’s public directory to look up your account (<code>plc.directory</code>, and <code>public.api.bsky.app</code> when a handle can only be checked through DNS), then your account’s own server and its sign-in server. Your timeline is read through your account’s server, which forwards the request to Bluesky.</li>
+          <li><strong>What is stored.</strong> Your handle, display name and the server address, plus the posts in your timeline (author, text, time, link, content warnings and image descriptions), are stored in the on-device database like feed items. Images are not downloaded. Mastodon direct messages are skipped, and posts your server has told to hide are not stored.</li>
+          <li><strong>Bluesky’s app description.</strong> Bluesky servers identify Gwydion by fetching <code>https://gwydion.app/oauth/client-metadata.json</code>, a public file describing the app. Those requests come from Bluesky’s servers, not from your device.</li>
+        </ul>
 
         <h2 id="not-collected">3. What we do not collect</h2>
         <p>Gwydion has:</p>
@@ -105,11 +116,12 @@
         <ul>
           <li><strong>Removing a source</strong> deletes it together with its cached items, their reading state, their place in editions and their search index entries.</li>
           <li><strong>Removing a saved item</strong> deletes the bookmark and its note.</li>
+          <li><strong>Removing a Mastodon or Bluesky account</strong> asks the server to revoke Gwydion’s access where it supports that, deletes the sign-in token from the Keychain, and deletes the account’s cached posts, their reading state, their place in editions and their search entries. Saved items you created from those posts are kept until you remove them.</li>
           <li><strong>Deleting the app</strong> deletes everything Gwydion has stored on the device, including its database and settings. Copies inside backups you made earlier, or exports you saved elsewhere, are not affected.</li>
         </ul>
 
         <h2 id="future">6. Future features</h2>
-        <p>Some features are planned but do not exist yet, including optional sign-in to Bluesky or Mastodon to read your own timeline, and “web spaces” that open certain websites in a separate, isolated browser. Before any of these ship, we will describe exactly what data they use, where it is stored and who it is shared with, and update this policy. Each update will be recorded in the dated changelog below.</p>
+        <p>Some features are planned but do not exist yet, including “web spaces” that open certain websites in a separate, isolated browser. Before any of these ship, we will describe exactly what data they use, where it is stored and who it is shared with, and update this policy. Each update will be recorded in the dated changelog below.</p>
 
         <h2 id="website">7. This website</h2>
         <p>gwydion.app is a static website. It sets no cookies, runs no analytics or tracking scripts, loads nothing from third-party servers and contains no forms.</p>
@@ -122,6 +134,7 @@
         <p>If this policy changes, the new version will be published on this page with a new effective date, and a short entry will be added to the changelog below. Changes that affect what data is used will be made before the feature that needs them ships.</p>
         <h3>Changelog</h3>
         <ul>
+          <li><strong>11 December 2026:</strong> added optional Mastodon and Bluesky sign-in (what is requested, contacted, stored and deleted).</li>
           <li><strong>11 December 2026:</strong> first version.</li>
         </ul>
 
