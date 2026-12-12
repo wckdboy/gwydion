@@ -35,7 +35,7 @@ struct AddSourceView: View {
     private var isRefused: Bool {
         switch recognition {
         case .unsupported?: true
-        case let .plan(plan)?: !ProviderAvailability.isAvailable(plan.platform)
+        case let .plan(plan)?: !model.providerAvailability.isAvailable(plan.platform)
         default: false
         }
     }
@@ -43,7 +43,7 @@ struct AddSourceView: View {
     /// The platform whose hint and example lead the form: the detected one, else the picked one.
     private var hintPlatform: SourcePlatform {
         switch recognition {
-        case let .plan(plan)? where ProviderAvailability.isAvailable(plan.platform) && plan.platform != .web:
+        case let .plan(plan)? where model.providerAvailability.isAvailable(plan.platform) && plan.platform != .web:
             return plan.platform
         case .plan?, .unsupported?:
             // Another service (or one that cannot be added) was typed: the picked hint no longer applies.
@@ -107,7 +107,7 @@ struct AddSourceView: View {
                         }
                     }
                     Section {
-                        ProviderGrid(selection: picked) { platform in
+                        ProviderGrid(recipes: model.providerAvailability.offeredRecipes, selection: picked) { platform in
                             picked = platform
                             errorMessage = nil
                             addressFocused = true
@@ -172,10 +172,10 @@ struct AddSourceView: View {
     /// Providers that are asked for but not offered, with their reasons (ADR-0004).
     private var unavailable: [(name: String, reason: String)] {
         var entries = ProviderCatalog.excluded.map { (name: $0.name, reason: $0.reason) }
-        if !ProviderAvailability.youTubeApprovedByOwner {
-            // One YouTube entry: "not available yet" covers channels and playlists alike.
+        if !model.providerAvailability.youTubeEnabled {
+            // One YouTube entry while it is switched off: "turned off" covers channels and playlists alike.
             entries = ProviderCatalog.excluded.filter { $0.id != "youtube-playlists" }.map { (name: $0.name, reason: $0.reason) }
-            entries.insert((name: SourcePlatform.youtube.displayName, reason: ProviderAvailability.unavailableReason(.youtube)), at: 0)
+            entries.insert((name: SourcePlatform.youtube.displayName, reason: model.providerAvailability.unavailableReason(.youtube)), at: 0)
         }
         return entries
     }
@@ -185,7 +185,7 @@ struct AddSourceView: View {
     private var detection: some View {
         switch recognition {
         case let .plan(plan)?:
-            if ProviderAvailability.isAvailable(plan.platform) {
+            if model.providerAvailability.isAvailable(plan.platform) {
                 let probed = Self.probedPlatforms(plan)
                 Label {
                     if plan.platform != .web {
@@ -203,12 +203,12 @@ struct AddSourceView: View {
                 .foregroundStyle(GwydionColor.muted)
                 .accessibilityIdentifier("detected-platform")
             } else {
-                StatusLabel(Text(verbatim: ProviderAvailability.unavailableReason(plan.platform)), systemImage: "hand.raised", tone: .caution)
+                StatusLabel(Text(verbatim: model.providerAvailability.unavailableReason(plan.platform)), systemImage: "hand.raised", tone: .caution)
                     .accessibilityIdentifier("detected-platform")
             }
         case let .unsupported(name, reason)?:
             StatusLabel(
-                Text(verbatim: ProviderAvailability.heldBack(named: name).map(ProviderAvailability.unavailableReason) ?? reason),
+                Text(verbatim: model.providerAvailability.heldBack(named: name).map { model.providerAvailability.unavailableReason($0) } ?? reason),
                 systemImage: "nosign",
                 tone: .caution
             )
@@ -275,13 +275,14 @@ struct AddSourceView: View {
 
 /// The provider picker: one tile per offered recipe, symbol plus name, in catalog order.
 private struct ProviderGrid: View {
+    let recipes: [ProviderRecipe]
     let selection: SourcePlatform?
     let pick: (SourcePlatform) -> Void
     @ScaledMetric(relativeTo: .body) private var tileWidth: CGFloat = 96
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth), spacing: GwydionSpacing.xs)], spacing: GwydionSpacing.xs) {
-            ForEach(ProviderAvailability.offeredRecipes) { recipe in
+            ForEach(recipes) { recipe in
                 tile(recipe.platform)
             }
         }

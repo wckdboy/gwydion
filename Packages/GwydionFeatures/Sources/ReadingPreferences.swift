@@ -47,6 +47,20 @@ public final class ReadingPreferences {
     public var editionLayout: EditionLayout { didSet { defaults.set(editionLayout.rawValue, forKey: Keys.layout) } }
     /// Show feed images (contacts image hosts; privacy policy "Images"). Off: cached images only.
     public var loadImages: Bool { didSet { defaults.set(loadImages, forKey: Keys.images) } }
+    /// YouTube channel feeds, off unless the user turns them on after reading why (ADR-0004, issue #29).
+    public var allowYouTube: Bool {
+        didSet {
+            defaults.set(allowYouTube, forKey: Keys.youTube)
+            providerGate.update(providerAvailability)
+        }
+    }
+    /// Thread-safe mirror of `providerAvailability` for refresh and network checks off the main actor.
+    public let providerGate: ProviderAvailabilityGate
+
+    /// Which providers the app offers now. Views read this, so they update when the setting changes.
+    public var providerAvailability: ProviderAvailability {
+        ProviderAvailability(youTubeEnabled: allowYouTube)
+    }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -62,6 +76,9 @@ public final class ReadingPreferences {
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceChoice.init(rawValue:)) ?? .dark
         editionLayout = defaults.string(forKey: Keys.layout).flatMap(EditionLayout.init(rawValue:)) ?? .cards
         loadImages = defaults.object(forKey: Keys.images) as? Bool ?? true
+        let youTube = defaults.object(forKey: Keys.youTube) as? Bool ?? false
+        allowYouTube = youTube
+        providerGate = ProviderAvailabilityGate(ProviderAvailability(youTubeEnabled: youTube))
         // Stored rules this version cannot fully read (corrupt, or rule types from a newer version that the
         // lossy decoder drops) are kept under a backup key before anything can overwrite them.
         // Each distinct payload is kept (newest first, at most five), so repeated upgrades and downgrades never
@@ -99,5 +116,6 @@ public final class ReadingPreferences {
         static let appearance = "app.appearance"
         static let layout = "edition.layout"
         static let images = "media.loadImages"
+        static let youTube = "providers.youTube.enabled"
     }
 }

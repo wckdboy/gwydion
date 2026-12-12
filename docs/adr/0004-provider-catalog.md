@@ -1,7 +1,8 @@
 # ADR-0004: Provider catalog, recognition and Mastodon-compatible servers
 
 - **Status / date / owner:** Proposed (issue #18) · 2026-12-12 · Owner: `wckdboy/gwydion` repository owner.
-  The YouTube entry needs owner sign-off before release (see Consequences and risks).
+  YouTube: owner decision 2026-12-12 (issue #29): each user decides, with an opt-in switch in Settings that is off
+  by default (see Consequences and risks).
 
 ## Context and constraints
 
@@ -94,8 +95,12 @@ Further constraints:
    App registration now sends `redirect_uris` as a single string. Mastodon documents "String or Array of
    Strings", and GoToSocial and Pixelfed document a string.
 
-**Enforcing availability (added with PR #26).** Platforms the app does not offer (YouTube until the owner signs off,
-Reddit) are refused at three points:
+**Enforcing availability (added with PR #26; per-user since issue #29).** Platforms the app does not offer (YouTube
+while the user has it switched off, Reddit always) are refused at three points. All three read the current setting
+through `ProviderAvailabilityGate`, a lock-protected value owned by `ReadingPreferences`, so switching YouTube off in
+Settings takes effect for the next request, not the next launch. The image pipeline gets its own client with the same
+rule (`ProviderAvailability.refusal(for:)`), which while YouTube is off also refuses YouTube's image and embed hosts
+(`ytimg.com`, `ggpht.com`, `youtube-nocookie.com`, `googlevideo.com`):
 1. The feed `URLSessionHTTPClient` gets a caller-owned `refusesDestination` rule. It runs before the first request
    and before every redirect hop, so a redirect cannot reach those hosts.
 2. The refresh coordinator gets no connector for such sources.
@@ -107,7 +112,7 @@ Sources added earlier keep their cached items and show why they no longer refres
 
 | Provider | Verdict | Official source | What it establishes |
 |---|---|---|---|
-| YouTube channel | Offered (owner sign-off) | https://developers.google.com/youtube/v3/guides/push_notifications | "Set the topic URL to `https://www.youtube.com/xml/feeds/videos.xml?channel_id=CHANNEL_ID`"; Atom. `@handle`, `/c/` and `/user/` pages are resolved by the channel page's own `<link rel="alternate">`. |
+| YouTube channel | Offered (user opt-in, off by default) | https://developers.google.com/youtube/v3/guides/push_notifications | "Set the topic URL to `https://www.youtube.com/xml/feeds/videos.xml?channel_id=CHANNEL_ID`"; Atom. `@handle`, `/c/` and `/user/` pages are resolved by the channel page's own `<link rel="alternate">`. |
 | YouTube playlist | **Excluded** | same | Playlist feeds (`?playlist_id=`) are not documented by Google. |
 | Reddit | **Excluded** | https://support.reddithelp.com/hc/en-us/articles/55472297340308-Changelog-November-10-2026 ; https://support.reddithelp.com/hc/en-us/articles/16160319875092-Reddit-Data-API-Wiki | "Reddit will stop supporting RSS feeds" (ending 13 Nov 2026); the Data API requires registered OAuth clients ("Traffic not using OAuth or login credentials will be blocked"). Recognised so the UI can explain, never fetched. |
 | Lemmy | Offered | https://join-lemmy.org/docs/contributors/04-api.html | "RSS/Atom feeds": `/feeds/c/community-name.xml?sort=Hot`, `/feeds/u/<user>.xml?sort=Hot`. Token-bearing private feeds are not used. |
@@ -153,11 +158,14 @@ ADR-0002 for Mastodon versions before 4.3.
 
 ## Consequences and risks
 
-- **YouTube terms (owner decision required).** YouTube's robots.txt disallows `/feeds/videos.xml` for all
-  user agents; it does not disallow the documented `/xml/feeds/` path. YouTube's Terms forbid "automated
-  means … except … public search engines". A feed reader fetching a channel feed the user chose, which the
-  channel page advertises, is ordinary user-agent behaviour, not crawling. Still, the owner must accept this
-  before release, or remove the YouTube recipe (one line in `ProviderCatalog`, plus recognition).
+- **YouTube terms (decided 2026-12-12: the user decides, issue #29).** YouTube's robots.txt disallows
+  `/feeds/videos.xml` for all user agents; it does not disallow the documented `/xml/feeds/` path. YouTube's Terms
+  forbid "automated means … except … public search engines". A feed reader fetching a channel feed the user chose,
+  which the channel page advertises, is ordinary user-agent behaviour, not crawling. The owner chose to leave the
+  call to each user rather than decide for everyone: YouTube is off by default; Settings → YouTube explains the
+  robots.txt and Terms situation and asks for confirmation before switching it on. While it is off, YouTube is not
+  in the picker, YouTube links are refused with a pointer to the setting, OPML entries are skipped and existing
+  YouTube sources are kept but not refreshed. Removing YouTube entirely remains one line in `ProviderCatalog`.
 - **Self-hosted labels are heuristics.** A non-Lemmy site serving `/feeds/c/…`, or a non-Mastodon site with
   `/@name.rss`, would be labelled Lemmy or Mastodon. The label is display only and never changes behaviour.
 - **Platform pages can change.** Autodiscovery depends on each page keeping its `<link rel="alternate">`. If
