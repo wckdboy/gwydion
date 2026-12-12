@@ -58,6 +58,11 @@ extension EnvironmentValues {
 final class PreparedPlayer {
     let player: AVPlayer
     private let looper: AVPlayerLooper?
+    /// True while this player shows in Picture in Picture (issue #50). The inline view may then go away (paging on,
+    /// closing a sheet) without stopping it; the player ends when PiP ends instead.
+    var isInPictureInPicture = false
+    /// Set when the inline view went away during PiP: stop and release the audio session once PiP closes.
+    var endsWithPictureInPicture = false
 
     init(player: AVPlayer, looper: AVPlayerLooper?) {
         self.player = player
@@ -70,6 +75,29 @@ final class PreparedPlayer {
         player.replaceCurrentItem(with: nil)
     }
 }
+
+#if os(iOS)
+/// Players kept alive by Picture in Picture after their inline view went away. Released when PiP closes.
+@MainActor
+enum PictureInPictureKeeper {
+    private static var kept: [ObjectIdentifier: PreparedPlayer] = [:]
+
+    static func keep(_ prepared: PreparedPlayer) {
+        prepared.endsWithPictureInPicture = true
+        kept[ObjectIdentifier(prepared)] = prepared
+    }
+
+    /// PiP closed: a player whose view is gone stops now and gives up the audio session.
+    static func pictureInPictureEnded(_ prepared: PreparedPlayer) {
+        prepared.isInPictureInPicture = false
+        guard prepared.endsWithPictureInPicture else { return }
+        prepared.endsWithPictureInPicture = false
+        prepared.stop()
+        MediaAudioSession.end()
+        kept[ObjectIdentifier(prepared)] = nil
+    }
+}
+#endif
 
 /// Builds the player for one attachment after the user tapped play and `MediaPreflight` passed. Streams through
 /// `AVPlayer` only (nothing is written to disk), sends no cookies, and passes the decision's network permissions to
@@ -106,8 +134,8 @@ enum MediaPlayerFactory {
 /// The app's audio session while something plays (iOS). A tapped video or audio uses `.playback` /
 /// `.moviePlayback`, so its sound plays with the silent switch on; a muted looping clip uses `.ambient` and leaves
 /// other apps' audio alone. When the last player stops the session is deactivated with
-/// `.notifyOthersOnDeactivation`, so interrupted audio can resume. No background audio: the capability is not
-/// declared, so playback stops when the app leaves the foreground.
+/// `.notifyOthersOnDeactivation`, so interrupted audio can resume. The audio background mode exists only for
+/// Picture in Picture (issue #50): a video the user tapped may continue in PiP; nothing starts on its own.
 @MainActor
 enum MediaAudioSession {
     private static var activePlayers = 0

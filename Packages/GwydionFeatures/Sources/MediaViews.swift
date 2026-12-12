@@ -232,7 +232,7 @@ struct PlayableMedia: View {
     @ViewBuilder
     private func playing(_ prepared: PreparedPlayer) -> some View {
         let surface = PlayerSurface(
-            player: prepared.player,
+            prepared: prepared,
             showsControls: !attachment.loops,
             fills: fillsContainer && cropsToFill
         )
@@ -369,9 +369,16 @@ struct PlayableMedia: View {
         checking?.cancel()
         checking = nil
         if let prepared {
-            prepared.stop()
             #if os(iOS)
-            MediaAudioSession.end()
+            if prepared.isInPictureInPicture {
+                // Playing in Picture in Picture: it keeps going without this view and ends when PiP closes.
+                PictureInPictureKeeper.keep(prepared)
+            } else {
+                prepared.stop()
+                MediaAudioSession.end()
+            }
+            #else
+            prepared.stop()
             #endif
         }
         prepared = nil
@@ -379,17 +386,18 @@ struct PlayableMedia: View {
     }
 }
 
-/// The system player: `AVPlayerViewController` on iOS (native controls, full screen, captions), `VideoPlayer` on
-/// the Mac. Picture in Picture stays off: it needs the background-audio capability, which the app does not declare.
+/// The system player: `AVPlayerViewController` on iOS (native controls, full screen, captions, Picture in Picture
+/// for videos with controls; issue #50), `VideoPlayer` on the Mac.
 private struct PlayerSurface: View {
-    let player: AVPlayer
+    let prepared: PreparedPlayer
+    var player: AVPlayer { prepared.player }
     var showsControls = true
     /// Crop to fill (portrait media on an immersive page) instead of fitting.
     var fills = false
 
     var body: some View {
         #if os(iOS)
-        PlayerController(player: player, showsControls: showsControls, gravity: fills ? .resizeAspectFill : .resizeAspect)
+        PlayerController(prepared: prepared, showsControls: showsControls, gravity: fills ? .resizeAspectFill : .resizeAspect)
             .background(fills ? Color.clear : Color.black)
         #else
         VideoPlayer(player: player)
@@ -399,15 +407,21 @@ private struct PlayerSurface: View {
 
 #if os(iOS)
 private struct PlayerController: UIViewControllerRepresentable {
-    let player: AVPlayer
+    let prepared: PreparedPlayer
     let showsControls: Bool
     let gravity: AVLayerVideoGravity
+    private var player: AVPlayer { prepared.player }
+
+    func makeCoordinator() -> Coordinator { Coordinator(prepared: prepared) }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
-        controller.allowsPictureInPicturePlayback = false
-        controller.canStartPictureInPictureAutomaticallyFromInline = false
+        controller.delegate = context.coordinator
+        // Picture in Picture for videos with controls (not muted looping clips); started by the user, or by the
+        // system when the user leaves the app while the tapped video plays.
+        controller.allowsPictureInPicturePlayback = showsControls
+        controller.canStartPictureInPictureAutomaticallyFromInline = showsControls
         controller.entersFullScreenWhenPlaybackBegins = false
         controller.exitsFullScreenWhenPlaybackEnds = true
         controller.updatesNowPlayingInfoCenter = false
@@ -418,9 +432,47 @@ private struct PlayerController: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        context.coordinator.prepared = prepared
         if controller.player !== player { controller.player = player }
+        if controller.allowsPictureInPicturePlayback != showsControls {
+            controller.allowsPictureInPicturePlayback = showsControls
+            controller.canStartPictureInPictureAutomaticallyFromInline = showsControls
+        }
         if controller.showsPlaybackControls != showsControls { controller.showsPlaybackControls = showsControls }
         if controller.videoGravity != gravity { controller.videoGravity = gravity }
+    }
+
+    /// Tracks Picture in Picture so the inline view's teardown does not stop a player that is still showing in PiP.
+    @MainActor
+    final class Coordinator: NSObject, AVPlayerViewControllerDelegate {
+        var prepared: PreparedPlayer
+
+        init(prepared: PreparedPlayer) {
+            self.prepared = prepared
+        }
+
+        nonisolated func playerViewControllerWillStartPictureInPicture(_ controller: AVPlayerViewController) {
+            MainActor.assumeIsolated { prepared.isInPictureInPicture = true }
+        }
+
+        nonisolated func playerViewControllerDidStopPictureInPicture(_ controller: AVPlayerViewController) {
+            MainActor.assumeIsolated { PictureInPictureKeeper.pictureInPictureEnded(prepared) }
+        }
+
+        nonisolated func playerViewController(
+            _ controller: AVPlayerViewController,
+            failedToStartPictureInPictureWithError error: any Error
+        ) {
+            MainActor.assumeIsolated { PictureInPictureKeeper.pictureInPictureEnded(prepared) }
+        }
+
+        /// The inline view may be gone (paged on, sheet closed); returning to the app then simply ends PiP.
+        nonisolated func playerViewController(
+            _ controller: AVPlayerViewController,
+            restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
+        ) {
+            completionHandler(true)
+        }
     }
 }
 #endif

@@ -27,7 +27,9 @@ signing material. Every upload needs the owner's explicit go-ahead (AGENTS.md: S
    `scripts/release.sh`
 3. Once the owner approves the upload: `scripts/release.sh --upload`. This needs a clean tree at
    `origin/main`.
-4. Output, logs and the IPA go to the git-ignored `build/release/<version>-<build>/`.
+4. Output, logs and the IPA go to the git-ignored `build/release/<version>-<build>/`. After a successful upload
+   the script tags the commit `v<version>-build.<build>`, pushes the tag and publishes a GitHub prerelease with
+   notes generated since the previous build's tag (best effort; it never undoes an upload).
 5. After processing (5–30 minutes) the build appears in App Store Connect → Gwydion → TestFlight for the
    **Internal** group. External testing needs test information and Beta App Review.
 
