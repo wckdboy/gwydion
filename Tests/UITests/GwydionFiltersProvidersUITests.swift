@@ -110,7 +110,7 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         snapshot("22-recognised-lemmy")
 
         replace(field, with: "youtube.com/@example")
-        let youtube = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "YouTube is not available")).firstMatch
+        let youtube = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "YouTube is turned off")).firstMatch
         XCTAssertTrue(youtube.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Find"].isEnabled)
         snapshot("23-youtube-unavailable")
