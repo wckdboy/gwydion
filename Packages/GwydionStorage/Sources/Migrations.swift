@@ -248,6 +248,18 @@ public enum GwydionMigrations {
             ALTER TABLE attachments ADD COLUMN loops INTEGER NOT NULL DEFAULT 0;
             """
         ),
+        SchemaMigration(
+            version: 9,
+            name: "ingested_and_fts_rowid_indexes",
+            // Issue #51 (measured on a 50k-item library): the new-arrivals count filters on `ingested_at` and scanned
+            // every item row on each reload; search joined each full-text match to its item through the FTS content
+            // table and sorted whole item rows. `fts_rowid, published_at` lets search rank matches from the index
+            // alone and load only the page it returns.
+            sql: """
+            CREATE INDEX IF NOT EXISTS idx_items_ingested ON items(ingested_at);
+            CREATE INDEX IF NOT EXISTS idx_items_fts_rowid ON items(fts_rowid, published_at);
+            """
+        ),
     ]
 
     public static func apply(to database: SQLiteDatabase, migrations: [SchemaMigration] = all) async throws {

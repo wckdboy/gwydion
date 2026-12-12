@@ -39,6 +39,10 @@ public final class AppModel {
     let networkPath: (any NetworkPathObserving)?
     /// Experimental web spaces (ADR-0006): the user's spaces and their isolated website data stores.
     public let webSpaces: WebSpaceLibrary
+    /// Listen (issue #54): reads one article aloud on the device.
+    let listening: ListenController
+    /// The on-device Spotlight index of saved items (issue #54); a no-op in tests and on the Mac.
+    let savedIndex: any SavedItemIndexing
 
     // State
     public private(set) var phase: Phase = .loading
@@ -54,8 +58,12 @@ public final class AppModel {
     /// The current network path: `true` satisfied, `false` not, `nil` until the monitor reports (or without one).
     public private(set) var isNetworkAvailable: Bool?
     private var networkPathTask: Task<Void, Never>?
+    /// The last Spotlight index update, so the next one waits for it (`inSpotlightOrder`).
+    @ObservationIgnored private var spotlightWork: Task<Void, Never>?
     /// Reading-time estimates by item id and content hash (a cache, not UI state, so not observed).
     @ObservationIgnored var readingMinutesMemo: [String: Int?] = [:]
+    /// Listen scripts by item id, content hash and source title, so the reader does not rebuild one on every render.
+    @ObservationIgnored var listenScriptMemo: [String: ListenScript?] = [:]
     public var transientError: String?
     /// A short confirmation shown briefly over the current screen (e.g. after muting a source).
     public var transientNotice: String?
@@ -68,6 +76,7 @@ public final class AppModel {
         images: ImagePipeline = ImagePipeline(),
         networkPath: (any NetworkPathObserving)? = nil,
         webSpaces: WebSpaceLibrary? = nil,
+        savedIndex: (any SavedItemIndexing)? = nil,
         clock: any Clock = SystemClock()
     ) {
         let bundle = DemoFeedFixtures.makeBundle(referenceDate: clock.now())
@@ -84,6 +93,10 @@ public final class AppModel {
         self.images = images
         self.networkPath = networkPath
         self.webSpaces = webSpaces ?? WebSpaceLibrary(persistence: UserDefaultsWebSpaceState(), dataStores: WebKitDataStores())
+        self.savedIndex = savedIndex ?? NoSavedItemIndex()
+        self.listening = ListenController(speed: preferences.listenSpeed) { [weak preferences] speed in
+            preferences?.listenSpeed = speed
+        }
         self.feedResolver = FeedResolver(http: httpClient)
         self.accountService = AccountService(
             accounts: store,
@@ -122,6 +135,7 @@ public final class AppModel {
     /// Composition root for the shipping app: on-device SQLite in Application Support.
     /// `inMemory` is used by UI tests so they never touch the user's library.
     public static func live(inMemory: Bool = false) async -> AppModel {
+        PerformanceSignposts.beginLaunch()
         // Nothing in the app needs the process-wide cookie store: every HTTP client is ephemeral and sends no
         // cookies, sign-in uses ASWebAuthenticationSession, and web spaces get their own WKWebsiteDataStore. Refusing
         // cookies here keeps media servers (AVPlayer uses the shared store) from setting any (ADR-0005).
@@ -145,13 +159,18 @@ public final class AppModel {
         let http = URLSessionHTTPClient(refusesDestination: destinationRule(gate))
         let path = SystemNetworkPathObserver()
         if inMemory, let store = try? await GwydionStore.openInMemory() {
+            if ProcessInfo.processInfo.arguments.contains(LargeLibraryFixture.argument) {
+                // Profiling only (issue #51): a synthetic large library instead of the empty first-run state.
+                try? await LargeLibraryFixture.seed(store)
+            }
             return AppModel(
                 store: store,
                 httpClient: http,
                 preferences: preferences,
                 images: Self.makeImagePipeline(gate: gate, onDisk: false),
                 networkPath: path,
-                webSpaces: webSpaces
+                webSpaces: webSpaces,
+                savedIndex: Self.makeSavedIndex(uiTesting: true)
             )
         }
         do {
@@ -169,15 +188,28 @@ public final class AppModel {
                 preferences: preferences,
                 images: Self.makeImagePipeline(gate: gate),
                 networkPath: path,
-                webSpaces: webSpaces
+                webSpaces: webSpaces,
+                savedIndex: Self.makeSavedIndex(uiTesting: false)
             )
         } catch {
-            // Fall back to an in-memory store so the app can explain the failure instead of crashing.
+            // Fall back to an in-memory store so the app can explain the failure instead of crashing. Opening an
+            // in-memory database reads no file and no input; it fails only if SQLite cannot allocate memory or the
+            // migrations themselves are broken (which every test run would catch), and then there is no store left to
+            // run the app on, so `try!` is deliberate (reviewed in issue #52).
             let store = try! await GwydionStore.openInMemory()
             let model = AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false), webSpaces: webSpaces)
             model.phase = .failed(error.localizedDescription)
             return model
         }
+    }
+
+    /// Spotlight for saved items on iOS; UI tests write to their own named index, never the user's.
+    private static func makeSavedIndex(uiTesting: Bool) -> any SavedItemIndexing {
+        #if os(iOS)
+        SpotlightSavedItemIndex(indexName: uiTesting ? "gwydion-uitests" : nil)
+        #else
+        NoSavedItemIndex()
+        #endif
     }
 
     /// The feed and image clients' destination check: platforms switched off right now (YouTube and its media hosts,
@@ -262,11 +294,14 @@ public final class AppModel {
     public func bootstrap() async {
         startObservingNetworkPath()
         await reload()
+        PerformanceSignposts.endLaunch()
         if case .failed = phase { return }
         phase = .ready
         // Web spaces (ADR-0006), even while the switch is off: delete upload copies and data stores no space owns,
         // and finish deletions a previous run could not.
         Task { await webSpaces.cleanUpAtLaunch() }
+        // Spotlight matches the library at every launch (an earlier run may have ended mid-update).
+        Task { await syncSpotlight() }
         if !sources.isEmpty, isStale {
             await refresh(reason: .launch)
         }
@@ -317,11 +352,59 @@ public final class AppModel {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
-        lastReport = await coordinator.refreshAll(reason: reason)
+        let report = await coordinator.refreshAll(reason: reason)
+        // A run cut short (iOS ended a background refresh) says nothing about the sources: keep the previous
+        // report, so no "couldn't refresh" notice comes from it, and return at once.
+        guard !report.wasCancelled, !Task.isCancelled else { return }
+        lastReport = report
         await reload()
     }
 
+    // MARK: - Background refresh (issue #54)
+
+    /// Settings → "Refresh in the background". Off also withdraws the pending request from iOS.
+    public func setBackgroundRefresh(_ isOn: Bool) {
+        preferences.backgroundRefreshEnabled = isOn
+        #if os(iOS)
+        BackgroundRefreshScheduler.schedule(isEnabled: isOn)
+        #endif
+    }
+
+    #if os(iOS)
+    /// Asks iOS for the next background refresh, or withdraws the request while the setting is off.
+    public func scheduleNextBackgroundRefresh() {
+        BackgroundRefreshScheduler.schedule(isEnabled: preferences.backgroundRefreshEnabled)
+    }
+    #endif
+
+    /// One background run (`BGAppRefreshTask`): fetches like pull to refresh when the policy allows. The active
+    /// edition is untouched (it is a frozen snapshot; new items wait for the next edition) and nothing is shown or
+    /// notified. Works before the window has loaded the library.
+    @discardableResult
+    public func performBackgroundRefresh(
+        isLowPowerMode: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled,
+        path: NetworkPathSnapshot.Reading
+    ) async -> BackgroundRefreshDecision {
+        let known = phase == .ready ? sources : ((try? await store.listSources()) ?? [])
+        let fetchable = BackgroundRefreshPolicy.fetchableSources(known, availability: providerAvailability)
+        let decision = BackgroundRefreshPolicy.decide(BackgroundRefreshConditions(
+            isEnabled: preferences.backgroundRefreshEnabled,
+            isLowPowerMode: isLowPowerMode,
+            isLowDataMode: path.isConstrained,
+            isNetworkAvailable: path.isAvailable,
+            fetchableSourceCount: fetchable.count,
+            // Demo sources are stamped when loaded; only real fetches count.
+            lastRefresh: fetchable.compactMap(\.lastFetchedAt).max(),
+            now: Date()
+        ))
+        guard decision == .refresh else { return decision }
+        await refresh(reason: .background)
+        return decision
+    }
+
     public func startNewEdition() async {
+        let signpost = PerformanceSignposts.signposter.beginInterval("Start edition")
+        defer { PerformanceSignposts.signposter.endInterval("Start edition", signpost) }
         do {
             edition = try await engine.startNewEdition(policy: preferences.editionPolicy)
             await reload()
@@ -394,24 +477,25 @@ public final class AppModel {
             if state.savedAt != nil {
                 state.savedAt = nil
                 try await store.removeBookmark(id: String(bookmarkID))
+                await unindexSaved(ids: [String(bookmarkID)])
             } else {
                 let now = Date()
                 state.savedAt = now
                 let source = source(for: item)
                 let url = item.canonicalURL ?? source?.siteURL ?? source?.feedURL
                 guard let url else { return }
-                try await store.upsertBookmark(
-                    Bookmark(
-                        id: String(bookmarkID),
-                        itemID: item.id,
-                        url: url,
-                        // Social posts have no title; use the start of the post, attributed to its author.
-                        title: item.title.isEmpty ? String(item.summary.prefix(120)) : item.title,
-                        sourceTitle: item.title.isEmpty ? (item.author ?? source?.title ?? "") : (source?.title ?? ""),
-                        savedAt: now,
-                        excerpt: item.summary
-                    )
+                let bookmark = Bookmark(
+                    id: String(bookmarkID),
+                    itemID: item.id,
+                    url: url,
+                    // Social posts have no title; use the start of the post, attributed to its author.
+                    title: item.title.isEmpty ? String(item.summary.prefix(120)) : item.title,
+                    sourceTitle: item.title.isEmpty ? (item.author ?? source?.title ?? "") : (source?.title ?? ""),
+                    savedAt: now,
+                    excerpt: item.summary
                 )
+                try await store.upsertBookmark(bookmark)
+                await indexSaved([bookmark])
             }
             try await store.saveItemState(state)
             itemStates[item.id] = state
@@ -424,6 +508,7 @@ public final class AppModel {
     public func updateBookmark(_ bookmark: Bookmark) async {
         do {
             try await store.upsertBookmark(bookmark)
+            await indexSaved([bookmark])
             bookmarks = try await store.listBookmarks()
         } catch {
             transientError = error.localizedDescription
@@ -433,6 +518,7 @@ public final class AppModel {
     public func removeBookmark(_ bookmark: Bookmark) async {
         do {
             try await store.removeBookmark(id: bookmark.id)
+            await unindexSaved(ids: [bookmark.id])
             if let itemID = bookmark.itemID {
                 var state = try await store.itemState(itemID: itemID)
                 state.savedAt = nil
@@ -443,6 +529,49 @@ public final class AppModel {
         } catch {
             transientError = error.localizedDescription
         }
+    }
+
+    // MARK: - Spotlight (issue #54)
+
+    /// Settings → "Show saved items in Spotlight". Off clears every saved item from the index at once.
+    @discardableResult
+    public func setSavedItemsInSpotlight(_ isOn: Bool) -> Task<Void, Never> {
+        preferences.savedItemsInSpotlight = isOn
+        return Task { await syncSpotlight() }
+    }
+
+    /// Makes the index match the saved items, or empties it while the setting is off.
+    func syncSpotlight() async {
+        await inSpotlightOrder { [self] in
+            if preferences.savedItemsInSpotlight {
+                await savedIndex.replaceAll(with: bookmarks.map(SpotlightRecord.init(bookmark:)))
+            } else {
+                await savedIndex.removeAll()
+            }
+        }
+    }
+
+    private func indexSaved(_ bookmarks: [Bookmark]) async {
+        guard preferences.savedItemsInSpotlight else { return }
+        let records = bookmarks.map(SpotlightRecord.init(bookmark:))
+        await inSpotlightOrder { [savedIndex] in await savedIndex.index(records) }
+    }
+
+    /// Removal from the index happens even while the setting is off (the index may predate turning it off).
+    private func unindexSaved(ids: [String]) async {
+        await inSpotlightOrder { [savedIndex] in await savedIndex.remove(ids: ids) }
+    }
+
+    /// Index updates run one after another in the order they were asked for, so turning the setting off and on
+    /// quickly, or saving during the launch re-index, cannot leave the index out of step.
+    private func inSpotlightOrder(_ work: @escaping @MainActor () async -> Void) async {
+        let previous = spotlightWork
+        let task = Task { @MainActor in
+            await previous?.value
+            await work()
+        }
+        spotlightWork = task
+        await task.value
     }
 
     public func exportBookmarksJSON() throws -> Data {

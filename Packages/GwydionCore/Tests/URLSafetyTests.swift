@@ -254,3 +254,16 @@ struct ContentHasherTests {
         #expect(base.count == 4 + 16)
     }
 }
+
+@Suite("Ideographic and full-width dots (review of PR #55)")
+struct DotVariantTests {
+    @Test func percentEncodedIdeographicDotsCannotHidePrivateAddresses() throws {
+        let url = try #require(URL(string: "https://127%E3%80%820%E3%80%820%E3%80%821/"))
+        #expect(throws: (any Error).self) { try URLValidator.validateFetchURL(url) }
+        #expect(URLValidator.isLocalOrPrivateHost("127\u{FF0E}0\u{FF0E}0\u{FF0E}1"))
+    }
+
+    @Test func dotVariantsNormaliseForDomainMatching() {
+        #expect(DomainMatching.normalized("www.youtube\u{3002}com\u{FF61}") == "www.youtube.com")
+    }
+}

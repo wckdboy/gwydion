@@ -55,6 +55,11 @@ public actor AccountService {
     public func completeBlueskyLogin(_ pending: PendingBlueskyLogin, callbackURL: URL) async throws -> Account {
         guard let bluesky else { throw GwydionError.unsupported(String(localized: "Bluesky sign-in is not available.", bundle: .module)) }
         let credential = try await bluesky.complete(pending, callbackURL: callbackURL)
+        // The DID comes from the network (the handle's own server or the resolver): check it before anything is
+        // saved, and never trap on it.
+        guard let profileURL = URL(string: "https://bsky.app/profile/\(credential.did)") else {
+            throw GwydionError.notFound(String(localized: "No Bluesky account was found for \(credential.handle).", bundle: .module))
+        }
         let id = Account.makeID(provider: .bluesky, serverURL: credential.pdsURL, remoteID: credential.did)
         let account = Account(
             id: id,
@@ -67,7 +72,6 @@ public actor AccountService {
         )
         try credentials.save(try JSONEncoder().encode(credential), for: BlueskyCredential.key(accountID: id))
         try await accounts.upsertAccount(account)
-        let profileURL = URL(string: "https://bsky.app/profile/\(credential.did)")!
         var source = try await sources.listSources().first { $0.accountID == id } ?? Source(
             id: ContentHasher.stableSourceID(feedURL: profileURL),
             accountID: id,

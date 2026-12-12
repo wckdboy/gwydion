@@ -550,9 +550,6 @@ struct FilterRuleSetFormatTests {
         #expect(Set(old.keys) == ["1", "2", "3"])
         #expect(Set(old.keys).isSubset(of: Set(new.keys)))
         #expect(old.mapValues(\.explanation) == new.mapValues(\.explanation))
-        for item in items {
-            #expect(DeterministicFilter.decision(for: item, rules: legacy)?.explanation == old[item.id]?.explanation)
-        }
     }
 
     @Test("SmartFilterRule(legacy:) keeps ID, action and enabled state")

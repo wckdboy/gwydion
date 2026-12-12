@@ -50,6 +50,7 @@ struct TodayView: View {
                 decorated(content)
             } detail: {
                 if let selection {
+                    let _ = PerformanceSignposts.beginReaderOpen()
                     // Paging keeps the list selection in step; read/skip moves to the next unread item.
                     ReaderView(model: model, itemID: selection, pageIDs: pageIDs, onPageChange: { self.selection = $0 })
                 } else {
@@ -64,6 +65,7 @@ struct TodayView: View {
             NavigationStack(path: $path) {
                 decorated(content)
                     .navigationDestination(for: String.self) { itemID in
+                        let _ = PerformanceSignposts.beginReaderOpen()
                         ReaderView(model: model, itemID: itemID, pageIDs: pageIDs, onPageChange: { pagedTo = $0 })
                     }
             }

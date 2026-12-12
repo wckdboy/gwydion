@@ -11,16 +11,26 @@ public enum AppTab: Hashable {
 /// Today / Sources / Saved / Search. Tab bar on iPhone; adapts to a sidebar on iPad and Mac.
 public struct RootView: View {
     @Bindable var model: AppModel
+    /// Routes from App Shortcuts and Spotlight (issue #54).
+    let router: AppRouter
     @State private var tab: AppTab = .today
     /// An item for Today to open (set by the edition strip's Continue; Today clears it once shown).
     @State private var todayOpenRequest: String?
+    /// Requests for the other tabs from a route; each tab clears its own once shown.
+    @State private var savedOpenRequest: String?
+    @State private var searchRequest: String?
+    @State private var addSourceRequest: String?
     @State private var chrome = AppChrome()
     @State private var showingSettings = false
+    /// Where a route asked to go while Settings was open: shown once Settings has finished closing, since a sheet
+    /// presented during the dismissal would be dropped.
+    @State private var destinationAfterSettings: AppDestination?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    public init(model: AppModel) {
+    public init(model: AppModel, router: AppRouter = AppRouter()) {
         self.model = model
+        self.router = router
     }
 
     public var body: some View {
@@ -93,11 +103,11 @@ public struct RootView: View {
             // reads as a notification, and the edition strip right above it already shows progress (GWYDION.md §4).
             .badge(chrome.showsSidebar ? model.editionRemaining : 0)
             Tab(LocalizedStringResource("Sources", bundle: .module), systemImage: "dot.radiowaves.up.forward", value: AppTab.sources) {
-                SourcesView(model: model)
+                SourcesView(model: model, addRequest: $addSourceRequest)
                     .modifier(TabPlacementProbe(chrome: chrome))
             }
             Tab(LocalizedStringResource("Saved", bundle: .module), systemImage: "bookmark", value: AppTab.saved) {
-                SavedView(model: model)
+                SavedView(model: model, openRequest: $savedOpenRequest)
                     .modifier(TabPlacementProbe(chrome: chrome))
             }
             // A count beside Saved in the iPad sidebar; not a badge on a tab bar, where it would read as
@@ -110,13 +120,18 @@ public struct RootView: View {
                 }
             }
             Tab(LocalizedStringResource("Search", bundle: .module), systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                SearchView(model: model)
+                SearchView(model: model, queryRequest: $searchRequest)
                     .modifier(TabPlacementProbe(chrome: chrome))
             }
         }
         .tabViewStyle(.sidebarAdaptable)
         .onChange(of: model.preferences.webSpacesEnabled) { _, enabled in
             if !enabled, tab == .spaces { tab = .sources }
+        }
+        // A shortcut or Spotlight result, including one that arrived while the library was still opening.
+        .onChange(of: router.pending, initial: true) { _, pending in
+            guard pending != nil, let route = router.take() else { return }
+            Task { show(AppRouteResolver.destination(for: route, in: await model.routeContext())) }
         }
         .environment(\.appChrome, chrome)
         // Settings is one sheet for the whole window: Sources' toolbar button and ⌘, (GwydionCommands) both open it.
@@ -128,7 +143,7 @@ public struct RootView: View {
             openSettings: { openSettings() },
             selectTab: { tab = $0 }
         ))
-        .sheet(isPresented: $showingSettings) { SettingsView(model: model) }
+        .sheet(isPresented: $showingSettings, onDismiss: showDestinationAfterSettings) { SettingsView(model: model) }
         .tracksModal(showingSettings, in: chrome)
         // Quiet haptics that confirm an action landed (the system setting can turn them off): a tick when an
         // entry is read, skipped or undone, a soft tap when an item is saved or unsaved, and one success when
@@ -145,6 +160,12 @@ public struct RootView: View {
             GwydionBrandHeader()
         }
         .tabViewSidebarBottomBar {
+            // Listen's controls while an article is read (issue #54); the reader shows its own strip.
+            if model.listening.isActive, chrome.openReaders == 0 {
+                ListenStrip(listening: model.listening)
+                    .padding(.horizontal, GwydionSpacing.s)
+                    .padding(.bottom, GwydionSpacing.xs)
+            }
             if let state = model.editionChromeState {
                 EditionAccessory(state: state, inBar: false) { continueEdition(state) }
                     .padding(.vertical, GwydionSpacing.xxs)
@@ -157,6 +178,7 @@ public struct RootView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .modifier(EditionBottomAccessory(
             state: sizeClass == .compact && chrome.openReaders == 0 ? model.editionChromeState : nil,
+            listening: sizeClass == .compact && chrome.openReaders == 0 && model.listening.isActive ? model.listening : nil,
             action: continueEdition
         ))
         #endif
@@ -177,6 +199,40 @@ public struct RootView: View {
         showingSettings = true
     }
 
+    /// Shows where a route resolved to. Settings closes first, since a sheet cannot be presented over it; the
+    /// destination is shown when it has gone (`showDestinationAfterSettings`).
+    private func show(_ destination: AppDestination) {
+        if showingSettings {
+            destinationAfterSettings = destination
+            showingSettings = false
+            return
+        }
+        switch destination {
+        case let .today(startsEdition, openItemID):
+            tab = .today
+            if startsEdition {
+                Task { await model.startNewEdition() }
+            } else if let openItemID {
+                todayOpenRequest = openItemID
+            }
+        case let .saved(bookmarkID):
+            tab = .saved
+            savedOpenRequest = bookmarkID
+        case let .search(query):
+            tab = .search
+            searchRequest = query
+        case let .addSource(address):
+            tab = .sources
+            addSourceRequest = address
+        }
+    }
+
+    private func showDestinationAfterSettings() {
+        guard let destination = destinationAfterSettings else { return }
+        destinationAfterSettings = nil
+        show(destination)
+    }
+
     /// Continue opens the next unread entry in Today.
     private func continueEdition(_ state: EditionChromeState) {
         tab = .today
@@ -193,15 +249,19 @@ private struct EditionFeedback: Equatable {
 
 #if os(iOS)
 /// The edition strip in the tab bar's bottom accessory (iPhone). Shown only when there is something to do;
-/// `isEnabled` needs iOS 26.1, so iOS 26.0 keeps the progress in Today's header only.
+/// `isEnabled` needs iOS 26.1, so iOS 26.0 keeps the progress in Today's header only. While Listen reads an
+/// article (issue #54), the accessory holds its play/pause and stop instead.
 private struct EditionBottomAccessory: ViewModifier {
     let state: EditionChromeState?
+    var listening: ListenController?
     let action: (EditionChromeState) -> Void
 
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
-            content.tabViewBottomAccessory(isEnabled: state != nil) {
-                if let state {
+            content.tabViewBottomAccessory(isEnabled: state != nil || listening != nil) {
+                if let listening {
+                    ListenAccessory(listening: listening)
+                } else if let state {
                     EditionAccessory(state: state) { action(state) }
                 }
             }

@@ -107,7 +107,7 @@ public enum URLValidator {
     /// (`localhost.`) is ignored. Note: this is a syntactic check; DNS names that *resolve* to
     /// private addresses are not detected here (documented residual risk, ADR-0001).
     public static func isLocalOrPrivateHost(_ rawHost: String) -> Bool {
-        var host = rawHost.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
+        var host = DomainMatching.mappingDotVariants(rawHost).trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
         while host.hasSuffix(".") { host.removeLast() }
         if host.isEmpty { return true }
         if let zone = host.firstIndex(of: "%") { host = String(host[..<zone]) }
@@ -199,7 +199,16 @@ public enum IPAddress: Sendable, Equatable, Hashable {
 public enum ContentHasher {
     public static func sha256Hex(_ input: String) -> String {
         let digest = SHA256.hash(data: Data(input.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        // Lower-case hex, two digits per byte (the same text `String(format: "%02x")` produced, without a
+        // format-string parse per byte: ~10% of feed parsing time; issue #51).
+        let digits = Array("0123456789abcdef".utf8)
+        var hex = [UInt8]()
+        hex.reserveCapacity(SHA256.byteCount * 2)
+        for byte in digest {
+            hex.append(digits[Int(byte >> 4)])
+            hex.append(digits[Int(byte & 0x0F)])
+        }
+        return String(decoding: hex, as: UTF8.self)
     }
 
     public static func stableItemID(sourceID: String, externalID: String) -> String {

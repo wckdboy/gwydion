@@ -1,5 +1,6 @@
 import Foundation
 import GwydionCore
+import Synchronization
 
 public enum SourceRefreshOutcome: Sendable, Equatable {
     case updated(IngestSummary)
@@ -31,11 +32,15 @@ public struct RefreshReport: Sendable, Equatable {
     public let startedAt: Date
     public let finishedAt: Date
     public let results: [SourceRefreshResult]
+    /// The run was cancelled before it finished (a background refresh that iOS cut short). Its results are
+    /// incomplete, so callers keep their previous report instead of showing this one.
+    public let wasCancelled: Bool
 
-    public init(startedAt: Date, finishedAt: Date, results: [SourceRefreshResult]) {
+    public init(startedAt: Date, finishedAt: Date, results: [SourceRefreshResult], wasCancelled: Bool = false) {
         self.startedAt = startedAt
         self.finishedAt = finishedAt
         self.results = results
+        self.wasCancelled = wasCancelled
     }
 
     public var failures: [SourceRefreshResult] { results.filter(\.isFailure) }
@@ -75,6 +80,30 @@ public struct RefreshReport: Sendable, Equatable {
     }
 }
 
+/// One shared refresh run and the callers waiting on it. The run is cancelled when the last waiting caller is.
+private final class SharedRefresh: Sendable {
+    let task: Task<RefreshReport, Never>
+    /// Callers waiting and not cancelled.
+    private let waiting = Mutex(0)
+
+    init(task: Task<RefreshReport, Never>) {
+        self.task = task
+    }
+
+    func wait() async -> RefreshReport {
+        waiting.withLock { $0 += 1 }
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            let remaining = waiting.withLock { count in
+                count -= 1
+                return count
+            }
+            if remaining <= 0 { task.cancel() }
+        }
+    }
+}
+
 /// Actor-isolated fetch coordination (GWYDION.md §8): bounded concurrency, per-source failure
 /// isolation, `Retry-After` honouring, conditional GET via stored cursors, and cursor persistence
 /// only inside the item ingest transaction.
@@ -87,7 +116,7 @@ public actor FeedRefreshCoordinator {
     private let clock: any Clock
     private let maxConcurrentSources: Int
     private let pageSize: Int
-    private var inFlight: Task<RefreshReport, Never>?
+    private var inFlight: SharedRefresh?
 
     public init(
         sources: any SourceRepository,
@@ -107,12 +136,20 @@ public actor FeedRefreshCoordinator {
 
     /// Refreshes every source. Concurrent callers share one in-flight refresh instead of
     /// starting duplicate network work.
+    ///
+    /// Cancelling a caller (SwiftUI's `.backgroundTask` when iOS ends the run) reaches the shared run once every
+    /// caller waiting on it has been cancelled: the fetches stop, in-flight requests are cancelled, and the report
+    /// comes back with `wasCancelled`. A caller that is still waiting keeps the run going.
     public func refreshAll(reason: FetchReason = .manualRefresh) async -> RefreshReport {
-        if let inFlight { return await inFlight.value }
-        let task = Task { await self.performRefreshAll(reason: reason) }
-        inFlight = task
-        let report = await task.value
-        inFlight = nil
+        let shared: SharedRefresh
+        if let inFlight, !inFlight.task.isCancelled {
+            shared = inFlight
+        } else {
+            shared = SharedRefresh(task: Task { await self.performRefreshAll(reason: reason) })
+            inFlight = shared
+        }
+        let report = await shared.wait()
+        if inFlight === shared { inFlight = nil }
         return report
     }
 
@@ -148,7 +185,7 @@ public actor FeedRefreshCoordinator {
         }
         let order = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($1.id, $0) })
         results.sort { (order[$0.sourceID] ?? 0) < (order[$1.sourceID] ?? 0) }
-        return RefreshReport(startedAt: startedAt, finishedAt: clock.now(), results: results)
+        return RefreshReport(startedAt: startedAt, finishedAt: clock.now(), results: results, wasCancelled: Task.isCancelled)
     }
 
     private func refresh(source: Source, reason: FetchReason) async -> SourceRefreshResult {
@@ -191,9 +228,13 @@ public actor FeedRefreshCoordinator {
                 try? await sources.upsertSource(renamed)
             }
             return result(page.notModified ? .notModified : .updated(summary))
-        } catch is CancellationError {
-            return result(.failed(.transient(String(localized: "Refresh cancelled.", bundle: .module))))
         } catch {
+            // A cancelled run (the caller went away) is not the source's fault: whatever the client threw for the
+            // cancelled request (`CancellationError`, a cancelled `URLError` mapped to a typed error), the source's
+            // health and error message stay as they were.
+            if error is CancellationError || Task.isCancelled {
+                return result(.failed(.transient(String(localized: "Refresh cancelled.", bundle: .module))))
+            }
             let typed = (error as? GwydionError) ?? .transient(error.localizedDescription)
             await recordFailure(typed, source: source, now: now)
             return result(.failed(typed))

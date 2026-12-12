@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public struct SanitizedHTMLResult: Sendable, Equatable {
     public let plainText: String
@@ -38,33 +39,25 @@ public enum HTMLSanitizer {
     public static func sanitize(_ rawHTML: String) -> SanitizedHTMLResult {
         var working = rawHTML
 
-        // 1. Remove dangerous element blocks and their inner payloads completely.
-        // One pass per shape for all dangerous tags (was two passes per tag). The backreference makes each block
-        // end at its own closing tag; unclosed or self-closing tags are removed by the second pass.
-        let alternation = dangerousBlockTags.joined(separator: "|")
-        working = replacingRegex(
-            pattern: "<(\(alternation))\\b[^>]*>[\\s\\S]*?</\\1\\s*>",
-            in: working,
-            with: " "
-        )
+        // 1. Remove dangerous element blocks and their inner payloads completely. Each block ends at its own
+        // closing tag; unclosed or self-closing tags are removed by the next two steps.
+        working = removingDangerousBlocks(working)
         // An unclosed raw-text element swallows the rest of the document in a browser; drop it too,
         // so script or style source never surfaces as reader text.
-        working = replacingRegex(
-            pattern: "<(?:script|style|noscript|iframe)\\b[^>]*>[\\s\\S]*$",
-            in: working,
-            with: " "
-        )
+        working = removingUnclosedRawText(working)
+        let alternation = dangerousBlockTags.joined(separator: "|")
         working = replacingRegex(
             pattern: "</?(?:\(alternation))\\b[^>]*/?>",
             in: working,
-            with: " "
+            with: " ",
+            endingAt: ">"
         )
 
         // 2. Remove HTML comments.
-        working = replacingRegex(pattern: "<!--[\\s\\S]*?-->", in: working, with: "")
+        working = replacingRegex(pattern: "<!--[\\s\\S]*?-->", in: working, with: "", endingAt: "-->")
 
         // 3. Detect remote media and strip 1x1 tracking pixels.
-        let imgMatches = matchesRegex(pattern: "<img\\b[^>]*>", in: working)
+        let imgMatches = matchesRegex(pattern: "<img\\b[^>]*>", in: working, endingAt: ">")
         var trackingPixels = 0
         var nonTrackingImages = 0
         var images: [HTMLImageReference] = []
@@ -78,7 +71,8 @@ public enum HTMLSanitizer {
                 trackingPixels += 1
                 continue
             }
-            if imgTag.lowercased().contains("http://") || imgTag.lowercased().contains("https://") {
+            let lowerTag = imgTag.lowercased()
+            if containsASCII(lowerTag, "http://") || containsASCII(lowerTag, "https://") {
                 nonTrackingImages += 1
             }
             if let reference, images.count < maxImageReferences, !images.contains(where: { $0.source == reference.source }) {
@@ -89,22 +83,27 @@ public enum HTMLSanitizer {
         // 4. Preserve structural breaks before stripping remaining HTML tags.
         working = replacingRegex(pattern: "(?i)<br\\s*/?>", in: working, with: "\n")
         working = replacingRegex(pattern: "(?i)</(p|div|li|h[1-6]|blockquote|tr|article|section)>", in: working, with: "\n\n")
-        working = replacingRegex(pattern: "(?i)<li\\b[^>]*>", in: working, with: "• ")
+        working = replacingRegex(pattern: "(?i)<li\\b[^>]*>", in: working, with: "• ", endingAt: ">")
 
         // 5. Strip all remaining tags.
-        working = replacingRegex(pattern: "<[^>]+>", in: working, with: "")
+        working = replacingRegex(pattern: "<[^>]+>", in: working, with: "", endingAt: ">")
 
         // 6. Decode HTML entities safely.
         let decoded = decodeHTMLEntities(working)
 
         // 7. Normalize whitespace while retaining paragraph breaks.
-        let paragraphs = decoded
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n")
+        // The replacements below are skipped when they cannot change anything (no carriage return; no tab or double
+        // space in a line): on typical feed text they were a third of the sanitizer's time (issue #51).
+        let unixNewlines = decoded.utf8.contains(UInt8(ascii: "\r"))
+            ? decoded.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            : decoded
+        let paragraphs = unixNewlines
             .components(separatedBy: "\n")
             .map { line in
-                line.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
-                    .trimmingCharacters(in: .whitespaces)
+                let collapsed = hasRunOfSpacesOrTab(line)
+                    ? line.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
+                    : line
+                return collapsed.trimmingCharacters(in: .whitespaces)
             }
 
         var collapsed: [String] = []
@@ -130,8 +129,8 @@ public enum HTMLSanitizer {
         let isPartial = plainText.count < 280
             || lower.hasSuffix("...")
             || lower.hasSuffix("…")
-            || lower.contains("continue reading")
-            || lower.contains("read more")
+            || containsASCII(lower, "continue reading")
+            || containsASCII(lower, "read more")
 
         return SanitizedHTMLResult(
             plainText: plainText,
@@ -141,6 +140,45 @@ public enum HTMLSanitizer {
             isLikelyPartial: isPartial,
             images: images
         )
+    }
+
+    /// `text.contains(needle)` for an ASCII `needle` without line breaks. ASCII-only text is searched byte by byte:
+    /// there no Unicode equivalence or grapheme rule can make the answer differ from Foundation's search. Any other
+    /// text uses Foundation's `contains`, as before.
+    static func containsASCII(_ text: String, _ needle: String) -> Bool {
+        let haystack = text.utf8
+        guard haystack.allSatisfy({ $0 < 0x80 }) else { return text.contains(needle) }
+        let pattern = Array(needle.utf8)
+        guard let first = pattern.first else { return true }
+        guard haystack.count >= pattern.count else { return false }
+        return haystack.withContiguousStorageIfAvailable { buffer -> Bool in
+            let last = buffer.count - pattern.count
+            var index = 0
+            while index <= last {
+                if buffer[index] == first {
+                    var offset = 1
+                    while offset < pattern.count, buffer[index + offset] == pattern[offset] { offset += 1 }
+                    if offset == pattern.count { return true }
+                }
+                index += 1
+            }
+            return false
+        } ?? text.contains(needle)
+    }
+
+    /// Whether `[ \t]+` → " " would change `line`: it has a tab or two spaces in a row.
+    static func hasRunOfSpacesOrTab(_ line: String) -> Bool {
+        var previousWasSpace = false
+        for byte in line.utf8 {
+            if byte == 0x09 { return true }
+            if byte == 0x20 {
+                if previousWasSpace { return true }
+                previousWasSpace = true
+            } else {
+                previousWasSpace = false
+            }
+        }
+        return false
     }
 
     /// Upper bound on image references kept per document (bounds storage for image-heavy posts).
@@ -182,9 +220,12 @@ public enum HTMLSanitizer {
         return digits.isEmpty ? nil : Int(digits.prefix(6))
     }
 
-    /// Attribute names (lower-cased) to entity-decoded values. The first occurrence wins.
-    static func tagAttributes(_ tag: String) -> [String: String] {
-        guard let regex = regexCache.regex(#"([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"#) else {
+    /// Attribute names (lower-cased) to entity-decoded values of one tag. The first occurrence wins, as in HTML.
+    ///
+    /// A name starts only where no other name character precedes it and is matched possessively, so a long run
+    /// of name characters without `=` is scanned once rather than once per start position (quadratic time).
+    public static func tagAttributes(_ tag: String) -> [String: String] {
+        guard let regex = regexCache.regex(#"(?<![-a-zA-Z0-9_:.])([a-zA-Z_:][-a-zA-Z0-9_:.]*+)\s*+=\s*+(?:"([^"]*+)"|'([^']*+)'|([^\s"'>]++))"#) else {
             return [:]
         }
         var result: [String: String] = [:]
@@ -217,8 +258,7 @@ public enum HTMLSanitizer {
     }
 
     private static func buildSummary(from text: String, maxLength: Int = 220) -> String {
-        let singleLine = text
-            .replacingOccurrences(of: "\n+", with: " ", options: .regularExpression)
+        let singleLine = replacingRegex(pattern: "\n+", in: text, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard singleLine.count > maxLength else { return singleLine }
         let idx = singleLine.index(singleLine.startIndex, offsetBy: maxLength)
@@ -233,22 +273,86 @@ public enum HTMLSanitizer {
     /// immutable and safe to share across threads for matching.
     private static let regexCache = RegexCache()
 
-    private static func replacingRegex(pattern: String, in text: String, with replacement: String) -> String {
-        guard let regex = regexCache.regex(pattern) else {
+    // MARK: Linear-time matching
+    //
+    // Feed HTML is untrusted. A pattern such as `<img\b[^>]*>` rescans to the end of the text from every start
+    // that has no `>` after it, so a body of 20 000 `<img ` took over half a minute (issue #52). Every pattern
+    // here ends in a fixed terminator, and no match can end after the terminator's last occurrence; searching
+    // only up to there gives the same matches in linear time.
+
+    private static func replacingRegex(pattern: String, in text: String, with replacement: String, endingAt terminator: String? = nil) -> String {
+        guard let regex = regexCache.regex(pattern), let range = searchRange(in: text, endingAt: terminator) else {
             return text
         }
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
         return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: replacement)
     }
 
-    private static func matchesRegex(pattern: String, in text: String) -> [String] {
-        guard let regex = regexCache.regex(pattern) else {
+    private static func matchesRegex(pattern: String, in text: String, endingAt terminator: String) -> [String] {
+        guard let regex = regexCache.regex(pattern), let range = searchRange(in: text, endingAt: terminator) else {
             return []
         }
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
         return regex.matches(in: text, options: [], range: range).compactMap { match in
             Range(match.range, in: text).map { String(text[$0]) }
         }
+    }
+
+    /// The text up to the end of the last `terminator` (all of it when `terminator` is nil), or nil when the
+    /// terminator never occurs and so nothing can match.
+    private static func searchRange(in text: String, endingAt terminator: String?) -> NSRange? {
+        let whole = NSRange(text.startIndex..<text.endIndex, in: text)
+        guard let terminator else { return whole }
+        let last = (text as NSString).range(of: terminator, options: .backwards)
+        guard last.location != NSNotFound else { return nil }
+        return NSRange(location: 0, length: NSMaxRange(last))
+    }
+
+    /// Replaces each dangerous element and its content with a space: from `<name …>` to the first `</name>`
+    /// after it (`<(names)\b[^>]*>[\s\S]*?</\1\s*>`). A name whose opening tag finds no closing tag is
+    /// dropped from the search, as no later opening tag of that name can find one either; without that, every
+    /// unclosed `<script>` would rescan the rest of the text.
+    static func removingDangerousBlocks(_ text: String) -> String {
+        guard let bound = searchRange(in: text, endingAt: ">") else { return text }
+        let source = text as NSString
+        var names = dangerousBlockTags
+        var output = ""
+        var copied = 0
+        var searchFrom = 0
+        while !names.isEmpty, searchFrom < NSMaxRange(bound) {
+            // One capture group per name, so the match says which name it found however it was spelled.
+            let groups = names.map { "(\($0))" }.joined(separator: "|")
+            guard let opening = regex("<(?:\(groups))\\b[^>]*>", cached: names.count == dangerousBlockTags.count),
+                  let open = opening.firstMatch(in: text, range: NSRange(location: searchFrom, length: NSMaxRange(bound) - searchFrom)),
+                  let index = (1...names.count).first(where: { open.range(at: $0).location != NSNotFound })
+            else { break }
+            let name = names[index - 1]
+            let afterOpen = NSMaxRange(open.range)
+            if let closing = regexCache.regex("</\(name)\\s*>"),
+               let close = closing.firstMatch(in: text, range: NSRange(location: afterOpen, length: source.length - afterOpen)) {
+                output += source.substring(with: NSRange(location: copied, length: open.range.location - copied)) + " "
+                copied = NSMaxRange(close.range)
+                searchFrom = copied
+            } else {
+                names.remove(at: index - 1)
+                searchFrom = open.range.location + 1
+            }
+        }
+        return output + source.substring(from: copied)
+    }
+
+    /// Replaces everything from the first opening `script`, `style`, `noscript` or `iframe` tag to the end of
+    /// the text with a space (`<(?:script|style|noscript|iframe)\b[^>]*>[\s\S]*$`).
+    static func removingUnclosedRawText(_ text: String) -> String {
+        guard let bound = searchRange(in: text, endingAt: ">"),
+              let opening = regexCache.regex("<(?:script|style|noscript|iframe)\\b[^>]*>"),
+              let open = opening.firstMatch(in: text, range: bound)
+        else { return text }
+        return (text as NSString).substring(to: open.range.location) + " "
+    }
+
+    /// A compiled pattern, kept in the shared cache when `cached` (the fixed patterns) and built afresh
+    /// otherwise, so input-dependent patterns cannot grow the cache.
+    private static func regex(_ pattern: String, cached: Bool) -> NSRegularExpression? {
+        cached ? regexCache.regex(pattern) : try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
     }
 
     private static let namedEntities: [String: String] = [
@@ -263,7 +367,9 @@ public enum HTMLSanitizer {
     /// `&` never starts another reference (`&amp;lt;` → `&lt;`, not `<`). Unknown references and
     /// invalid code points are left as written.
     public static func decodeHTMLEntities(_ text: String) -> String {
-        guard text.contains("&") else { return text }
+        // A byte check: text without an ampersand byte has nothing to decode. (Any text Foundation's `contains("&")`
+        // matched has one; the few extra cases it finds, such as "&" plus a combining mark, decode to themselves.)
+        guard text.utf8.contains(UInt8(ascii: "&")) else { return text }
         var output = ""
         output.reserveCapacity(text.count)
         var index = text.startIndex
@@ -304,16 +410,15 @@ public enum HTMLSanitizer {
     }
 }
 
-private final class RegexCache: @unchecked Sendable {
-    private let lock = NSLock()
-    private var compiled: [String: NSRegularExpression] = [:]
+private final class RegexCache: Sendable {
+    private let compiled = Mutex<[String: NSRegularExpression]>([:])
 
     func regex(_ pattern: String) -> NSRegularExpression? {
-        lock.lock()
-        defer { lock.unlock() }
-        if let regex = compiled[pattern] { return regex }
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
-        compiled[pattern] = regex
-        return regex
+        compiled.withLock { compiled in
+            if let regex = compiled[pattern] { return regex }
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+            compiled[pattern] = regex
+            return regex
+        }
     }
 }

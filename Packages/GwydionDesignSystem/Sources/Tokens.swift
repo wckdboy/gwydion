@@ -77,7 +77,6 @@ public enum GwydionSpacing {
     public static let m: CGFloat = 16
     public static let l: CGFloat = 20
     public static let xl: CGFloat = 24
-    public static let xxl: CGFloat = 32
     /// Minimum interactive target.
     public static let touchTarget: CGFloat = 44
     /// Readable reader column on regular-width layouts.

@@ -4,6 +4,8 @@ import SwiftUI
 
 struct SavedView: View {
     @Bindable var model: AppModel
+    /// A saved item to open, from a Spotlight result or the "Open Saved" shortcut (issue #54); cleared once shown.
+    var openRequest: Binding<String?> = .constant(nil)
     @State private var export: ExportDocument?
     @State private var exportName = ""
     @State private var selection: String?
@@ -17,6 +19,11 @@ struct SavedView: View {
 
     var body: some View {
         layout.syncsOpenItem(sizeClass: sizeClass, selection: $selection, path: $path)
+            .onChange(of: openRequest.wrappedValue, initial: true) { _, id in
+                guard let id else { return }
+                if sizeClass == .regular { selection = id } else { path = [id] }
+                openRequest.wrappedValue = nil
+            }
     }
 
     @ViewBuilder

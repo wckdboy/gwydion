@@ -155,6 +155,20 @@ struct PlayableMedia: View {
         content
             .onChange(of: isActive) { _, active in if !active { stop() } }
             .onDisappear { stop() }
+            #if os(iOS)
+            // Listen started reading (issue #54): pause this video so the two never talk over each other.
+            .onReceive(NotificationCenter.default.publisher(for: MediaAudioSession.ownerDidChange)) { note in
+                guard note.userInfo?[MediaAudioSession.ownerKey] as? String == MediaAudioSession.Owner.speech.rawValue,
+                      let prepared, !attachment.loops, prepared.player.rate != 0 else { return }
+                prepared.player.pause()
+            }
+            // Resumed from the system player's own controls: tell Listen to pause.
+            .onReceive(NotificationCenter.default.publisher(for: AVPlayer.rateDidChangeNotification)) { note in
+                guard let prepared, !attachment.loops, (note.object as? AVPlayer) === prepared.player,
+                      prepared.player.rate != 0 else { return }
+                MediaAudioSession.announce(.video)
+            }
+            #endif
     }
 
     @ViewBuilder
@@ -361,7 +375,14 @@ struct PlayableMedia: View {
     }
 
     private func togglePause(_ prepared: PreparedPlayer) {
-        if paused { prepared.player.play() } else { prepared.player.pause() }
+        if paused {
+            #if os(iOS)
+            if !attachment.loops { MediaAudioSession.announce(.video) }
+            #endif
+            prepared.player.play()
+        } else {
+            prepared.player.pause()
+        }
         paused.toggle()
     }
 

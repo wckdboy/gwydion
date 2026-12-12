@@ -49,7 +49,11 @@ public enum OPMLCodec {
         parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
 
-        guard parser.parse(), delegate.sawOPMLRoot else {
+        let parsed = parser.parse()
+        if delegate.declaredEntity {
+            throw GwydionError.malformed(String(localized: "XML entity declarations are rejected in OPML.", bundle: .module))
+        }
+        guard parsed, delegate.sawOPMLRoot else {
             throw GwydionError.malformed(parser.parserError?.localizedDescription ?? String(localized: "Invalid OPML document.", bundle: .module))
         }
 
@@ -106,7 +110,7 @@ public enum OPMLCodec {
     }
 }
 
-private final class OPMLParserDelegate: NSObject, XMLParserDelegate {
+private final class OPMLParserDelegate: EntityRefusingParserDelegate {
     private let policy: URLSafetyPolicy
     private var groupStack: [String] = []
     private var seenCanonicalURLs: Set<String> = []
@@ -134,7 +138,16 @@ private final class OPMLParserDelegate: NSObject, XMLParserDelegate {
         }
         guard lower == "outline" else { return }
 
-        let loweredAttrs = Dictionary(uniqueKeysWithValues: attributeDict.map { ($0.key.lowercased(), $0.value) })
+        // XML attribute names are case-sensitive, so `xmlUrl` and `xmlurl` can both appear. The spec's exact
+        // spelling wins; otherwise the first in name order, so the result never depends on dictionary order (and
+        // never traps on the duplicate).
+        var loweredAttrs = Dictionary(
+            attributeDict.sorted { $0.key < $1.key }.map { ($0.key.lowercased(), $0.value) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        for exact in ["xmlUrl", "htmlUrl", "text", "title", "type"] {
+            if let value = attributeDict[exact] { loweredAttrs[exact.lowercased()] = value }
+        }
         if let rawXMLURL = loweredAttrs["xmlurl"], !rawXMLURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             guard let url = URL(string: rawXMLURL.trimmingCharacters(in: .whitespacesAndNewlines)),
                   let validated = try? URLValidator.validateFetchURL(url, policy: policy)

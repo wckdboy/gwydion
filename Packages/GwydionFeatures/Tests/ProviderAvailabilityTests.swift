@@ -269,3 +269,39 @@ struct RobotsOptInDestinationTests {
         #expect(RobotsStubURLProtocol.log.withLock { $0 }.map(\.host) == ["start.example", "lobste.rs"])
     }
 }
+
+@Suite("Provider switches and trailing root dots")
+struct TrailingDotTests {
+    /// `music.youtube.com.` is the same host as `music.youtube.com` (a fully qualified name), and resolves and
+    /// connects the same; a switched-off service must not be reachable by adding the dot (issue #52).
+    @Test("A switched-off service is refused with or without a trailing dot", arguments: [
+        "https://www.youtube.com./feeds/videos.xml?channel_id=UC1",
+        "https://music.youtube.com./watch?v=1",
+        "https://music.youtube.com../watch?v=1",
+        "https://i.ytimg.com./vi/1/hqdefault.jpg",
+        "https://yt3.ggpht.com./a.jpg",
+        "https://old.reddit.com./r/swift/.rss",
+        "https://en.wikipedia.org./w/index.php?title=Special:RecentChanges&feed=atom",
+        "https://lobste.rs./rss",
+    ])
+    func trailingDotIsRefused(address: String) throws {
+        let off = ProviderAvailability(youTubeEnabled: false)
+        let url = try #require(URL(string: address))
+        #expect(off.refusal(for: url) != nil, "\(address) was not refused")
+    }
+
+    @Test("Platform labels ignore a trailing dot")
+    func identifyIgnoresTrailingDot() throws {
+        for address in ["https://music.youtube.com/", "https://old.reddit.com/r/x/.rss", "https://staff.tumblr.com/rss",
+                        "https://blog.medium.com/feed", "https://news.substack.com/feed", "https://x.wordpress.com/feed/",
+                        "https://x.blogspot.com/feeds/posts/default", "https://x.ghost.io/rss/", "https://export.arxiv.org/rss/cs",
+                        "https://x.itch.io/feed", "https://vimeo.com/x", "https://x.micro.blog/feed.xml"] {
+            let plain = try #require(URL(string: address))
+            let dotted = try #require(URL(string: address.replacingOccurrences(of: ".com/", with: ".com./")
+                .replacingOccurrences(of: ".org/", with: ".org./").replacingOccurrences(of: ".io/", with: ".io./")
+                .replacingOccurrences(of: ".blog/", with: ".blog./")))
+            #expect(SourcePlatform.identify(feedURL: dotted, provider: .rss) == SourcePlatform.identify(feedURL: plain, provider: .rss),
+                    "\(dotted)")
+        }
+    }
+}

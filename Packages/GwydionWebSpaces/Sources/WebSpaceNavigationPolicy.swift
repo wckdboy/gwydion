@@ -115,9 +115,9 @@ public struct WebSpaceNavigationPolicy: Sendable {
             guard path == "about:blank" || path == "about:srcdoc" else { return .block(.unsupportedScheme) }
             return request.target == .newWindow ? blankPopup(openedBy: request.opener) : .allow
         case "http":
-            if let host = url.host(percentEncoded: false), URLValidator.isLocalOrPrivateHost(host) {
-                return .block(.localAddress)
-            }
+            // No host (`http://`, `http:///path`): nothing to offer Safari either.
+            guard let host = url.host(percentEncoded: false), !host.isEmpty else { return .block(.missingURL) }
+            if URLValidator.isLocalOrPrivateHost(host) { return .block(.localAddress) }
             return request.target == .subframe ? .block(.insecure) : .askToLeave(url, .insecure)
         case "data", "blob":
             // Page-generated content inside a frame is part of the page; never as a whole page or window.

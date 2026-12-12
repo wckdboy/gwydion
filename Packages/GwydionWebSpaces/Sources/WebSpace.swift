@@ -65,7 +65,7 @@ public enum WebSpaceHosts {
         guard !host.isEmpty else { return false }
         return entries.contains { entry in
             let entry = clean(entry)
-            return !entry.isEmpty && (host == entry || host.hasSuffix("." + entry))
+            return !entry.isEmpty && DomainMatching.host(host, isWithin: entry)
         }
     }
 
