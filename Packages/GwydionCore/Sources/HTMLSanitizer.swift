@@ -6,19 +6,25 @@ public struct SanitizedHTMLResult: Sendable, Equatable {
     public let hasRemoteMedia: Bool
     public let strippedTrackingPixels: Int
     public let isLikelyPartial: Bool
+    /// `<img>` references in document order (outside removed script/style/iframe/comment blocks),
+    /// minus obvious tracking pixels. URLs are unresolved and unvalidated: callers resolve them
+    /// against the item URL and apply `ImageReferencePolicy` (`HTMLImageReference.displayableURL`).
+    public let images: [HTMLImageReference]
 
     public init(
         plainText: String,
         summary: String,
         hasRemoteMedia: Bool,
         strippedTrackingPixels: Int,
-        isLikelyPartial: Bool
+        isLikelyPartial: Bool,
+        images: [HTMLImageReference] = []
     ) {
         self.plainText = plainText
         self.summary = summary
         self.hasRemoteMedia = hasRemoteMedia
         self.strippedTrackingPixels = strippedTrackingPixels
         self.isLikelyPartial = isLikelyPartial
+        self.images = images
     }
 }
 
@@ -61,11 +67,22 @@ public enum HTMLSanitizer {
         let imgMatches = matchesRegex(pattern: "<img\\b[^>]*>", in: working)
         var trackingPixels = 0
         var nonTrackingImages = 0
+        var images: [HTMLImageReference] = []
         for imgTag in imgMatches {
-            if isTrackingPixelTag(imgTag) {
+            let reference = imageReference(fromTag: imgTag)
+            let isTracking = isTrackingPixelTag(imgTag)
+                || (reference.flatMap { URL(string: $0.source.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    .map(ImageReferencePolicy.isTrackingURL) ?? false)
+                || reference.map { ($0.width ?? .max) <= ImageReferencePolicy.maxPixelDimension || ($0.height ?? .max) <= ImageReferencePolicy.maxPixelDimension } ?? false
+            if isTracking {
                 trackingPixels += 1
-            } else if imgTag.lowercased().contains("http://") || imgTag.lowercased().contains("https://") {
+                continue
+            }
+            if imgTag.lowercased().contains("http://") || imgTag.lowercased().contains("https://") {
                 nonTrackingImages += 1
+            }
+            if let reference, images.count < maxImageReferences, !images.contains(where: { $0.source == reference.source }) {
+                images.append(reference)
             }
         }
 
@@ -121,8 +138,69 @@ public enum HTMLSanitizer {
             summary: summary,
             hasRemoteMedia: nonTrackingImages > 0,
             strippedTrackingPixels: trackingPixels,
-            isLikelyPartial: isPartial
+            isLikelyPartial: isPartial,
+            images: images
         )
+    }
+
+    /// Upper bound on image references kept per document (bounds storage for image-heavy posts).
+    public static let maxImageReferences = 24
+
+    /// The `src` of an `<img>` tag (falling back to `data-src`, then the first `srcset` candidate
+    /// when `src` is missing or a `data:` placeholder), with its `alt`, `width` and `height`.
+    static func imageReference(fromTag tag: String) -> HTMLImageReference? {
+        let attributes = tagAttributes(tag)
+        func usable(_ value: String?) -> String? {
+            guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty,
+                  !value.lowercased().hasPrefix("data:")
+            else { return nil }
+            return value
+        }
+        let firstSrcset = attributes["srcset"].flatMap { srcset -> String? in
+            let candidate = srcset.split(separator: ",").first?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .split(separator: " ").first
+            return candidate.map(String.init)
+        }
+        guard let source = usable(attributes["src"]) ?? usable(attributes["data-src"]) ?? usable(firstSrcset) else {
+            return nil
+        }
+        let alt = attributes["alt"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return HTMLImageReference(
+            source: source,
+            altText: (alt?.isEmpty ?? true) ? nil : alt,
+            width: attributes["width"].flatMap(pixelDimension),
+            height: attributes["height"].flatMap(pixelDimension)
+        )
+    }
+
+    /// Leading integer of a `width`/`height` attribute (`"640"`, `"640px"`); `nil` for percentages.
+    public static func pixelDimension(_ raw: String) -> Int? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.hasSuffix("%") else { return nil }
+        let digits = trimmed.prefix { $0.isASCII && $0.isNumber }
+        return digits.isEmpty ? nil : Int(digits.prefix(6))
+    }
+
+    /// Attribute names (lower-cased) to entity-decoded values. The first occurrence wins.
+    static func tagAttributes(_ tag: String) -> [String: String] {
+        guard let regex = regexCache.regex(#"([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"#) else {
+            return [:]
+        }
+        var result: [String: String] = [:]
+        let range = NSRange(tag.startIndex..<tag.endIndex, in: tag)
+        for match in regex.matches(in: tag, options: [], range: range) {
+            guard let nameRange = Range(match.range(at: 1), in: tag) else { continue }
+            let name = tag[nameRange].lowercased()
+            guard result[name] == nil else { continue }
+            for group in 2...4 {
+                if let valueRange = Range(match.range(at: group), in: tag) {
+                    result[name] = decodeHTMLEntities(String(tag[valueRange]))
+                    break
+                }
+            }
+        }
+        return result
     }
 
     private static func isTrackingPixelTag(_ tag: String) -> Bool {

@@ -147,6 +147,8 @@ public enum SyndicationParser {
         let authors: [JSONFeedAuthor]?
         let language: String?
         let attachments: [JSONFeedAttachment]?
+        let image: String?
+        let banner_image: String?
     }
 
     private static func parseJSONFeed(
@@ -193,14 +195,23 @@ public enum SyndicationParser {
 
             let authorName = entry.authors?.compactMap(\.name).first ?? entry.author?.name
             let itemID = ContentHasher.stableItemID(sourceID: sourceID, externalID: externalID)
-            let attachments = (entry.attachments ?? []).compactMap { att -> Attachment? in
-                guard let url = URL(string: att.url, relativeTo: feedURL)?.absoluteURL,
-                      let safeURL = try? URLValidator.validateExternalLinkURL(url)
-                else { return nil }
-                let kind = attachmentKind(fromMIME: att.mime_type)
-                let attID = ContentHasher.sha256Hex("\(itemID)::\(safeURL.absoluteString)")
-                return Attachment(id: attID, itemID: itemID, mediaURL: safeURL, kind: kind, altText: att.title)
+            var declared = (entry.attachments ?? []).map { att in
+                MediaCandidate(
+                    url: URL(string: att.url, relativeTo: feedURL)?.absoluteURL,
+                    kind: attachmentKind(fromMIME: att.mime_type, url: att.url),
+                    altText: att.title
+                )
             }
+            for raw in [entry.image, entry.banner_image].compactMap({ $0 }) {
+                declared.append(MediaCandidate(url: URL(string: raw, relativeTo: feedURL)?.absoluteURL, kind: .image))
+            }
+            let attachments = buildAttachments(
+                itemID: itemID,
+                declared: declared,
+                thumbnails: [],
+                inline: sanitized.images,
+                inlineBase: linkURL ?? feedURL
+            )
 
             let contentHash = ContentHasher.sha256Hex("\(title)\n\(sanitized.plainText)")
             let summaryText: String
@@ -304,19 +315,31 @@ public enum SyndicationParser {
             }
 
             let itemID = ContentHasher.stableItemID(sourceID: sourceID, externalID: externalID)
-            let attachments = raw.attachments.compactMap { att -> Attachment? in
-                guard let url = URL(string: att.url, relativeTo: feedURL)?.absoluteURL,
-                      let safeURL = try? URLValidator.validateExternalLinkURL(url)
-                else { return nil }
-                let attID = ContentHasher.sha256Hex("\(itemID)::\(safeURL.absoluteString)")
-                return Attachment(
-                    id: attID,
-                    itemID: itemID,
-                    mediaURL: safeURL,
-                    kind: attachmentKind(fromMIME: att.mimeType),
-                    altText: att.altText
+            let declared = raw.attachments.map { att in
+                MediaCandidate(
+                    url: URL(string: att.url.trimmingCharacters(in: .whitespacesAndNewlines), relativeTo: feedURL)?.absoluteURL,
+                    kind: att.forcedKind ?? attachmentKind(fromMIME: att.mimeType, medium: att.medium, url: att.url),
+                    altText: att.altText,
+                    width: att.width,
+                    height: att.height
                 )
             }
+            let thumbnails = raw.thumbnails.map { thumb in
+                MediaCandidate(
+                    url: URL(string: thumb.url.trimmingCharacters(in: .whitespacesAndNewlines), relativeTo: feedURL)?.absoluteURL,
+                    kind: .image,
+                    altText: thumb.altText,
+                    width: thumb.width,
+                    height: thumb.height
+                )
+            }
+            let attachments = buildAttachments(
+                itemID: itemID,
+                declared: declared,
+                thumbnails: thumbnails,
+                inline: sanitized.images,
+                inlineBase: linkURL ?? feedURL
+            )
 
             let author = raw.author.trimmingCharacters(in: .whitespacesAndNewlines)
             let contentHash = ContentHasher.sha256Hex("\(title)\n\(sanitized.plainText)")
@@ -357,12 +380,106 @@ public enum SyndicationParser {
         )
     }
 
-    private static func attachmentKind(fromMIME mime: String?) -> AttachmentKind {
-        guard let lower = mime?.lowercased() else { return .link }
-        if lower.hasPrefix("image/") { return .image }
-        if lower.hasPrefix("audio/") { return .audio }
-        if lower.hasPrefix("video/") { return .video }
+    /// Kind from the declared MIME type, then Media RSS `medium`, then the file extension.
+    static func attachmentKind(fromMIME mime: String?, medium: String? = nil, url: String? = nil) -> AttachmentKind {
+        if let lower = mime?.lowercased().trimmingCharacters(in: .whitespaces), !lower.isEmpty {
+            if lower.hasPrefix("image/") { return .image }
+            if lower.hasPrefix("audio/") { return .audio }
+            if lower.hasPrefix("video/") { return .video }
+            return .link
+        }
+        switch medium?.lowercased() {
+        case "image": return .image
+        case "audio": return .audio
+        case "video": return .video
+        default: break
+        }
+        let ext = url.flatMap { URL(string: $0)?.pathExtension.lowercased() } ?? ""
+        if ["jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "heif"].contains(ext) { return .image }
+        if ["mp3", "m4a", "aac", "ogg", "opus", "wav"].contains(ext) { return .audio }
+        if ["mp4", "m4v", "mov", "webm"].contains(ext) { return .video }
         return .link
+    }
+
+    /// Upper bound on image attachments per item (bounds storage and row work).
+    static let maxImagesPerItem = 24
+
+    struct MediaCandidate {
+        var url: URL?
+        var kind: AttachmentKind
+        var altText: String? = nil
+        var width: Int? = nil
+        var height: Int? = nil
+    }
+
+    /// Declared media first (in document order), then Media RSS thumbnails, then inline `<img>`s.
+    /// Images must pass `ImageReferencePolicy` (https only, no tracking pixels); other media keep
+    /// the external-link rule. Duplicate URLs are dropped. The first thumbnail becomes the first
+    /// declared image's `previewURL`; with no declared image, thumbnails become images themselves.
+    static func buildAttachments(
+        itemID: String,
+        declared: [MediaCandidate],
+        thumbnails: [MediaCandidate],
+        inline: [HTMLImageReference],
+        inlineBase: URL?
+    ) -> [Attachment] {
+        var result: [Attachment] = []
+        var seen = Set<String>()
+        var imageCount = 0
+
+        func cleaned(_ text: String?) -> String? {
+            let trimmed = text.map { HTMLSanitizer.decodeHTMLEntities($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            return (trimmed?.isEmpty ?? true) ? nil : trimmed
+        }
+
+        func append(_ candidate: MediaCandidate, url: URL, preview: URL? = nil) {
+            guard !seen.contains(url.absoluteString) else { return }
+            if candidate.kind == .image {
+                guard imageCount < maxImagesPerItem else { return }
+                imageCount += 1
+            }
+            seen.insert(url.absoluteString)
+            result.append(Attachment(
+                id: ContentHasher.sha256Hex("\(itemID)::\(url.absoluteString)"),
+                itemID: itemID,
+                mediaURL: url,
+                kind: candidate.kind,
+                altText: cleaned(candidate.altText),
+                previewURL: preview,
+                width: candidate.width,
+                height: candidate.height
+            ))
+        }
+
+        let previews = thumbnails.compactMap { ImageReferencePolicy.displayableURL($0.url, width: $0.width, height: $0.height) }
+        var previewUsed = false
+        for candidate in declared {
+            if candidate.kind == .image {
+                guard let url = ImageReferencePolicy.displayableURL(candidate.url, width: candidate.width, height: candidate.height) else { continue }
+                var preview: URL?
+                if !previewUsed, let first = previews.first, first != url {
+                    preview = first
+                    previewUsed = true
+                }
+                append(candidate, url: url, preview: preview)
+            } else {
+                guard let url = candidate.url, let safe = try? URLValidator.validateExternalLinkURL(url) else { continue }
+                append(candidate, url: safe)
+            }
+        }
+        if !result.contains(where: { $0.kind == .image }) {
+            for (candidate, url) in zip(thumbnails.filter { ImageReferencePolicy.displayableURL($0.url, width: $0.width, height: $0.height) != nil }, previews) {
+                append(candidate, url: url)
+            }
+        }
+        for reference in inline {
+            guard let url = reference.displayableURL(relativeTo: inlineBase) else { continue }
+            append(
+                MediaCandidate(url: url, kind: .image, altText: reference.altText, width: reference.width, height: reference.height),
+                url: url
+            )
+        }
+        return result
     }
 }
 
@@ -372,8 +489,15 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
     struct RawAttachment {
         let url: String
         let mimeType: String?
-        let altText: String?
+        var altText: String?
+        var medium: String? = nil
+        var width: Int? = nil
+        var height: Int? = nil
+        var forcedKind: AttachmentKind? = nil
     }
+
+    static let mediaRSSNamespace = "http://search.yahoo.com/mrss"
+    static let iTunesNamespace = "http://www.itunes.com/dtds/podcast-1.0.dtd"
 
     struct RawEntry {
         var id = ""
@@ -386,6 +510,7 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
         var publishedRaw: String?
         var updatedRaw: String?
         var attachments: [RawAttachment] = []
+        var thumbnails: [RawAttachment] = []
     }
 
     var format: Format = .unknown
@@ -400,7 +525,24 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
     /// > 0 while inside an Atom `type="xhtml"` text construct: child markup is accumulated as
     /// text (re-serialized as tags) instead of resetting `currentText` per child element.
     private var xhtmlDepth = 0
+    /// Index in `currentEntry.attachments` of the open `media:content`, for its `media:description`.
+    private var openMediaContent: Int?
+    private var inMediaGroup = false
+    private var mediaGroupHasImage = false
+    private var mediaGroupAltText: String?
 
+    private static func isMediaRSS(_ namespaceURI: String?, _ qualified: String) -> Bool {
+        if let namespaceURI, namespaceURI.lowercased().hasPrefix(mediaRSSNamespace) { return true }
+        return qualified.hasPrefix("media:")
+    }
+
+    private static func isITunes(_ namespaceURI: String?, _ qualified: String) -> Bool {
+        namespaceURI?.lowercased() == iTunesNamespace || qualified.hasPrefix("itunes:")
+    }
+
+    private static func dimension(_ raw: String?) -> Int? {
+        raw.flatMap { HTMLSanitizer.pixelDimension($0) }
+    }
     func parser(
         _ parser: XMLParser,
         didStartElement elementName: String,
@@ -467,11 +609,49 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
             }
         }
 
-        if currentEntry != nil && (local == "enclosure" || qualified == "media:content") {
+        guard currentEntry != nil else { return }
+        let isMedia = Self.isMediaRSS(namespaceURI, qualified)
+        if local == "enclosure" && !isMedia {
             if let url = attributeDict["url"], !url.isEmpty {
                 currentEntry?.attachments.append(
                     RawAttachment(url: url, mimeType: attributeDict["type"], altText: attributeDict["title"])
                 )
+            }
+        } else if isMedia && local == "group" {
+            inMediaGroup = true
+            mediaGroupHasImage = false
+            mediaGroupAltText = nil
+        } else if isMedia && local == "content" {
+            guard let url = attributeDict["url"], !url.isEmpty else { return }
+            let attachment = RawAttachment(
+                url: url,
+                mimeType: attributeDict["type"],
+                altText: nil,
+                medium: attributeDict["medium"],
+                width: Self.dimension(attributeDict["width"]),
+                height: Self.dimension(attributeDict["height"])
+            )
+            let isImage = SyndicationParser.attachmentKind(fromMIME: attachment.mimeType, medium: attachment.medium, url: url) == .image
+            // A group holds renditions of one item: keep only its first image.
+            if inMediaGroup && isImage {
+                if mediaGroupHasImage { return }
+                mediaGroupHasImage = true
+            }
+            currentEntry?.attachments.append(attachment)
+            openMediaContent = (currentEntry?.attachments.count ?? 1) - 1
+        } else if isMedia && local == "thumbnail" {
+            if let url = attributeDict["url"], !url.isEmpty {
+                currentEntry?.thumbnails.append(RawAttachment(
+                    url: url,
+                    mimeType: nil,
+                    altText: nil,
+                    width: Self.dimension(attributeDict["width"]),
+                    height: Self.dimension(attributeDict["height"])
+                ))
+            }
+        } else if Self.isITunes(namespaceURI, qualified) && local == "image" {
+            if let href = attributeDict["href"], !href.isEmpty {
+                currentEntry?.attachments.append(RawAttachment(url: href, mimeType: nil, altText: nil, forcedKind: .image))
             }
         }
     }
@@ -509,6 +689,39 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
                 currentEntry?.author = value
             }
             inAuthor = false
+        }
+
+        if currentEntry != nil && Self.isMediaRSS(namespaceURI, qualified) {
+            switch local {
+            case "description", "title":
+                // Alt text: the open media:content's own text, else the group's (description wins).
+                if !value.isEmpty {
+                    if let index = openMediaContent, var entry = currentEntry, index < entry.attachments.count {
+                        if entry.attachments[index].altText == nil || local == "description" {
+                            entry.attachments[index].altText = value
+                        }
+                        currentEntry = entry
+                    } else if inMediaGroup, mediaGroupAltText == nil || local == "description" {
+                        mediaGroupAltText = value
+                    }
+                }
+            case "content":
+                openMediaContent = nil
+            case "group":
+                if let alt = mediaGroupAltText, var entry = currentEntry {
+                    for index in entry.attachments.indices where entry.attachments[index].altText == nil {
+                        entry.attachments[index].altText = alt
+                    }
+                    currentEntry = entry
+                }
+                inMediaGroup = false
+                mediaGroupAltText = nil
+            default:
+                break
+            }
+            if !elementStack.isEmpty { elementStack.removeLast() }
+            currentText = ""
+            return
         }
 
         if var entry = currentEntry {

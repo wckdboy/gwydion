@@ -102,6 +102,49 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
         )
     }
 
+    // MARK: - Image cache purging (issue #16)
+
+    /// Image and preview URLs of every attachment of a source's items. Read these before
+    /// `removeSource(id:)` and pass them to the image pipeline's `purge(urls:)` so cached media is
+    /// removed with the source. URLs still referenced by another source's items are excluded.
+    public func cachedMediaURLs(forSourceID sourceID: String) async throws -> [URL] {
+        try await exclusiveMediaURLs(where: "i.source_id = ?", bindings: [.text(sourceID)])
+    }
+
+    /// As `cachedMediaURLs(forSourceID:)`, for every source of an account (`removeAccount(id:)`).
+    public func cachedMediaURLs(forAccountID accountID: String) async throws -> [URL] {
+        try await exclusiveMediaURLs(
+            where: "i.source_id IN (SELECT id FROM sources WHERE account_id = ?)",
+            bindings: [.text(accountID)]
+        )
+    }
+
+    private func exclusiveMediaURLs(where scope: String, bindings: [SQLiteValue]) async throws -> [URL] {
+        let rows = try await database.query(
+            """
+            SELECT DISTINCT a.media_url AS url FROM attachments a JOIN items i ON i.id = a.item_id WHERE \(scope)
+            UNION
+            SELECT DISTINCT a.preview_url AS url FROM attachments a JOIN items i ON i.id = a.item_id
+                WHERE \(scope) AND a.preview_url IS NOT NULL;
+            """,
+            bindings: bindings + bindings
+        )
+        let candidates = Set(rows.compactMap { $0.string("url") })
+        guard !candidates.isEmpty else { return [] }
+        let scopedItems = "SELECT i.id FROM items i WHERE \(scope)"
+        let shared = try await database.query(
+            """
+            SELECT DISTINCT a.media_url AS url FROM attachments a WHERE a.item_id NOT IN (\(scopedItems))
+            UNION
+            SELECT DISTINCT a.preview_url AS url FROM attachments a
+                WHERE a.item_id NOT IN (\(scopedItems)) AND a.preview_url IS NOT NULL;
+            """,
+            bindings: bindings + bindings
+        )
+        let stillUsed = Set(shared.compactMap { $0.string("url") })
+        return candidates.subtracting(stillUsed).sorted().compactMap(URL.init(string:))
+    }
+
     public func removeSource(id: String) async throws {
         try await database.transaction { db in
             // Foreign keys with ON DELETE CASCADE remove items, attachments, cursors,
@@ -244,15 +287,22 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
 
                 // Replace attachments for this item inside the same transaction.
                 try db.execute("DELETE FROM attachments WHERE item_id = ?;", bindings: [.text(targetID)])
-                for attachment in item.attachments {
+                for (position, attachment) in item.attachments.enumerated() {
                     try db.execute(
-                        "INSERT INTO attachments (id, item_id, media_url, kind, alt_text) VALUES (?, ?, ?, ?, ?);",
+                        """
+                        INSERT OR IGNORE INTO attachments (id, item_id, media_url, kind, alt_text, preview_url, width, height, position)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        """,
                         bindings: [
                             .text(attachment.id),
                             .text(targetID),
                             .text(attachment.mediaURL.absoluteString),
                             .text(attachment.kind.rawValue),
                             attachment.altText.map { .text($0) } ?? .null,
+                            attachment.previewURL.map { .text($0.absoluteString) } ?? .null,
+                            attachment.width.map { .integer(Int64($0)) } ?? .null,
+                            attachment.height.map { .integer(Int64($0)) } ?? .null,
+                            .integer(Int64(position)),
                         ]
                     )
                 }
@@ -766,7 +816,7 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
         let ids = items.map(\.id)
         let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ",")
         let rows = try await database.query(
-            "SELECT * FROM attachments WHERE item_id IN (\(placeholders));",
+            "SELECT * FROM attachments WHERE item_id IN (\(placeholders)) ORDER BY position ASC, rowid ASC;",
             bindings: ids.map { .text($0) }
         )
         var grouped: [String: [Attachment]] = [:]
@@ -779,7 +829,16 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                   let kind = AttachmentKind(rawValue: kindRaw)
             else { continue }
             grouped[itemID, default: []].append(
-                Attachment(id: id, itemID: itemID, mediaURL: url, kind: kind, altText: row.string("alt_text"))
+                Attachment(
+                    id: id,
+                    itemID: itemID,
+                    mediaURL: url,
+                    kind: kind,
+                    altText: row.string("alt_text"),
+                    previewURL: row.string("preview_url").flatMap(URL.init(string:)),
+                    width: row.int("width"),
+                    height: row.int("height")
+                )
             )
         }
         return items.map { item in

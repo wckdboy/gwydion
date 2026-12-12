@@ -447,6 +447,17 @@
           }
         }
       }
+    },
+    "Not loaded because Low Data Mode or a cellular data restriction is on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke hentet, fordi Lav datatilstand eller en begrænsning af mobildata er slået til."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

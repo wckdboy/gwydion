@@ -184,6 +184,19 @@ public enum GwydionMigrations {
         ),
         SchemaMigration(
             version: 4,
+            name: "attachment_image_metadata",
+            // Issue #16: image attachments carry a preview URL and declared dimensions, and keep
+            // source order (`position`) so the first image is a stable lead image. Existing rows keep
+            // NULL metadata and position 0 (their rowid order is the old insertion order).
+            sql: """
+            ALTER TABLE attachments ADD COLUMN preview_url TEXT;
+            ALTER TABLE attachments ADD COLUMN width INTEGER;
+            ALTER TABLE attachments ADD COLUMN height INTEGER;
+            ALTER TABLE attachments ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+            """
+        ),
+        SchemaMigration(
+            version: 5,
             name: "item_repost_reply_flags_and_entry_filter_action",
             // Smart filters (issue #17): structured repost/reply signals from the connectors, and the
             // action of the rule behind an entry's filter reason (label vs collapse vs Filtered).
