@@ -418,13 +418,30 @@ struct ProviderResolutionRound2Tests {
     @Test func excludedPlatformsThrowWithoutFetching() async throws {
         let http = router([:])
         let resolver = FeedResolver(http: http)
-        await #expect(throws: GwydionError.unsupported(ProviderCatalog.robotsReason("Flickr"))) {
-            try await resolver.resolve("https://www.flickr.com/photos/example/")
-        }
         await #expect(throws: GwydionError.unsupported(String(localized: "Vimeo has discontinued its RSS feeds.", bundle: .module))) {
             try await resolver.resolve("vimeo.com/example")
         }
-        await #expect(throws: GwydionError.self) { try await resolver.resolve("https://lobste.rs/rss") }
         #expect(http.requests.isEmpty)
+    }
+
+    /// The resolver does not know the user's settings: the app refuses robots.txt services that are off before
+    /// resolving, and its HTTP client refuses their hosts (issue #36). When on, they resolve like any page.
+    @Test func robotsServicePagesResolveThroughTheirAdvertisedFeeds() async throws {
+        let http = router([
+            "lobste.rs/t/swift": (200, page(#"<link rel="alternate" type="application/rss+xml" title="Lobsters: swift" href="https://lobste.rs/t/swift.rss">"#)),
+        ])
+        let feeds = try await FeedResolver(http: http).resolve("lobste.rs/t/swift")
+        #expect(feeds.map(\.url) == [URL(string: "https://lobste.rs/t/swift.rss")!])
+        #expect(feeds.first?.platform == .lobsters)
+    }
+
+    @Test func wikipediaFeaturedFeedsComeFromTheMainPage() async throws {
+        let http = router([
+            "en.wikipedia.org/": (200, page(#"<link rel="alternate" type="application/atom+xml" title="Wikipedia picture of the day feed" href="/w/api.php?action=featuredfeed&amp;feed=potd&amp;feedformat=atom">"#)),
+        ])
+        let feeds = try await FeedResolver(http: http).resolve("https://en.wikipedia.org/wiki/Main_Page")
+        #expect(feeds.map(\.url) == [URL(string: "https://en.wikipedia.org/w/api.php?action=featuredfeed&feed=potd&feedformat=atom")!])
+        #expect(feeds.first?.platform == .wikipedia)
+        #expect(http.requests.map(\.url.path) == ["/"])
     }
 }

@@ -44,7 +44,8 @@ public enum FeedDiscovery {
                   rel.split(whereSeparator: { $0.isWhitespace }).contains("alternate"),
                   let rawType = attrs["type"]?.lowercased().split(separator: ";").first.map(String.init),
                   let provider = supportedMIMEs[rawType.trimmingCharacters(in: .whitespaces)],
-                  let href = attrs["href"],
+                  // Attribute values are HTML-escaped (`&amp;` in query strings, as on Wikipedia's main page).
+                  let href = attrs["href"].map(HTMLSanitizer.decodeHTMLEntities),
                   let resolved = URL(string: href, relativeTo: baseURL)?.absoluteURL,
                   let validated = try? URLValidator.validateFetchURL(resolved, policy: policy)
             else { continue }

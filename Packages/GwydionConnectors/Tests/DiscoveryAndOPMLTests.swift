@@ -67,6 +67,15 @@ struct FeedDiscoveryTests {
         #expect(!urls.contains { $0.hasPrefix("javascript") })
     }
 
+    @Test("Escaped hrefs are decoded, as browsers do (query strings with &amp;)")
+    func decodesEscapedHrefs() throws {
+        let base = try #require(URL(string: "https://wiki.example/"))
+        let html = #"<link rel="alternate" type="application/atom+xml" href="/w/api.php?action=featuredfeed&amp;feed=potd&#38;feedformat=atom">"#
+        #expect(FeedDiscovery.discover(inHTML: html, baseURL: base).map(\.url.absoluteString) == [
+            "https://wiki.example/w/api.php?action=featuredfeed&feed=potd&feedformat=atom",
+        ])
+    }
+
     @Test("Pages without feed links yield nothing")
     func empty() throws {
         let base = try #require(URL(string: "https://example.com/"))

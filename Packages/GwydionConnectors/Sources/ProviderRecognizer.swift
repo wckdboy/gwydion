@@ -98,6 +98,9 @@ public enum ProviderRecognizer {
         if let excluded = ProviderCatalog.excludedHost(host: host, bare: bare) {
             return .unsupported(name: excluded.name, reason: excluded.reason)
         }
+        if let optIn = SourcePlatform.robotsOptInPlatform(host: host) {
+            return robotsOptIn(optIn, host: host, segments: segments, url: url, policy: policy)
+        }
         if bare == "youtube.com" || bare == "youtu.be" || host.hasSuffix(".youtube.com") {
             return youtube(url: url, bare: bare, segments: segments)
         }
@@ -142,6 +145,32 @@ public enum ProviderRecognizer {
             return selfHosted
         }
         return .plan(generic)
+    }
+
+    /// Services whose robots.txt asks automated clients not to fetch their feeds (issue #36). Recognised so the
+    /// app can label them and refuse them while the user has them off; nothing is constructed. The pasted address
+    /// is used if it is a feed, otherwise the feeds its page advertises. A Wikipedia language site resolves through
+    /// its main page, which carries the featured feeds (Extension:FeaturedFeeds); `/w/…` feed addresses are used as is.
+    private static func robotsOptIn(
+        _ platform: SourcePlatform,
+        host: String,
+        segments: [String],
+        url: URL,
+        policy: URLSafetyPolicy
+    ) -> ProviderRecognition {
+        if platform == .wikipedia, segments.first != "w" {
+            var site = host
+            while site.hasSuffix(".") { site.removeLast() }
+            site = site.replacingOccurrences(of: ".m.wikipedia.org", with: ".wikipedia.org")
+            let suffix = ".wikipedia.org"
+            if site.hasSuffix(suffix) {
+                let language = String(site.dropLast(suffix.count))
+                if isDNSLabel(language), !["www", "m"].contains(language), let main = make("https://\(site)/", policy) {
+                    return .plan(ProviderPlan(platform: .wikipedia, steps: [.discoverPage(main)]))
+                }
+            }
+        }
+        return .plan(ProviderPlan(platform: platform, steps: [.fetchOrDiscover(url)]))
     }
 
     private static func youtube(url: URL, bare: String, segments: [String]) -> ProviderRecognition {
