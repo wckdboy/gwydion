@@ -154,7 +154,7 @@ struct TodayView: View {
             // The date and what is left now sit in the navigation subtitle; the header keeps the mark,
             // refresh status and the edition's progress.
             HStack(spacing: GwydionSpacing.xs) {
-                GwydionMarkTile(size: 20)
+                GwydionMarkTile(size: 24)
                 GwydionTypography.wordmark("Gwydion")
             }
             .accessibilityElement(children: .combine)
@@ -435,6 +435,9 @@ struct OnboardingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: GwydionSpacing.l) {
+                GwydionMark(size: 168)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, GwydionSpacing.m)
                 GwydionTypography.wordmark("Gwydion")
                 Text("The world, distilled.", bundle: .module)
                     .font(.largeTitle.weight(.semibold))

@@ -52,7 +52,8 @@ let package = Package(
             name: "GwydionDesignSystem",
             dependencies: ["GwydionCore"],
             path: "Packages/GwydionDesignSystem/Sources",
-            resources: [.process("Localizable.xcstrings")]
+            // Media.xcassets: the owner's glass mark and the composed app icon (issue #40).
+            resources: [.process("Localizable.xcstrings"), .process("Media.xcassets")]
         ),
         .target(
             name: "GwydionFeatures",
