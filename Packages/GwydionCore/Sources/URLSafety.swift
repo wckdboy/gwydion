@@ -199,7 +199,16 @@ public enum IPAddress: Sendable, Equatable, Hashable {
 public enum ContentHasher {
     public static func sha256Hex(_ input: String) -> String {
         let digest = SHA256.hash(data: Data(input.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        // Lower-case hex, two digits per byte (the same text `String(format: "%02x")` produced, without a
+        // format-string parse per byte: ~10% of feed parsing time; issue #51).
+        let digits = Array("0123456789abcdef".utf8)
+        var hex = [UInt8]()
+        hex.reserveCapacity(SHA256.byteCount * 2)
+        for byte in digest {
+            hex.append(digits[Int(byte >> 4)])
+            hex.append(digits[Int(byte & 0x0F)])
+        }
+        return String(decoding: hex, as: UTF8.self)
     }
 
     public static func stableItemID(sourceID: String, externalID: String) -> String {
