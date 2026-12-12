@@ -229,6 +229,16 @@ public enum GwydionMigrations {
             );
             """
         ),
+        SchemaMigration(
+            version: 7,
+            name: "attachment_media_metadata",
+            // Issue #44: video and audio attachments keep the MIME type and running time their source declares
+            // (the poster reuses `preview_url`). Existing rows keep NULL; the next refresh fills them in.
+            sql: """
+            ALTER TABLE attachments ADD COLUMN mime_type TEXT;
+            ALTER TABLE attachments ADD COLUMN duration_seconds REAL;
+            """
+        ),
     ]
 
     public static func apply(to database: SQLiteDatabase, migrations: [SchemaMigration] = all) async throws {

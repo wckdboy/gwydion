@@ -43,9 +43,45 @@ public struct MastodonMedia: Decodable, Sendable, Equatable {
         public struct Dimensions: Decodable, Sendable, Equatable {
             public let width: Int?
             public let height: Int?
+            /// Seconds, on video, gifv and audio (`meta.original.duration`).
+            public let duration: Double?
+
+            public init(width: Int?, height: Int?, duration: Double? = nil) {
+                self.width = width
+                self.height = height
+                self.duration = duration
+            }
+
+            public init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                // Each field on its own: a server that sends a string where a number is expected loses that
+                // field, not the attachment's other metadata.
+                width = try? container.decodeIfPresent(Int.self, forKey: .width)
+                height = try? container.decodeIfPresent(Int.self, forKey: .height)
+                duration = try? container.decodeIfPresent(Double.self, forKey: .duration)
+            }
+
+            private enum CodingKeys: String, CodingKey { case width, height, duration }
         }
         public let original: Dimensions?
         public let small: Dimensions?
+        /// Top-level `meta.duration` (seconds), when `original` does not carry one.
+        public let duration: Double?
+
+        public init(original: Dimensions?, small: Dimensions? = nil, duration: Double? = nil) {
+            self.original = original
+            self.small = small
+            self.duration = duration
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            original = try? container.decodeIfPresent(Dimensions.self, forKey: .original)
+            small = try? container.decodeIfPresent(Dimensions.self, forKey: .small)
+            duration = try? container.decodeIfPresent(Double.self, forKey: .duration)
+        }
+
+        private enum CodingKeys: String, CodingKey { case original, small, duration }
     }
 
     public let type: String
@@ -382,13 +418,18 @@ public enum MastodonMapper {
             guard let raw = media.url, let url = URL(string: raw),
                   let safe = try? URLValidator.validateExternalLinkURL(url)
             else { return nil }
-            let kind: AttachmentKind
+            var kind: AttachmentKind
             switch media.type {
             case "image": kind = .image
             case "video", "gifv": kind = .video
             case "audio": kind = .audio
             default: kind = .link
             }
+            // Video and audio stream only from https on a public host (issue #44); anything else stays a link.
+            if kind == .video || kind == .audio, MediaReferencePolicy.playableURL(safe) == nil {
+                kind = .link
+            }
+            let isTimed = kind == .video || kind == .audio
             // Video and gifv previews are still images too; only https previews are kept.
             let preview = media.previewUrl
                 .flatMap { URL(string: $0) }
@@ -402,7 +443,8 @@ public enum MastodonMapper {
                 altText: (alt?.isEmpty ?? true) ? nil : alt,
                 previewURL: preview == safe ? nil : preview,
                 width: media.meta?.original?.width,
-                height: media.meta?.original?.height
+                height: media.meta?.original?.height,
+                durationSeconds: isTimed ? (media.meta?.original?.duration ?? media.meta?.duration) : nil
             )
         }
         return FeedItem(

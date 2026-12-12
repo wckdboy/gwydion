@@ -365,24 +365,51 @@ struct BlueskyFeedViewPost: Decodable {
             let langs: [String]?
             let reply: ReplyRef?
         }
-        /// `app.bsky.embed.images#view`, or `app.bsky.embed.recordWithMedia#view` whose `media` is one.
+        /// `app.bsky.embed.images#view` or `app.bsky.embed.video#view`, or `app.bsky.embed.recordWithMedia#view`
+        /// whose `media` is one of them.
         struct Embed: Decodable {
             struct AspectRatio: Decodable { let width: Int?; let height: Int? }
             struct Image: Decodable { let thumb: String?; let fullsize: String?; let alt: String?; let aspectRatio: AspectRatio? }
+            /// `app.bsky.embed.video#view`: `playlist` (an HLS playlist URI, required), `thumbnail`, `alt`,
+            /// `aspectRatio`. The lexicon declares no duration or MIME type.
+            struct Video: Decodable {
+                let playlist: String?
+                let thumbnail: String?
+                let alt: String?
+                let aspectRatio: AspectRatio?
+            }
             struct Media: Decodable {
                 let type: String?
                 let images: [Image]?
-                enum CodingKeys: String, CodingKey { case type = "$type", images }
+                let playlist: String?
+                let thumbnail: String?
+                let alt: String?
+                let aspectRatio: AspectRatio?
+                enum CodingKeys: String, CodingKey { case type = "$type", images, playlist, thumbnail, alt, aspectRatio }
             }
             let type: String?
             let images: [Image]?
             let media: Media?
-            enum CodingKeys: String, CodingKey { case type = "$type", images, media }
+            let playlist: String?
+            let thumbnail: String?
+            let alt: String?
+            let aspectRatio: AspectRatio?
+            enum CodingKeys: String, CodingKey { case type = "$type", images, media, playlist, thumbnail, alt, aspectRatio }
 
             var allImages: [Image] {
                 if let images { return images }
                 if media?.type?.hasPrefix("app.bsky.embed.images") == true { return media?.images ?? [] }
                 return []
+            }
+
+            var video: Video? {
+                if type?.hasPrefix("app.bsky.embed.video") == true {
+                    return Video(playlist: playlist, thumbnail: thumbnail, alt: alt, aspectRatio: aspectRatio)
+                }
+                if let media, media.type?.hasPrefix("app.bsky.embed.video") == true {
+                    return Video(playlist: media.playlist, thumbnail: media.thumbnail, alt: media.alt, aspectRatio: media.aspectRatio)
+                }
+                return nil
             }
         }
         let uri: String
@@ -436,7 +463,7 @@ public enum BlueskyMapper {
         }
         let moderation = labels.filter { !$0.hasPrefix("!") }
         let images = post.embed?.allImages ?? []
-        let attachments = images.compactMap { image -> Attachment? in
+        var attachments = images.compactMap { image -> Attachment? in
             guard let raw = image.fullsize, let url = URL(string: raw),
                   let safe = try? URLValidator.validateExternalLinkURL(url)
             else { return nil }
@@ -453,6 +480,21 @@ public enum BlueskyMapper {
                 width: image.aspectRatio?.width,
                 height: image.aspectRatio?.height
             )
+        }
+        // A video embed: its HLS playlist streams only from https on a public host; the thumbnail is the poster.
+        if let video = post.embed?.video,
+           let playlist = video.playlist.flatMap(URL.init(string:)).flatMap(MediaReferencePolicy.playableURL) {
+            let alt = video.alt?.trimmingCharacters(in: .whitespacesAndNewlines)
+            attachments.append(Attachment(
+                id: ContentHasher.sha256Hex("\(itemID)::\(playlist.absoluteString)"),
+                itemID: itemID,
+                mediaURL: playlist,
+                kind: .video,
+                altText: (alt?.isEmpty ?? true) ? nil : alt,
+                previewURL: video.thumbnail.flatMap { URL(string: $0) }.flatMap { ImageReferencePolicy.displayableURL($0) },
+                width: video.aspectRatio?.width,
+                height: video.aspectRatio?.height
+            ))
         }
         return FeedItem(
             id: itemID,

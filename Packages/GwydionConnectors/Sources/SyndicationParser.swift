@@ -114,6 +114,7 @@ public enum SyndicationParser {
         let url: String
         let mime_type: String?
         let title: String?
+        let duration_in_seconds: Double?
     }
 
     /// JSON Feed requires `id` to be a string, but some publishers emit numbers; accept both and
@@ -199,10 +200,18 @@ public enum SyndicationParser {
                 MediaCandidate(
                     url: URL(string: att.url, relativeTo: feedURL)?.absoluteURL,
                     kind: attachmentKind(fromMIME: att.mime_type, url: att.url),
-                    altText: att.title
+                    altText: att.title,
+                    mimeType: att.mime_type,
+                    durationSeconds: att.duration_in_seconds
                 )
             }
-            for raw in [entry.image, entry.banner_image].compactMap({ $0 }) {
+            // The item's `image` is its main image; with a video attachment it is that video's poster instead.
+            var itemImages = [entry.image, entry.banner_image].compactMap { $0 }
+            if let index = declared.firstIndex(where: { $0.kind == .video }), let image = entry.image {
+                declared[index].posterURL = URL(string: image, relativeTo: feedURL)?.absoluteURL
+                itemImages.removeAll { $0 == image }
+            }
+            for raw in itemImages {
                 declared.append(MediaCandidate(url: URL(string: raw, relativeTo: feedURL)?.absoluteURL, kind: .image))
             }
             let attachments = buildAttachments(
@@ -321,7 +330,12 @@ public enum SyndicationParser {
                     kind: att.forcedKind ?? attachmentKind(fromMIME: att.mimeType, medium: att.medium, url: att.url),
                     altText: att.altText,
                     width: att.width,
-                    height: att.height
+                    height: att.height,
+                    mimeType: att.mimeType,
+                    durationSeconds: att.durationSeconds,
+                    posterURL: att.posterURL.flatMap {
+                        URL(string: $0.trimmingCharacters(in: .whitespacesAndNewlines), relativeTo: feedURL)?.absoluteURL
+                    }
                 )
             }
             let thumbnails = raw.thumbnails.map { thumb in
@@ -397,7 +411,7 @@ public enum SyndicationParser {
         let ext = url.flatMap { URL(string: $0)?.pathExtension.lowercased() } ?? ""
         if ["jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "heif"].contains(ext) { return .image }
         if ["mp3", "m4a", "aac", "ogg", "opus", "wav"].contains(ext) { return .audio }
-        if ["mp4", "m4v", "mov", "webm"].contains(ext) { return .video }
+        if ["mp4", "m4v", "mov", "webm", "m3u8"].contains(ext) { return .video }
         return .link
     }
 
@@ -410,12 +424,18 @@ public enum SyndicationParser {
         var altText: String? = nil
         var width: Int? = nil
         var height: Int? = nil
+        var mimeType: String? = nil
+        var durationSeconds: Double? = nil
+        /// Video or audio poster (a thumbnail nested in its `media:content` or group, JSON Feed `image`).
+        var posterURL: URL? = nil
     }
 
     /// Declared media first (in document order), then Media RSS thumbnails, then inline `<img>`s.
-    /// Images must pass `ImageReferencePolicy` (https only, no tracking pixels); other media keep
-    /// the external-link rule. Duplicate URLs are dropped. The first thumbnail becomes the first
-    /// declared image's `previewURL`; with no declared image, thumbnails become images themselves.
+    /// Images must pass `ImageReferencePolicy` (https only, no tracking pixels); video and audio must pass
+    /// `MediaReferencePolicy` (https only, public host) or are kept as plain links; other media keep the
+    /// external-link rule. Duplicate URLs are dropped. A video without its own poster takes the first
+    /// item-level thumbnail; otherwise the first thumbnail becomes the first declared image's `previewURL`;
+    /// with no declared image, the remaining thumbnails become images themselves.
     static func buildAttachments(
         itemID: String,
         declared: [MediaCandidate],
@@ -439,6 +459,8 @@ public enum SyndicationParser {
                 imageCount += 1
             }
             seen.insert(url.absoluteString)
+            let isTimed = candidate.kind == .video || candidate.kind == .audio
+            let mime = candidate.mimeType?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             result.append(Attachment(
                 id: ContentHasher.sha256Hex("\(itemID)::\(url.absoluteString)"),
                 itemID: itemID,
@@ -447,13 +469,39 @@ public enum SyndicationParser {
                 altText: cleaned(candidate.altText),
                 previewURL: preview,
                 width: candidate.width,
-                height: candidate.height
+                height: candidate.height,
+                mimeType: (mime?.isEmpty ?? true) ? nil : mime,
+                durationSeconds: isTimed ? candidate.durationSeconds : nil
             ))
         }
 
-        let previews = thumbnails.compactMap { ImageReferencePolicy.displayableURL($0.url, width: $0.width, height: $0.height) }
+        var previews = thumbnails.compactMap { ImageReferencePolicy.displayableURL($0.url, width: $0.width, height: $0.height) }
         var previewUsed = false
+        // Item-level thumbnails go to the first video that has no poster of its own, when the item declares
+        // no image (the case for video enclosures with a `media:thumbnail`).
+        let declaresImage = declared.contains { $0.kind == .image && ImageReferencePolicy.displayableURL($0.url, width: $0.width, height: $0.height) != nil }
+        var usedAsPoster = Set<URL>()
         for candidate in declared {
+            if candidate.kind == .video || candidate.kind == .audio {
+                guard let url = candidate.url else { continue }
+                guard let playable = MediaReferencePolicy.playableURL(url) else {
+                    // Not streamable (http, private host): keep the reference as a plain link, never as media.
+                    if let safe = try? URLValidator.validateExternalLinkURL(url) {
+                        var link = candidate
+                        link.kind = .link
+                        append(link, url: safe)
+                    }
+                    continue
+                }
+                var poster = ImageReferencePolicy.displayableURL(candidate.posterURL)
+                if poster == nil, candidate.kind == .video, !declaresImage, let first = previews.first {
+                    poster = first
+                    usedAsPoster.insert(first)
+                    previews.removeFirst()
+                }
+                append(candidate, url: playable, preview: poster)
+                continue
+            }
             if candidate.kind == .image {
                 guard let url = ImageReferencePolicy.displayableURL(candidate.url, width: candidate.width, height: candidate.height) else { continue }
                 var preview: URL?
@@ -468,7 +516,11 @@ public enum SyndicationParser {
             }
         }
         if !result.contains(where: { $0.kind == .image }) {
-            for (candidate, url) in zip(thumbnails.filter { ImageReferencePolicy.displayableURL($0.url, width: $0.width, height: $0.height) != nil }, previews) {
+            let remaining = thumbnails.filter {
+                guard let url = ImageReferencePolicy.displayableURL($0.url, width: $0.width, height: $0.height) else { return false }
+                return !usedAsPoster.contains(url)
+            }
+            for (candidate, url) in zip(remaining, previews) {
                 append(candidate, url: url)
             }
         }
@@ -487,13 +539,24 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
     enum Format { case unknown, rss, atom }
 
     struct RawAttachment {
-        let url: String
-        let mimeType: String?
+        var url: String
+        var mimeType: String?
         var altText: String?
         var medium: String? = nil
         var width: Int? = nil
         var height: Int? = nil
         var forcedKind: AttachmentKind? = nil
+        var durationSeconds: Double? = nil
+        /// A `media:thumbnail` nested in this `media:content`, or in its `media:group`.
+        var posterURL: String? = nil
+
+        var kind: AttachmentKind {
+            forcedKind ?? SyndicationParser.attachmentKind(fromMIME: mimeType, medium: medium, url: url)
+        }
+
+        var isLikelyPlayable: Bool {
+            MediaReferencePolicy.isLikelyPlayable(mimeType: mimeType, url: URL(string: url))
+        }
     }
 
     static let mediaRSSNamespace = "http://search.yahoo.com/mrss"
@@ -511,6 +574,8 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
         var updatedRaw: String?
         var attachments: [RawAttachment] = []
         var thumbnails: [RawAttachment] = []
+        /// Item-level `itunes:duration`, applied to the first audio or video enclosure without its own.
+        var iTunesDuration: Double?
     }
 
     var format: Format = .unknown
@@ -530,6 +595,10 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
     private var inMediaGroup = false
     private var mediaGroupHasImage = false
     private var mediaGroupAltText: String?
+    /// Index in `currentEntry.attachments` of the open group's video (a group holds renditions of one item).
+    private var mediaGroupVideo: Int?
+    /// Index in `currentEntry.thumbnails` of the open group's first thumbnail.
+    private var mediaGroupThumbnail: Int?
 
     private static func isMediaRSS(_ namespaceURI: String?, _ qualified: String) -> Bool {
         if let namespaceURI, namespaceURI.lowercased().hasPrefix(mediaRSSNamespace) { return true }
@@ -621,6 +690,8 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
             inMediaGroup = true
             mediaGroupHasImage = false
             mediaGroupAltText = nil
+            mediaGroupVideo = nil
+            mediaGroupThumbnail = nil
         } else if isMedia && local == "content" {
             guard let url = attributeDict["url"], !url.isEmpty else { return }
             let attachment = RawAttachment(
@@ -629,18 +700,44 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
                 altText: nil,
                 medium: attributeDict["medium"],
                 width: Self.dimension(attributeDict["width"]),
-                height: Self.dimension(attributeDict["height"])
+                height: Self.dimension(attributeDict["height"]),
+                durationSeconds: MediaDurationParser.seconds(attributeDict["duration"])
             )
-            let isImage = SyndicationParser.attachmentKind(fromMIME: attachment.mimeType, medium: attachment.medium, url: url) == .image
-            // A group holds renditions of one item: keep only its first image.
-            if inMediaGroup && isImage {
+            let kind = attachment.kind
+            // A group holds renditions of one item: keep only its first image, and one video (the first that
+            // AVFoundation can play, so an MP4 rendition wins over a WebM one listed before it).
+            if inMediaGroup && kind == .image {
                 if mediaGroupHasImage { return }
                 mediaGroupHasImage = true
             }
+            if inMediaGroup && kind == .video, let index = mediaGroupVideo, var entry = currentEntry, index < entry.attachments.count {
+                if !entry.attachments[index].isLikelyPlayable && attachment.isLikelyPlayable {
+                    let previous = entry.attachments[index]
+                    var replacement = attachment
+                    replacement.altText = previous.altText
+                    replacement.posterURL = previous.posterURL
+                    entry.attachments[index] = replacement
+                    currentEntry = entry
+                    openMediaContent = index
+                } else {
+                    openMediaContent = nil
+                }
+                return
+            }
             currentEntry?.attachments.append(attachment)
             openMediaContent = (currentEntry?.attachments.count ?? 1) - 1
+            if inMediaGroup && kind == .video { mediaGroupVideo = openMediaContent }
         } else if isMedia && local == "thumbnail" {
             if let url = attributeDict["url"], !url.isEmpty {
+                // A thumbnail inside a video's or audio's media:content is that media's poster.
+                if let index = openMediaContent, var entry = currentEntry, index < entry.attachments.count,
+                   [.video, .audio].contains(entry.attachments[index].kind) {
+                    if entry.attachments[index].posterURL == nil {
+                        entry.attachments[index].posterURL = url
+                        currentEntry = entry
+                    }
+                    return
+                }
                 currentEntry?.thumbnails.append(RawAttachment(
                     url: url,
                     mimeType: nil,
@@ -648,6 +745,9 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
                     width: Self.dimension(attributeDict["width"]),
                     height: Self.dimension(attributeDict["height"])
                 ))
+                if inMediaGroup && openMediaContent == nil && mediaGroupThumbnail == nil {
+                    mediaGroupThumbnail = (currentEntry?.thumbnails.count ?? 1) - 1
+                }
             }
         } else if Self.isITunes(namespaceURI, qualified) && local == "image" {
             if let href = attributeDict["href"], !href.isEmpty {
@@ -714,8 +814,19 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
                     }
                     currentEntry = entry
                 }
+                // The group's own thumbnail is its video's poster, not a separate image.
+                if let video = mediaGroupVideo, let thumbnail = mediaGroupThumbnail, var entry = currentEntry,
+                   video < entry.attachments.count, thumbnail < entry.thumbnails.count {
+                    if entry.attachments[video].posterURL == nil {
+                        entry.attachments[video].posterURL = entry.thumbnails[thumbnail].url
+                        entry.thumbnails.remove(at: thumbnail)
+                    }
+                    currentEntry = entry
+                }
                 inMediaGroup = false
                 mediaGroupAltText = nil
+                mediaGroupVideo = nil
+                mediaGroupThumbnail = nil
             default:
                 break
             }
@@ -726,8 +837,15 @@ private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
 
         if var entry = currentEntry {
             if (format == .rss && local == "item") || (format == .atom && local == "entry") {
+                if let duration = entry.iTunesDuration,
+                   let index = entry.attachments.firstIndex(where: { [.audio, .video].contains($0.kind) && $0.durationSeconds == nil }) {
+                    entry.attachments[index].durationSeconds = duration
+                }
                 entries.append(entry)
                 currentEntry = nil
+            } else if Self.isITunes(namespaceURI, qualified) && local == "duration" {
+                entry.iTunesDuration = MediaDurationParser.seconds(value)
+                currentEntry = entry
             } else {
                 switch local {
                 case "title":

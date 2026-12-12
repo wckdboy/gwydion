@@ -133,6 +133,11 @@ public struct Attachment: Sendable, Codable, Identifiable, Equatable, Hashable {
     /// reports an approximate ratio, not pixels, and feeds may lie. `nil` when not declared.
     public let width: Int?
     public let height: Int?
+    /// The MIME type the source declares (`video/mp4`, `audio/mpeg`), never sniffed. `nil` when not declared.
+    public let mimeType: String?
+    /// Running time in seconds as the source declares it (Media RSS `duration`, JSON Feed
+    /// `duration_in_seconds`, `itunes:duration`, Mastodon `meta.original.duration`). Display only.
+    public let durationSeconds: Double?
 
     public init(
         id: String,
@@ -142,7 +147,9 @@ public struct Attachment: Sendable, Codable, Identifiable, Equatable, Hashable {
         altText: String? = nil,
         previewURL: URL? = nil,
         width: Int? = nil,
-        height: Int? = nil
+        height: Int? = nil,
+        mimeType: String? = nil,
+        durationSeconds: Double? = nil
     ) {
         self.id = id
         self.itemID = itemID
@@ -152,10 +159,28 @@ public struct Attachment: Sendable, Codable, Identifiable, Equatable, Hashable {
         self.previewURL = previewURL
         self.width = width
         self.height = height
+        self.mimeType = mimeType
+        self.durationSeconds = durationSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
     }
 
     /// The URL a small thumbnail should be loaded from: the declared preview when there is one.
+    /// For video and audio there is no image without a preview; use `posterImage` instead.
     public var thumbnailSourceURL: URL { previewURL ?? mediaURL }
+
+    /// For video (and audio with artwork): the poster as an image attachment, so it loads through the image
+    /// pipeline like any other image and keeps the media's alt text. `nil` for images and for media without one.
+    public var posterImage: Attachment? {
+        guard kind == .video || kind == .audio, let previewURL else { return nil }
+        return Attachment(
+            id: id + "#poster",
+            itemID: itemID,
+            mediaURL: previewURL,
+            kind: .image,
+            altText: altText,
+            width: width,
+            height: height
+        )
+    }
 
     /// Width divided by height when both are declared and positive.
     public var aspectRatio: Double? {
@@ -198,6 +223,19 @@ public struct FeedItem: Sendable, Codable, Identifiable, Equatable, Hashable {
 
     public var imageAttachments: [Attachment] {
         attachments.filter { $0.kind == .image }
+    }
+
+    public var videoAttachments: [Attachment] {
+        attachments.filter { $0.kind == .video }
+    }
+
+    public var audioAttachments: [Attachment] {
+        attachments.filter { $0.kind == .audio }
+    }
+
+    /// The item's lead visual for cards and immersive pages: its first image or video, in source order.
+    public var leadVisual: Attachment? {
+        attachments.first { $0.kind == .image || $0.kind == .video }
     }
 
     public init(
