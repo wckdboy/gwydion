@@ -110,7 +110,7 @@ if (( UPLOAD )); then
   # Record the upload: an annotated tag on the uploaded commit and a GitHub prerelease with generated notes since
   # the previous build's tag. Best effort: a failure here never undoes the upload.
   TAG="v$VERSION-build.$BUILD"
-  PREVIOUS=$(git tag --list 'v*-build.*' --sort=-creatordate | head -1)
+  PREVIOUS=$(git tag --list 'v*-build.*' --sort=-version:refname | head -1)
   if git tag -a "$TAG" -m "Gwydion $VERSION ($BUILD), TestFlight" && git push -q origin "$TAG"; then
     NOTES_FROM=()
     [[ -n "$PREVIOUS" ]] && NOTES_FROM=(--notes-start-tag "$PREVIOUS")
