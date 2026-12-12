@@ -344,11 +344,13 @@ struct JSONFeedParserTests {
         #expect(item.publishedAt == Date(timeIntervalSince1970: 1_794_182_400 - 24 * 3600 + 11 * 3600))
         #expect(item.updatedAt == Date(timeIntervalSince1970: 1_794_182_400 - 24 * 3600 + 12 * 3600))
         #expect(item.hasRemoteMedia)
-        #expect(item.attachments.count == 1, "javascript: attachment must be dropped")
+        // Declared attachments first, then the inline <img> (issue #16); javascript: is dropped.
+        #expect(item.attachments.map(\.mediaURL.absoluteString) == ["https://json.example.net/media/j1.mp4", "https://cdn.example.net/a.png"])
         let attachment = try #require(item.attachments.first)
         #expect(attachment.mediaURL.absoluteString == "https://json.example.net/media/j1.mp4")
         #expect(attachment.kind == .video)
         #expect(attachment.altText == "Clip")
+        #expect(item.attachments.last?.kind == .image)
     }
 
     @Test("JSON Feed 1.0 author object, content_text and unparseable date fallback")

@@ -12,6 +12,9 @@ public enum GwydionError: Error, Sendable, Equatable, LocalizedError {
     case transient(String)
     case storage(String)
     case notFound(String)
+    /// The system refused the request because of the caller's network-access policy, e.g. an image
+    /// that may not load over a constrained (Low Data Mode) or expensive network. Not "offline".
+    case networkRestricted
 
     /// User-visible message, resolved from this package's `Localizable.xcstrings` (Foundation only).
     /// The associated `detail` strings come from the throwing layer and are inserted as data.
@@ -42,6 +45,8 @@ public enum GwydionError: Error, Sendable, Equatable, LocalizedError {
             return String(localized: "Local storage error: \(detail)", bundle: .module)
         case let .notFound(detail):
             return String(localized: "Resource not found: \(detail)", bundle: .module)
+        case .networkRestricted:
+            return String(localized: "Not loaded because Low Data Mode or a cellular data restriction is on.", bundle: .module)
         }
     }
 }

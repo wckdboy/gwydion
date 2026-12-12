@@ -51,7 +51,8 @@ public struct ConnectorCapabilities: OptionSet, Sendable, Codable, Hashable {
     public static let embed = ConnectorCapabilities(rawValue: 1 << 8)
 
     /// What the Phase 1 open-feed connector actually does: read the feed document. Attachments are
-    /// parsed as metadata, but remote media is never fetched or displayed, and feeds are not paged.
+    /// parsed as metadata; the connector itself never fetches remote media (the app's separate,
+    /// user-controllable image pipeline may, issue #16), and feeds are not paged.
     public static let openFeedDefault: ConnectorCapabilities = [.readTimeline]
 
     public var labels: [String] {
@@ -125,19 +126,41 @@ public struct Attachment: Sendable, Codable, Identifiable, Equatable, Hashable {
     public let mediaURL: URL
     public let kind: AttachmentKind
     public let altText: String?
+    /// A smaller rendition of the same media declared by the source (Media RSS `media:thumbnail`,
+    /// Mastodon `preview_url`, Bluesky `thumb`). Rows should prefer it; see `thumbnailSourceURL`.
+    public let previewURL: URL?
+    /// Declared dimensions as the source states them. Use them only for an aspect ratio: Bluesky
+    /// reports an approximate ratio, not pixels, and feeds may lie. `nil` when not declared.
+    public let width: Int?
+    public let height: Int?
 
     public init(
         id: String,
         itemID: String,
         mediaURL: URL,
         kind: AttachmentKind = .image,
-        altText: String? = nil
+        altText: String? = nil,
+        previewURL: URL? = nil,
+        width: Int? = nil,
+        height: Int? = nil
     ) {
         self.id = id
         self.itemID = itemID
         self.mediaURL = mediaURL
         self.kind = kind
         self.altText = altText
+        self.previewURL = previewURL
+        self.width = width
+        self.height = height
+    }
+
+    /// The URL a small thumbnail should be loaded from: the declared preview when there is one.
+    public var thumbnailSourceURL: URL { previewURL ?? mediaURL }
+
+    /// Width divided by height when both are declared and positive.
+    public var aspectRatio: Double? {
+        guard let width, let height, width > 0, height > 0 else { return nil }
+        return Double(width) / Double(height)
     }
 }
 
@@ -162,6 +185,15 @@ public struct FeedItem: Sendable, Codable, Identifiable, Equatable, Hashable {
     /// Provenance beyond the author, e.g. "Boosted by Alice (@alice@example.social)". Never used for ranking.
     public let attribution: String?
     public let attachments: [Attachment]
+
+    /// The first image attachment, in source order: the item's lead image for rows and the reader.
+    public var primaryImage: Attachment? {
+        attachments.first { $0.kind == .image }
+    }
+
+    public var imageAttachments: [Attachment] {
+        attachments.filter { $0.kind == .image }
+    }
 
     public init(
         id: String,
