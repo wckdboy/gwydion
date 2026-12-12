@@ -11,11 +11,17 @@ import SwiftUI
 /// silver mark would wash out, so it sits on its graphite icon tile instead. Decorative: hidden from VoiceOver.
 public struct GwydionMark: View {
     @Environment(\.colorScheme) private var colorScheme
-    @ScaledMetric private var size: CGFloat
+    @ScaledMetric private var scaled: CGFloat
+    private let base: CGFloat
 
     public init(size: CGFloat = 96) {
-        _size = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
+        base = size
+        _scaled = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
     }
+
+    /// Decorative art grows a little with Dynamic Type but is capped, so at accessibility sizes it does not push the
+    /// text and buttons off screen (or upscale past the 640 px image).
+    private var size: CGFloat { min(scaled, base * 1.25) }
 
     public var body: some View {
         if colorScheme == .dark {
