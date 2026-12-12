@@ -49,7 +49,9 @@ public actor EditionEngine {
     public func current() async throws -> EditionSnapshot? {
         guard let snapshot = try await editions.activeEdition() else { return nil }
         let ids = snapshot.entries.map(\.itemID)
-        let accessible = Set(try await items.items(ids: ids).map(\.id))
+        // Existence only: hydrating every entry's item and attachments here made each read/skip cost
+        // tens of milliseconds on a large edition (issue #51).
+        let accessible = try await items.accessibleItemIDs(ids)
         let missing = ids.filter { !accessible.contains($0) }
         guard !missing.isEmpty else { return snapshot }
         try await editions.removeEditionEntries(editionID: snapshot.edition.id, missingItemIDs: missing)
