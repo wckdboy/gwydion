@@ -95,6 +95,9 @@ public enum ProviderRecognizer {
                 reason: String(localized: "Apple does not document how to find a show’s RSS feed from an Apple Podcasts link. Paste the show’s RSS feed address instead.", bundle: .module)
             )
         }
+        if let excluded = ProviderCatalog.excludedHost(host: host, bare: bare) {
+            return .unsupported(name: excluded.name, reason: excluded.reason)
+        }
         if bare == "youtube.com" || bare == "youtu.be" || host.hasSuffix(".youtube.com") {
             return youtube(url: url, bare: bare, segments: segments)
         }
@@ -116,6 +119,25 @@ public enum ProviderRecognizer {
             return .plan(ProviderPlan(platform: .hackerNews, steps: [.discoverPage(home)]))
         }
         if bare == "bsky.app" { return bluesky(segments: segments, url: url, policy: policy) }
+        if host.hasSuffix(".wordpress.com"), !reservedWordPressHosts.contains(host) {
+            return wordpress(host: host, segments: segments, url: url, policy: policy)
+        }
+        if host.hasSuffix(".blogspot.com") { return blogger(host: host, segments: segments, url: url, policy: policy) }
+        if host.hasSuffix(".ghost.io"), bare != "ghost.io" { return ghost(host: host, segments: segments, url: url, policy: policy) }
+        if host.hasSuffix(".bearblog.dev"), bare != "bearblog.dev" {
+            return bearBlog(host: host, segments: segments, url: url, policy: policy)
+        }
+        if host.hasSuffix(".micro.blog"), !reservedMicroBlogHosts.contains(host) {
+            return microBlog(host: host, segments: segments, url: url, policy: policy)
+        }
+        if bare == "micro.blog" { return microBlogProfile(segments: segments, url: url, policy: policy) }
+        if bare == "write.as" { return writeAs(segments: segments, url: url, policy: policy) }
+        if bare == "gitlab.com" { return gitlab(segments: segments, url: url, policy: policy) }
+        if bare == "arxiv.org" || bare == "export.arxiv.org" || host == "rss.arxiv.org" {
+            return arxiv(host: host, segments: segments, url: url, policy: policy)
+        }
+        if bare == "pypi.org" { return pypi(segments: segments, url: url, policy: policy) }
+        if bare == "itch.io" { return itch(segments: segments, url: url, policy: policy) }
         if let selfHosted = selfHosted(host: host, port: url.port, segments: segments, url: url, policy: policy) {
             return selfHosted
         }
@@ -246,9 +268,15 @@ public enum ProviderRecognizer {
         let origin = port.map { "https://\(host):\($0)" } ?? "https://\(host)"
         guard let first = segments.first else { return nil }
 
+        if first.hasPrefix("@"), first.count > 1, segments.count == 2, segments[1] == "feed.rss" {
+            // GoToSocial's documented profile feed.
+            return .plan(ProviderPlan(platform: .gotosocial, steps: [.fetchOrDiscover(url)]))
+        }
         if first.hasPrefix("@"), first.count > 1, segments.count <= 2, !first.hasSuffix(".rss") {
             guard let page = make("\(origin)/\(first)", policy) else { return nil }
-            return .plan(ProviderPlan(platform: .mastodon, steps: [.discoverPage(page), .fetchOrDiscover(url)]))
+            var steps: [ResolutionStep] = [.discoverPage(page)]
+            if let gotosocial = make("\(origin)/\(first)/feed.rss", policy) { steps.append(.probe(gotosocial, platform: .gotosocial)) }
+            return .plan(ProviderPlan(platform: .mastodon, steps: steps + [.fetchOrDiscover(url)]))
         }
         guard segments.count >= 2 else { return nil }
         let name = segments[1]
@@ -281,6 +309,166 @@ public enum ProviderRecognizer {
         return .plan(ProviderPlan(platform: platform, steps: steps + [.fetchOrDiscover(url)]))
     }
 
+    // MARK: Blogs (documented feed URLs, ADR-0004)
+
+    /// WordPress.com: "add /feed/ to the end of your website's URL"; category, tag and author archives
+    /// have their own documented `/feed/`.
+    private static func wordpress(host: String, segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if segments.last == "feed" || segments.first == "feed" {
+            return .plan(ProviderPlan(platform: .wordpress, steps: [.fetchOrDiscover(url)]))
+        }
+        var path = "feed/"
+        if segments.count >= 2, ["category", "tag", "author"].contains(segments[0]), let name = pathComponent(segments[1]) {
+            path = "\(segments[0])/\(name)/feed/"
+        }
+        guard let feed = make("https://\(host)/\(path)", policy) else { return invalid() }
+        return .plan(ProviderPlan(platform: .wordpress, steps: [.feed(feed, format: .rss)]))
+    }
+
+    /// Blogger: posts feed `/feeds/posts/default` (Atom) and label feeds `/feeds/posts/default/-/<label>`.
+    private static func blogger(host: String, segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if segments.first == "feeds" { return .plan(ProviderPlan(platform: .blogger, steps: [.fetchOrDiscover(url)])) }
+        var path = "feeds/posts/default"
+        if segments.count >= 3, segments[0] == "search", segments[1] == "label", let label = pathComponent(segments[2]) {
+            path += "/-/\(label)"
+        }
+        guard let feed = make("https://\(host)/\(path)", policy) else { return invalid() }
+        return .plan(ProviderPlan(platform: .blogger, steps: [.feed(feed, format: .atom)]))
+    }
+
+    /// Ghost(Pro) sites: "adding /rss/ to most URLs … produces an automatically generated rss feed"
+    /// (main index, author and tag archives).
+    private static func ghost(host: String, segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if segments.last == "rss" { return .plan(ProviderPlan(platform: .ghost, steps: [.fetchOrDiscover(url)])) }
+        var path = "rss/"
+        if segments.count >= 2, ["tag", "author"].contains(segments[0]), let name = pathComponent(segments[1]) {
+            path = "\(segments[0])/\(name)/rss/"
+        }
+        guard let feed = make("https://\(host)/\(path)", policy) else { return invalid() }
+        return .plan(ProviderPlan(platform: .ghost, steps: [.feed(feed, format: .rss)]))
+    }
+
+    /// Bear Blog: Atom feed at `/feed/`; tag feeds with `?q=<tag>` (the blog's tag pages are `/blog/?q=<tag>`).
+    private static func bearBlog(host: String, segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if segments.first == "feed" { return .plan(ProviderPlan(platform: .bearBlog, steps: [.fetchOrDiscover(url)])) }
+        guard var components = URLComponents(string: "https://\(host)/feed/") else { return invalid() }
+        if segments == ["blog"], let tag = queryValue(url, "q"), !tag.isEmpty {
+            components.queryItems = [URLQueryItem(name: "q", value: tag)]
+        }
+        guard let feed = components.url.flatMap({ try? URLValidator.validateFetchURL($0, policy: policy) }) else { return invalid() }
+        return .plan(ProviderPlan(platform: .bearBlog, steps: [.feed(feed, format: .atom)]))
+    }
+
+    /// Micro.blog-hosted blogs: `/feed.xml`, and `/categories/<name>/feed.xml`.
+    private static func microBlog(host: String, segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if let last = segments.last, last.hasSuffix(".xml") || last.hasSuffix(".json") {
+            return .plan(ProviderPlan(platform: .microBlog, steps: [.fetchOrDiscover(url)]))
+        }
+        var path = "feed.xml"
+        if segments.count >= 2, segments[0] == "categories", let name = pathComponent(segments[1]) {
+            path = "categories/\(name)/feed.xml"
+        }
+        guard let feed = make("https://\(host)/\(path)", policy) else { return invalid() }
+        return .plan(ProviderPlan(platform: .microBlog, steps: [.feed(feed, format: .rss)]))
+    }
+
+    /// `micro.blog/<user>`: a blog's address need not match the username, so the profile page's own
+    /// advertised feed is used rather than a constructed one.
+    private static func microBlogProfile(segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if segments.first == "feeds" { return .plan(ProviderPlan(platform: .microBlog, steps: [.fetchOrDiscover(url)])) }
+        guard segments.count == 1, isCommunityName(segments[0]), !reservedMicroBlogPaths.contains(segments[0].lowercased()),
+              let page = make("https://micro.blog/\(segments[0])", policy)
+        else {
+            return .unsupported(name: "Micro.blog", reason: SourcePlatform.microBlog.addHint)
+        }
+        return .plan(ProviderPlan(platform: .microBlog, steps: [.discoverPage(page)]))
+    }
+
+    /// Write.as (WriteFreely): "add /feed/ to the end of the blog's URL"; hashtag pages (`/tag:<name>`) too.
+    private static func writeAs(segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        guard let blog = segments.first, isCommunityName(blog), !reservedWriteAsPaths.contains(blog.lowercased()) else {
+            return .unsupported(name: "Write.as", reason: SourcePlatform.writeAs.addHint)
+        }
+        if segments.last == "feed" { return .plan(ProviderPlan(platform: .writeAs, steps: [.fetchOrDiscover(url)])) }
+        var path = "\(blog)/feed/"
+        if segments.count >= 2, segments[1].hasPrefix("tag:"), let tag = pathComponent(String(segments[1].dropFirst(4))) {
+            path = "\(blog)/tag:\(tag)/feed/"
+        }
+        guard let feed = make("https://write.as/\(path)", policy) else { return invalid() }
+        return .plan(ProviderPlan(platform: .writeAs, steps: [.feed(feed, format: .rss)]))
+    }
+
+    // MARK: Code, research and packages
+
+    /// GitLab documents release, project, user and group activity feeds but not their URLs, so they come
+    /// from each page's own `<link rel="alternate">`: a project's releases page, a user's or group's page.
+    private static func gitlab(segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if segments.last?.hasSuffix(".atom") == true {
+            return .plan(ProviderPlan(platform: .gitlab, steps: [.fetchOrDiscover(url)]))
+        }
+        // Nested groups are allowed; GitLab's own routes start at the `-` segment.
+        let path = Array(segments.prefix { $0 != "-" })
+        guard let first = path.first, !reservedGitLabPaths.contains(first.lowercased()),
+              path.allSatisfy(isGitHubName), path.count <= 20
+        else {
+            return .unsupported(name: "GitLab", reason: SourcePlatform.gitlab.addHint)
+        }
+        var joined = path.joined(separator: "/")
+        if path.count >= 2 {
+            if joined.hasSuffix(".git") { joined.removeLast(4) }
+            guard let releases = make("https://gitlab.com/\(joined)/-/releases", policy) else { return invalid() }
+            return .plan(ProviderPlan(platform: .gitlab, steps: [.discoverPage(releases)]))
+        }
+        guard let page = make("https://gitlab.com/\(joined)", policy) else { return invalid() }
+        return .plan(ProviderPlan(platform: .gitlab, steps: [.discoverPage(page)]))
+    }
+
+    /// arXiv: "appending the category name to https://rss.arxiv.org/rss/", subject classes after a period,
+    /// several categories joined with `+`.
+    private static func arxiv(host: String, segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if host == "rss.arxiv.org" {
+            guard segments.count == 2, segments[0] == "rss" || segments[0] == "atom", isArxivCategoryList(segments[1]) else {
+                return .unsupported(name: "arXiv", reason: SourcePlatform.arxiv.addHint)
+            }
+            return .plan(ProviderPlan(platform: .arxiv, steps: [.fetchOrDiscover(url)]))
+        }
+        guard segments.count >= 2, segments[0] == "list" || segments[0] == "archive", isArxivCategoryList(segments[1]),
+              let feed = make("https://rss.arxiv.org/rss/\(segments[1])", policy)
+        else {
+            return .unsupported(name: "arXiv", reason: SourcePlatform.arxiv.addHint)
+        }
+        return .plan(ProviderPlan(platform: .arxiv, steps: [.feed(feed, format: .rss)]))
+    }
+
+    /// PyPI: Project Releases Feed `https://pypi.org/rss/project/<project_name>/releases.xml`.
+    private static func pypi(segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if segments.first == "rss" { return .plan(ProviderPlan(platform: .pypi, steps: [.fetchOrDiscover(url)])) }
+        guard segments.count >= 2, segments[0] == "project", isPackageName(segments[1]),
+              let feed = make("https://pypi.org/rss/project/\(segments[1])/releases.xml", policy)
+        else {
+            return .unsupported(name: "PyPI", reason: SourcePlatform.pypi.addHint)
+        }
+        return .plan(ProviderPlan(platform: .pypi, steps: [.feed(feed, format: .rss)]))
+    }
+
+    /// itch.io: "For any browse page URL … append .xml"; the home page maps to "Latest games uploaded".
+    private static func itch(segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
+        if segments.first == "feed" || segments.last?.hasSuffix(".xml") == true {
+            return .plan(ProviderPlan(platform: .itchIO, steps: [.fetchOrDiscover(url)]))
+        }
+        guard let first = segments.first else {
+            guard let latest = make("https://itch.io/feed/new.xml", policy) else { return invalid() }
+            return .plan(ProviderPlan(platform: .itchIO, steps: [.feed(latest, format: .rss)]))
+        }
+        let encoded = segments.compactMap(pathComponent)
+        guard itchBrowseSections.contains(first), encoded.count == segments.count,
+              let feed = make("https://itch.io/\(encoded.joined(separator: "/")).xml", policy)
+        else {
+            return .unsupported(name: "itch.io", reason: SourcePlatform.itchIO.addHint)
+        }
+        return .plan(ProviderPlan(platform: .itchIO, steps: [.feed(feed, format: .rss)]))
+    }
+
     // MARK: Handles
 
     private static func fediverseHandle(_ handle: String, policy: URLSafetyPolicy) -> ProviderRecognition {
@@ -288,7 +476,11 @@ public enum ProviderRecognizer {
         guard parts.count == 2, isCommunityName(parts[0]), let server = hostOnly(parts[1]),
               let page = make("https://\(server)/@\(parts[0])", policy)
         else { return invalid() }
-        return .plan(ProviderPlan(platform: .mastodon, steps: [.discoverPage(page)]))
+        // Mastodon profile pages advertise their feed; GoToSocial documents `/@name/feed.rss` when the owner
+        // turns RSS on. Both are servers of the same handle form, so the documented path is probed second.
+        var steps: [ResolutionStep] = [.discoverPage(page)]
+        if let gotosocial = make("https://\(server)/@\(parts[0])/feed.rss", policy) { steps.append(.probe(gotosocial, platform: .gotosocial)) }
+        return .plan(ProviderPlan(platform: .mastodon, steps: steps))
     }
 
     private static func blueskyHandle(_ input: String, policy: URLSafetyPolicy) -> ProviderRecognition {
@@ -405,6 +597,36 @@ public enum ProviderRecognizer {
             && name != "." && name != ".."
     }
 
+    /// One path segment, percent-encoded for reuse in a feed URL (labels and tags may contain spaces).
+    private static func pathComponent(_ segment: String) -> String? {
+        guard !segment.isEmpty, segment.count <= 200, segment != ".", segment != ".." else { return nil }
+        return segment.addingPercentEncoding(withAllowedCharacters: unreservedCharacters)
+    }
+
+    private static let unreservedCharacters = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+    private static func queryValue(_ url: URL, _ name: String) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value
+    }
+
+    /// arXiv categories (`cs`, `cs.AI`, `q-bio.NC`, `math-ph`), optionally joined with `+`.
+    private static func isArxivCategoryList(_ value: String) -> Bool {
+        let parts = value.split(separator: "+", omittingEmptySubsequences: false)
+        return !parts.isEmpty && parts.count <= 20 && parts.allSatisfy { part in
+            let pieces = part.split(separator: ".", omittingEmptySubsequences: false)
+            return (1...2).contains(pieces.count) && pieces.allSatisfy { piece in
+                !piece.isEmpty && piece.count <= 20 && piece.allSatisfy { $0.isASCII && ($0.isLetter || $0 == "-") }
+            }
+        }
+    }
+
+    /// Python package names: letters, digits, `.`, `_`, `-`, starting and ending with a letter or digit.
+    private static func isPackageName(_ name: String) -> Bool {
+        guard let first = name.first, let last = name.last, name.count <= 200 else { return false }
+        return first.isASCII && (first.isLetter || first.isNumber) && last.isASCII && (last.isLetter || last.isNumber)
+            && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "_" || $0 == "-") }
+    }
+
     private static func closedPlatform(_ bare: String) -> String? {
         switch bare {
         case "x.com", "twitter.com": return "X"
@@ -424,6 +646,29 @@ public enum ProviderRecognizer {
     ]
     private static let reservedMediumPaths: Set<String> = [
         "m", "me", "search", "plans", "about", "membership", "creators", "policy", "jobs-at-medium", "tag", "topics",
+    ]
+    /// WordPress.com's own service hosts, which are not user sites.
+    private static let reservedWordPressHosts: Set<String> = [
+        "en.wordpress.com", "public-api.wordpress.com", "developer.wordpress.com", "subscribe.wordpress.com",
+        "dashboard.wordpress.com", "wordpress.com", "www.wordpress.com", "s0.wordpress.com", "s1.wordpress.com", "s2.wordpress.com",
+    ]
+    /// Micro.blog's own service hosts (the help centre is a forum, not a blog).
+    private static let reservedMicroBlogHosts: Set<String> = ["help.micro.blog", "www.micro.blog", "api.micro.blog"]
+    private static let reservedMicroBlogPaths: Set<String> = [
+        "account", "about", "discover", "signin", "signup", "login", "new", "posts", "pricing", "books", "photos",
+        "mentions", "replies", "bookmarks", "feeds", "search",
+    ]
+    private static let reservedWriteAsPaths: Set<String> = [
+        "about", "api", "apps", "contact", "help", "login", "logout", "me", "new", "pad", "pricing", "privacy", "read",
+        "signup", "terms",
+    ]
+    private static let reservedGitLabPaths: Set<String> = [
+        "-", "admin", "api", "dashboard", "explore", "groups", "help", "projects", "public", "s", "search", "snippets",
+        "users",
+    ]
+    /// itch.io browse sections (the site's own navigation); their pages take `.xml` for a feed.
+    private static let itchBrowseSections: Set<String> = [
+        "games", "tools", "game-assets", "comics", "books", "physical-games", "soundtracks", "game-mods", "misc",
     ]
     private static let reservedTumblrPaths: Set<String> = [
         "dashboard", "explore", "search", "tagged", "settings", "login", "register", "about", "help", "privacy", "policy",

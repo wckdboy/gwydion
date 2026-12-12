@@ -160,10 +160,11 @@ struct AddSourceView: View {
             ?? String(localized: "Website or feed address", bundle: .module)
     }
 
-    /// Mastodon and Bluesky also offer a home-timeline sign-in.
+    /// Mastodon (and GoToSocial, which documents the Mastodon client API) and Bluesky also offer a
+    /// home-timeline sign-in.
     private var signInProvider: ConnectAccountView.Provider? {
         switch hintPlatform {
-        case .mastodon: .mastodon
+        case .mastodon, .gotosocial: .mastodon
         case .bluesky: .bluesky
         default: nil
         }
