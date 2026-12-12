@@ -17,6 +17,17 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
     case hackerNews
     case bluesky
     case mastodon
+    case gotosocial
+    case wordpress
+    case blogger
+    case ghost
+    case bearBlog
+    case microBlog
+    case writeAs
+    case gitlab
+    case arxiv
+    case pypi
+    case itchIO
     /// Only recognised so existing sources can be labelled; Reddit ended RSS support (ADR-0004).
     case reddit
 
@@ -33,6 +44,17 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         case .hackerNews: return String(localized: "Hacker News", bundle: .module)
         case .bluesky: return String(localized: "Bluesky", bundle: .module)
         case .mastodon: return String(localized: "Mastodon", bundle: .module)
+        case .gotosocial: return String(localized: "GoToSocial", bundle: .module)
+        case .wordpress: return String(localized: "WordPress", bundle: .module)
+        case .blogger: return String(localized: "Blogger", bundle: .module)
+        case .ghost: return String(localized: "Ghost", bundle: .module)
+        case .bearBlog: return String(localized: "Bear Blog", bundle: .module)
+        case .microBlog: return String(localized: "Micro.blog", bundle: .module)
+        case .writeAs: return String(localized: "Write.as", bundle: .module)
+        case .gitlab: return String(localized: "GitLab", bundle: .module)
+        case .arxiv: return String(localized: "arXiv", bundle: .module)
+        case .pypi: return String(localized: "PyPI", bundle: .module)
+        case .itchIO: return String(localized: "itch.io", bundle: .module)
         case .reddit: return String(localized: "Reddit", bundle: .module)
         }
     }
@@ -62,6 +84,28 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
             return String(localized: "Paste a profile link or a handle, such as @name.bsky.social. Sign in to read your home timeline instead.", bundle: .module)
         case .mastodon:
             return String(localized: "Paste a profile link or a handle, such as @name@mastodon.social. Sign in to read your home timeline instead.", bundle: .module)
+        case .gotosocial:
+            return String(localized: "Paste a profile link or a handle, such as @name@gts.example. The account must have its RSS feed turned on.", bundle: .module)
+        case .wordpress:
+            return String(localized: "Paste a WordPress.com site address, such as name.wordpress.com. Self-hosted WordPress sites work as websites.", bundle: .module)
+        case .blogger:
+            return String(localized: "Paste a blog address, such as name.blogspot.com, or a label link.", bundle: .module)
+        case .ghost:
+            return String(localized: "Paste a Ghost(Pro) site address, such as name.ghost.io, or a tag or author link. Ghost sites on their own domain work as websites.", bundle: .module)
+        case .bearBlog:
+            return String(localized: "Paste a blog address, such as name.bearblog.dev.", bundle: .module)
+        case .microBlog:
+            return String(localized: "Paste a blog address, such as name.micro.blog, or a category link.", bundle: .module)
+        case .writeAs:
+            return String(localized: "Paste a blog link, such as write.as/name, or a hashtag link. WriteFreely blogs on their own domain work as websites.", bundle: .module)
+        case .gitlab:
+            return String(localized: "Paste a project link for its releases, or a user or group link for public activity.", bundle: .module)
+        case .arxiv:
+            return String(localized: "Paste a category listing, such as arxiv.org/list/cs.AI/new, or a category feed.", bundle: .module)
+        case .pypi:
+            return String(localized: "Paste a project link, such as pypi.org/project/name, to follow its releases.", bundle: .module)
+        case .itchIO:
+            return String(localized: "Paste a browse page, such as itch.io/games/new-and-popular, or itch.io for the latest games.", bundle: .module)
         case .reddit:
             return String(localized: "Reddit no longer offers RSS feeds, so Reddit cannot be added.", bundle: .module)
         }
@@ -86,6 +130,16 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         if bare == "github.com" { return .github }
         if host == "news.ycombinator.com" { return .hackerNews }
         if bare == "bsky.app" { return .bluesky }
+        if host.hasSuffix(".wordpress.com") || bare == "wordpress.com" { return .wordpress }
+        if host.hasSuffix(".blogspot.com") || bare == "blogger.com" { return .blogger }
+        if host.hasSuffix(".ghost.io") { return .ghost }
+        if host.hasSuffix(".bearblog.dev") { return .bearBlog }
+        if host.hasSuffix(".micro.blog") || bare == "micro.blog" { return .microBlog }
+        if bare == "write.as" { return .writeAs }
+        if bare == "gitlab.com" { return .gitlab }
+        if bare == "arxiv.org" || host.hasSuffix(".arxiv.org") { return .arxiv }
+        if bare == "pypi.org" { return .pypi }
+        if bare == "itch.io" || host.hasSuffix(".itch.io") { return .itchIO }
 
         // Host-agnostic paths of self-hosted software (documented feed paths, ADR-0004).
         if path.hasPrefix("/feeds/c/") || path.hasPrefix("/feeds/u/") { return .lemmy }
@@ -93,6 +147,8 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         // Mastodon profile feeds (`/@name.rss`), as advertised by Mastodon profile pages.
         let segments = path.split(separator: "/")
         if segments.count == 1, segments[0].hasPrefix("@"), segments[0].hasSuffix(".rss") { return .mastodon }
+        // GoToSocial profile feeds (`/@name/feed.rss`), as documented by GoToSocial.
+        if segments.count == 2, segments[0].hasPrefix("@"), segments[1] == "feed.rss" { return .gotosocial }
         return .web
     }
 }

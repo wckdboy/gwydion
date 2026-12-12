@@ -26,8 +26,12 @@ struct SourcesView: View {
             list
                 .gwydionBackdrop()
                 .navigationTitle(Text("Sources", bundle: .module))
+                .navigationSubtitle(Text(verbatim: subtitle))
                 .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
+                    // Settings and Add share one glass capsule.
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button(LocalizedStringResource("Settings", bundle: .module), systemImage: "gearshape") { showingSettings = true }
+                            .keyboardShortcut(",", modifiers: .command)
                         Menu {
                             Button(LocalizedStringResource("Add source", bundle: .module), systemImage: "link.badge.plus") { showingAdd = true }
                                 .accessibilityIdentifier("add-source")
@@ -47,9 +51,6 @@ struct SourcesView: View {
                         } label: {
                             Label(LocalizedStringResource("Add", bundle: .module), systemImage: "plus")
                         }
-                    }
-                    ToolbarItem(placement: .secondaryAction) {
-                        Button(LocalizedStringResource("Settings", bundle: .module), systemImage: "gearshape") { showingSettings = true }
                     }
                 }
                 .refreshable { await model.refresh() }
@@ -76,6 +77,18 @@ struct SourcesView: View {
         }
     }
 
+    /// "6 sources · Updated 5 minutes ago" (or "Refreshing…"). Nothing before the first source.
+    private var subtitle: String {
+        guard !model.sources.isEmpty else { return "" }
+        var parts = [String(localized: "\(model.sources.count) sources", bundle: .module)]
+        if model.isRefreshing {
+            parts.append(String(localized: "Refreshing…", bundle: .module))
+        } else if let last = model.lastSuccessfulRefresh {
+            parts.append(String(localized: "Updated \(last.formatted(.relative(presentation: .named)))", bundle: .module))
+        }
+        return parts.joined(separator: " · ")
+    }
+
     @ViewBuilder
     private var list: some View {
         if model.sources.isEmpty {
@@ -94,7 +107,7 @@ struct SourcesView: View {
                 ForEach(groups.keys.sorted(), id: \.self) { group in
                     Section {
                         ForEach(groups[group] ?? []) { source in
-                            SourceRow(source: source, reconnect: { connecting = $0 })
+                            SourceRow(source: source, availability: model.providerAvailability, reconnect: { connecting = $0 })
                                 .swipeActions {
                                     Button(LocalizedStringResource("Remove", bundle: .module), systemImage: "trash", role: .destructive) {
                                         Task { await model.remove(source) }
@@ -115,6 +128,7 @@ struct SourcesView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .glassScrollEdges()
             .readableColumn()
         }
     }
@@ -158,6 +172,8 @@ struct SourcesView: View {
 
 struct SourceRow: View {
     let source: Source
+    /// Which platforms are offered now; a YouTube source pauses while YouTube is switched off.
+    let availability: ProviderAvailability
     var reconnect: (ConnectAccountView.Provider) -> Void = { _ in }
 
     var body: some View {
@@ -199,10 +215,10 @@ struct SourceRow: View {
 
     @ViewBuilder
     private var health: some View {
-        if !ProviderAvailability.isAvailable(source.platform) {
+        if !availability.isAvailable(source.platform) {
             // Kept with its cached items, but no longer refreshed: say why instead of showing "Healthy".
             StatusLabel(
-                Text(verbatim: ProviderAvailability.unavailableReason(source.platform)),
+                Text(verbatim: availability.unavailableReason(source.platform)),
                 systemImage: "pause.circle",
                 tone: .caution
             )

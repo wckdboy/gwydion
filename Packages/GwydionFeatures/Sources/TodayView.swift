@@ -8,6 +8,8 @@ struct TodayView: View {
 
     @Bindable var model: AppModel
     var selectTab: (AppTab) -> Void
+    /// An item to open, from the edition strip's Continue: pushed on iPhone, selected in the split view.
+    @Binding var openRequest: String?
     @State private var segment: Segment = .edition
     @State private var path: [String] = []
     @State private var selection: String?
@@ -16,6 +18,21 @@ struct TodayView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        layout
+            .onChange(of: openRequest, initial: true) { _, itemID in
+                guard let itemID else { return }
+                segment = .edition
+                if sizeClass == .regular {
+                    selection = itemID
+                } else {
+                    path = [itemID]
+                }
+                openRequest = nil
+            }
+    }
+
+    @ViewBuilder
+    private var layout: some View {
         if sizeClass == .regular {
             // iPad / large windows: list and reader side by side (GWYDION.md §4). Arrow keys move the
             // list selection; handled items advance to the next unread entry of the frozen edition.
@@ -51,8 +68,10 @@ struct TodayView: View {
         view
             .gwydionBackdrop()
             .navigationTitle(Text("Today", bundle: .module))
+            .navigationSubtitle(Text(verbatim: subtitle))
             .toolbar {
-                ToolbarItem(placement: .secondaryAction) {
+                // Layout and Refresh share one glass capsule.
+                ToolbarItemGroup(placement: .primaryAction) {
                     @Bindable var preferences = model.preferences
                     Picker(selection: $preferences.editionLayout) {
                         Label(LocalizedStringResource("Cards", bundle: .module), systemImage: "rectangle.grid.1x2").tag(EditionLayout.cards)
@@ -61,8 +80,6 @@ struct TodayView: View {
                         Label(LocalizedStringResource("Layout", bundle: .module), systemImage: usesCards ? "rectangle.grid.1x2" : "list.bullet")
                     }
                     .pickerStyle(.menu)
-                }
-                ToolbarItem(placement: .primaryAction) {
                     Button {
                         Task { await model.refresh() }
                     } label: {
@@ -73,6 +90,14 @@ struct TodayView: View {
                 }
             }
             .refreshable { await model.refresh() }
+    }
+
+    /// "Saturday 12 December": the edition's date (today's before one starts), plus "Edition complete" when done.
+    /// The count of what is left lives in the header's progress only, so it is not repeated here.
+    private var subtitle: String {
+        let date = (model.edition?.edition.createdAt ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
+        guard let edition = model.edition, !model.sources.isEmpty, edition.edition.status == .completed else { return date }
+        return date + " · " + String(localized: "Edition complete", bundle: .module)
     }
 
     private var usesCards: Bool { model.preferences.editionLayout == .cards }
@@ -115,6 +140,7 @@ struct TodayView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .glassScrollEdges()
             .cardRowSpacing()
             .readableColumn()
             .animation(nil, value: segment)
@@ -125,10 +151,13 @@ struct TodayView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: GwydionSpacing.xs) {
-            GwydionTypography.wordmark("Gwydion")
-            Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(GwydionColor.ink)
+            // The date and what is left now sit in the navigation subtitle; the header keeps the mark,
+            // refresh status and the edition's progress.
+            HStack(spacing: GwydionSpacing.xs) {
+                GwydionMarkTile(size: 20)
+                GwydionTypography.wordmark("Gwydion")
+            }
+            .accessibilityElement(children: .combine)
             HStack(spacing: GwydionSpacing.s) {
                 if model.isRefreshing {
                     StatusLabel(Text("Refreshing…", bundle: .module), systemImage: "arrow.triangle.2.circlepath")

@@ -2,43 +2,83 @@ import GwydionConnectors
 import GwydionCore
 import GwydionDesignSystem
 import SwiftUI
+import Synchronization
 
 /// Which catalog providers the app offers (ADR-0004). The engine knows more than the app may ship.
-public enum ProviderAvailability {
-    /// YouTube channel feeds need the owner's sign-off before release: YouTube's robots.txt and Terms
-    /// raise questions recorded in docs/adr/0004-provider-catalog.md ("YouTube terms (owner decision
-    /// required)"). Until the owner approves, YouTube is not in the picker and YouTube links are refused
-    /// with an explanation. Flip only with that recorded sign-off.
-    public static let youTubeApprovedByOwner = false
+///
+/// YouTube channel feeds are opt-in per user (owner decision 2026-12-12, issue #29): Google documents the feed,
+/// but YouTube's robots.txt and Terms raise questions recorded in docs/adr/0004-provider-catalog.md, so the
+/// person using the app decides in Settings. While it is off, YouTube is not in the picker, YouTube links are
+/// refused with an explanation, and existing YouTube sources are kept but not refreshed. Reddit is never offered.
+public struct ProviderAvailability: Sendable, Equatable {
+    public var youTubeEnabled: Bool
 
-    public static func isAvailable(_ platform: SourcePlatform) -> Bool {
+    public init(youTubeEnabled: Bool) {
+        self.youTubeEnabled = youTubeEnabled
+    }
+
+    public func isAvailable(_ platform: SourcePlatform) -> Bool {
         switch platform {
-        case .youtube: return youTubeApprovedByOwner
+        case .youtube: return youTubeEnabled
         case .reddit: return false
         default: return true
         }
     }
 
     /// Picker order from the catalog (generic web first), without providers that are not available.
-    public static var offeredRecipes: [ProviderRecipe] {
+    public var offeredRecipes: [ProviderRecipe] {
         ProviderCatalog.recipes.filter { isAvailable($0.platform) }
     }
 
-    /// The held-back platform an engine `.unsupported(name:)` result refers to (a YouTube video or playlist link)
-    /// while YouTube awaits owner sign-off. Reddit keeps the engine's own reason (its RSS ended).
-    public static func heldBack(named name: String) -> SourcePlatform? {
+    /// The switched-off platform an engine `.unsupported(name:)` result refers to (a YouTube video or playlist
+    /// link) while YouTube is off. Reddit keeps the engine's own reason (its RSS ended).
+    public func heldBack(named name: String) -> SourcePlatform? {
         if name == SourcePlatform.youtube.displayName || name == "YouTube" { return isAvailable(.youtube) ? nil : .youtube }
         return nil
     }
 
+    /// Why the app must not contact `url`, or `nil` if it may. Used by the feed and image HTTP clients, before the
+    /// first request and every redirect hop. While YouTube is off this also covers YouTube's image and embed hosts,
+    /// so thumbnails of kept YouTube items (or YouTube images embedded in other feeds) do not reach YouTube either.
+    public func refusal(for url: URL) -> String? {
+        let platform = SourcePlatform.identify(feedURL: url, provider: .rss)
+        if !isAvailable(platform) { return unavailableReason(platform) }
+        if !youTubeEnabled, let host = url.host?.lowercased(),
+           Self.youTubeMediaDomains.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+            return unavailableReason(.youtube)
+        }
+        return nil
+    }
+
+    /// YouTube's thumbnail, avatar, privacy-embed and video hosts.
+    static let youTubeMediaDomains = ["ytimg.com", "ggpht.com", "youtube-nocookie.com", "googlevideo.com"]
+
     /// Why a recognised platform cannot be added.
-    public static func unavailableReason(_ platform: SourcePlatform) -> String {
+    public func unavailableReason(_ platform: SourcePlatform) -> String {
         switch platform {
         case .youtube:
-            return String(localized: "YouTube is not available in Gwydion yet. It is waiting for a review of YouTube’s terms.", bundle: .module)
+            return String(localized: "YouTube is turned off. You can turn it on in Settings → YouTube.", bundle: .module)
         default:
             return platform.addHint
         }
+    }
+}
+
+/// The current `ProviderAvailability`, readable from any thread. Refresh and the HTTP client's destination check
+/// run off the main actor and must see a Settings change immediately, not at the next launch.
+public final class ProviderAvailabilityGate: Sendable {
+    private let state: Mutex<ProviderAvailability>
+
+    public init(_ availability: ProviderAvailability) {
+        state = Mutex(availability)
+    }
+
+    public var current: ProviderAvailability {
+        state.withLock { $0 }
+    }
+
+    func update(_ availability: ProviderAvailability) {
+        state.withLock { $0 = availability }
     }
 }
 
@@ -57,6 +97,17 @@ extension SourcePlatform {
         case .hackerNews: "y.square"
         case .bluesky: "cloud"
         case .mastodon: "bubble.left.and.bubble.right"
+        case .gotosocial: "bubble.left.and.text.bubble.right"
+        case .wordpress: "w.circle"
+        case .blogger: "b.square"
+        case .ghost: "doc.richtext"
+        case .bearBlog: "pawprint"
+        case .microBlog: "text.bubble"
+        case .writeAs: "pencil.line"
+        case .gitlab: "arrow.triangle.branch"
+        case .arxiv: "graduationcap"
+        case .pypi: "shippingbox"
+        case .itchIO: "gamecontroller"
         case .reddit: "bubble.left"
         }
     }

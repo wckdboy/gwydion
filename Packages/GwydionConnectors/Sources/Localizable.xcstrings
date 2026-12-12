@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ asks automated clients not to fetch its feeds (robots.txt), so Gwydion does not add them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beder automatiske klienter om ikke at hente sine feeds (robots.txt), så Gwydion tilføjer dem ikke."
+          }
+        }
+      }
+    },
     "%@ does not offer a public feed. Closed platforms cannot be added as sources." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30,6 +41,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple dokumenterer ikke, hvordan man finder en podcasts RSS-feed ud fra et Apple Podcasts-link. Indsæt i stedet podcastens RSS-feedadresse."
+          }
+        }
+      }
+    },
+    "Bear Blog" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bear Blog"
+          }
+        }
+      }
+    },
+    "Blogger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blogger"
           }
         }
       }
@@ -111,6 +144,17 @@
         }
       }
     },
+    "Ghost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghost"
+          }
+        }
+      }
+    },
     "GitHub" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -118,6 +162,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GitHub"
+          }
+        }
+      }
+    },
+    "GitLab" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitLab"
+          }
+        }
+      }
+    },
+    "GoToSocial" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GoToSocial"
           }
         }
       }
@@ -234,6 +300,17 @@
         }
       }
     },
+    "Micro.blog" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro.blog"
+          }
+        }
+      }
+    },
     "No Bluesky account was found for %@." : {
       "comment" : "Argument: Bluesky handle, e.g. alice.bsky.social.",
       "extractionState" : "manual",
@@ -269,6 +346,17 @@
         }
       }
     },
+    "Paste a Ghost(Pro) site address, such as name.ghost.io, or a tag or author link. Ghost sites on their own domain work as websites." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt adressen på et Ghost(Pro)-websted, f.eks. navn.ghost.io, eller et link til et tag eller en forfatter. Ghost-websteder på eget domæne virker som websteder."
+          }
+        }
+      }
+    },
     "Paste a Tumblr blog address, such as name.tumblr.com." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -276,6 +364,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indsæt adressen på en Tumblr-blog, f.eks. navn.tumblr.com."
+          }
+        }
+      }
+    },
+    "Paste a WordPress.com site address, such as name.wordpress.com. Self-hosted WordPress sites work as websites." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt adressen på et WordPress.com-websted, f.eks. navn.wordpress.com. Selvhostede WordPress-websteder virker som websteder."
           }
         }
       }
@@ -291,6 +390,39 @@
         }
       }
     },
+    "Paste a blog address, such as name.bearblog.dev." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt en blogadresse, f.eks. navn.bearblog.dev."
+          }
+        }
+      }
+    },
+    "Paste a blog address, such as name.blogspot.com, or a label link." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt en blogadresse, f.eks. navn.blogspot.com, eller et link til en etiket."
+          }
+        }
+      }
+    },
+    "Paste a blog address, such as name.micro.blog, or a category link." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt en blogadresse, f.eks. navn.micro.blog, eller et link til en kategori."
+          }
+        }
+      }
+    },
     "Paste a blog address, such as name.tumblr.com." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -298,6 +430,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indsæt en blogadresse, f.eks. navn.tumblr.com."
+          }
+        }
+      }
+    },
+    "Paste a blog link, such as write.as/name, or a hashtag link. WriteFreely blogs on their own domain work as websites." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et bloglink, f.eks. write.as/navn, eller et link til et hashtag. WriteFreely-blogge på eget domæne virker som websteder."
+          }
+        }
+      }
+    },
+    "Paste a browse page, such as itch.io/games/new-and-popular, or itch.io for the latest games." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt en oversigtsside, f.eks. itch.io/games/new-and-popular, eller itch.io for de nyeste spil."
+          }
+        }
+      }
+    },
+    "Paste a category listing, such as arxiv.org/list/cs.AI/new, or a category feed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt en kategoriliste, f.eks. arxiv.org/list/cs.AI/new, eller et kategorifeed."
           }
         }
       }
@@ -346,6 +511,17 @@
         }
       }
     },
+    "Paste a profile link or a handle, such as @name@gts.example. The account must have its RSS feed turned on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et profillink eller et handle, f.eks. @navn@gts.example. Kontoen skal have sit RSS-feed slået til."
+          }
+        }
+      }
+    },
     "Paste a profile link or a handle, such as @name@mastodon.social. Sign in to read your home timeline instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -364,6 +540,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indsæt et link til en profil, en publikation eller et emne, f.eks. medium.com/@navn."
+          }
+        }
+      }
+    },
+    "Paste a project link for its releases, or a user or group link for public activity." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et projektlink for dets udgivelser eller et bruger- eller gruppelink for offentlig aktivitet."
+          }
+        }
+      }
+    },
+    "Paste a project link, such as pypi.org/project/name, to follow its releases." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et projektlink, f.eks. pypi.org/project/navn, for at følge dets udgivelser."
           }
         }
       }
@@ -419,6 +617,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PeerTube"
+          }
+        }
+      }
+    },
+    "PyPI" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PyPI"
           }
         }
       }
@@ -768,6 +977,17 @@
         }
       }
     },
+    "Vimeo has discontinued its RSS feeds." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vimeo er holdt op med at tilbyde RSS-feeds."
+          }
+        }
+      }
+    },
     "Website" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -775,6 +995,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Websted"
+          }
+        }
+      }
+    },
+    "WordPress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WordPress"
+          }
+        }
+      }
+    },
+    "Write.as" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write.as"
           }
         }
       }
@@ -830,6 +1072,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Serveren er ved at genopbygge din Mastodon-hjemmetidslinje. Prøv igen om lidt."
+          }
+        }
+      }
+    },
+    "arXiv" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "arXiv"
+          }
+        }
+      }
+    },
+    "itch.io" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "itch.io"
           }
         }
       }

@@ -58,6 +58,9 @@ public struct FeedResolver: Sendable {
 
     public func execute(_ plan: ProviderPlan) async throws -> [DiscoveredFeed] {
         var lastError: Error?
+        // The first error worth telling the user (rate limited, forbidden, offline…) wins: a later fallback probe
+        // that simply finds nothing must not hide it behind "No feed was found".
+        var reportable: GwydionError?
         for step in plan.steps {
             do {
                 let feeds = try await run(step)
@@ -66,17 +69,19 @@ public struct FeedResolver: Sendable {
                 throw CancellationError()
             } catch {
                 lastError = error
+                if reportable == nil, let error = error as? GwydionError, Self.isReportable(error) { reportable = error }
             }
         }
-        if let error = lastError as? GwydionError {
-            switch error {
-            case .unauthorized, .forbidden, .rateLimited, .transient, .unsafeURL, .offline: throw error
-            default: break
-            }
-        } else if let lastError {
-            throw lastError
-        }
+        if let reportable { throw reportable }
+        if let lastError, !(lastError is GwydionError) { throw lastError }
         throw GwydionError.unsupported(String(localized: "No RSS, Atom or JSON Feed was found at that address.", bundle: .module))
+    }
+
+    private static func isReportable(_ error: GwydionError) -> Bool {
+        switch error {
+        case .unauthorized, .forbidden, .rateLimited, .transient, .unsafeURL, .offline: true
+        default: false
+        }
     }
 
     private func run(_ step: ResolutionStep) async throws -> [DiscoveredFeed] {

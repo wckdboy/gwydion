@@ -46,6 +46,7 @@ struct SavedView: View {
         content
             .gwydionBackdrop()
             .navigationTitle(Text("Saved", bundle: .module))
+            .navigationSubtitle(Text(verbatim: model.bookmarks.isEmpty ? "" : String(localized: "\(model.bookmarks.count) saved items", bundle: .module)))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -95,8 +96,9 @@ struct SavedView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-        .cardRowSpacing()
-        .readableColumn()
+            .glassScrollEdges()
+            .cardRowSpacing()
+            .readableColumn()
         }
     }
 }

@@ -1,7 +1,8 @@
 # ADR-0004: Provider catalog, recognition and Mastodon-compatible servers
 
-- **Status / date / owner:** Proposed (issue #18) · 2026-12-12 · Owner: `wckdboy/gwydion` repository owner.
-  The YouTube entry needs owner sign-off before release (see Consequences and risks).
+- **Status / date / owner:** Proposed (issue #18; extended by issue #30) · 2026-12-12 · Owner: `wckdboy/gwydion`
+  repository owner. YouTube: owner decision 2026-12-12 (issue #29): each user decides, with an opt-in switch in
+  Settings that is off by default (see Consequences and risks).
 
 ## Context and constraints
 
@@ -13,6 +14,12 @@ honesty") applies:
 - Check the current official documentation first, and never invent API contracts.
 - Never bypass provider restrictions or scrape.
 - Closed platforms (X, Instagram, Facebook, TikTok, Threads, LinkedIn) are never native feed sources.
+
+Issue #30 asked for a second round: more public, read-only sources whose feed URL or feed autodiscovery the
+platform documents itself. Each candidate's official documentation and robots.txt were checked on 2026-12-12.
+Those that verified were added; those whose robots.txt disallows the feed path, or that ended their feeds, are
+excluded with a reason; those with no official documentation are left out (generic discovery still finds a
+feed their pages advertise, without any platform claim). The round-2 rows are in the table below.
 
 Further constraints:
 
@@ -94,8 +101,12 @@ Further constraints:
    App registration now sends `redirect_uris` as a single string. Mastodon documents "String or Array of
    Strings", and GoToSocial and Pixelfed document a string.
 
-**Enforcing availability (added with PR #26).** Platforms the app does not offer (YouTube until the owner signs off,
-Reddit) are refused at three points:
+**Enforcing availability (added with PR #26; per-user since issue #29).** Platforms the app does not offer (YouTube
+while the user has it switched off, Reddit always) are refused at three points. All three read the current setting
+through `ProviderAvailabilityGate`, a lock-protected value owned by `ReadingPreferences`, so switching YouTube off in
+Settings takes effect for the next request, not the next launch. The image pipeline gets its own client with the same
+rule (`ProviderAvailability.refusal(for:)`), which while YouTube is off also refuses YouTube's image and embed hosts
+(`ytimg.com`, `ggpht.com`, `youtube-nocookie.com`, `googlevideo.com`):
 1. The feed `URLSessionHTTPClient` gets a caller-owned `refusesDestination` rule. It runs before the first request
    and before every redirect hop, so a redirect cannot reach those hosts.
 2. The refresh coordinator gets no connector for such sources.
@@ -107,7 +118,7 @@ Sources added earlier keep their cached items and show why they no longer refres
 
 | Provider | Verdict | Official source | What it establishes |
 |---|---|---|---|
-| YouTube channel | Offered (owner sign-off) | https://developers.google.com/youtube/v3/guides/push_notifications | "Set the topic URL to `https://www.youtube.com/xml/feeds/videos.xml?channel_id=CHANNEL_ID`"; Atom. `@handle`, `/c/` and `/user/` pages are resolved by the channel page's own `<link rel="alternate">`. |
+| YouTube channel | Offered (user opt-in, off by default) | https://developers.google.com/youtube/v3/guides/push_notifications | "Set the topic URL to `https://www.youtube.com/xml/feeds/videos.xml?channel_id=CHANNEL_ID`"; Atom. `@handle`, `/c/` and `/user/` pages are resolved by the channel page's own `<link rel="alternate">`. |
 | YouTube playlist | **Excluded** | same | Playlist feeds (`?playlist_id=`) are not documented by Google. |
 | Reddit | **Excluded** | https://support.reddithelp.com/hc/en-us/articles/55472297340308-Changelog-November-10-2026 ; https://support.reddithelp.com/hc/en-us/articles/16160319875092-Reddit-Data-API-Wiki | "Reddit will stop supporting RSS feeds" (ending 13 Nov 2026); the Data API requires registered OAuth clients ("Traffic not using OAuth or login credentials will be blocked"). Recognised so the UI can explain, never fetched. |
 | Lemmy | Offered | https://join-lemmy.org/docs/contributors/04-api.html | "RSS/Atom feeds": `/feeds/c/community-name.xml?sort=Hot`, `/feeds/u/<user>.xml?sort=Hot`. Token-bearing private feeds are not used. |
@@ -119,6 +130,23 @@ Sources added earlier keep their cached items and show why they no longer refres
 | Hacker News | Offered (autodiscovery) | https://news.ycombinator.com/ | The front page advertises `<link rel="alternate" type="application/rss+xml" href="rss">`. Nothing else is documented, so only the advertised front-page feed is used. |
 | Bluesky profile | Offered (autodiscovery) | https://bsky.app/profile/bsky.app/post/3kh5rjl6bgu2i (official @bsky.app account, 2023-12-22) | "RSS feeds for profiles! … pasting your profile link into your RSS feed reader and it will automatically be discovered." The `/rss` path is only taken from the page. Custom feeds and lists have no public feed. |
 | Mastodon profile | Offered (autodiscovery) | https://docs.joinmastodon.org/user/network/ | "Every account and tag page provide an RSS feed … auto-discoverable from the account and tag pages." Hashtag pages fall to generic discovery (no platform claim). |
+| WordPress.com | Offered | https://wordpress.com/support/feeds/ ; https://developer.wordpress.org/advanced-administration/wordpress/feeds/ | "To view the RSS feed URL of your site, add /feed/ to the end of your website's URL"; category, tag and author archives: "https://yourgroovydomain.com/category/features/feed/" and likewise `/tag/…/feed/`, `/author/…/feed/`. Built offline for `*.wordpress.com`; self-hosted WordPress and custom domains use generic discovery. robots.txt does not disallow `/feed/`. |
+| Blogger | Offered | https://support.google.com/blogger/answer/97933 | "Atom 1.0: http://blogname.blogspot.com/feeds/posts/default"; label feeds "…/feeds/posts/default/-/[label]". Built offline for `*.blogspot.com` over HTTPS (ATS; blogspot serves HTTPS). |
+| Ghost(Pro) | Offered | https://ghost.org/help/where-can-i-find-my-rss-feed/ | "adding /rss/ to most URLs on your Ghost publication produces an automatically generated rss feed": main index `/rss/`, `/author/<name>/rss/`, `/tag/<name>/rss/`. Built offline for `*.ghost.io`; Ghost on a custom domain uses generic discovery. Private sites have no public feed. |
+| Bear Blog | Offered | https://docs.bearblog.dev/rss-and-atom-feeds/ | "Atom feed https://<your-blog>.bearblog.dev/feed/"; "Feeds filtered by a tag can be accessed with the query parameter q". |
+| Micro.blog | Offered | https://help.micro.blog/t/feeds/94 | "https://username.micro.blog/feed.xml — Posts for the published microblog"; "…/categories/my-category/feed.xml". A blog's subdomain need not match the username, so `micro.blog/<user>` uses the profile page's advertised feed. Timeline and mentions feeds are not offered (they are another person's view). |
+| Write.as / WriteFreely | Offered | https://writefreely.org/docs/v0.17.0/writer/following | "To access a WriteFreely blog's RSS feed, add "/feed/" to the end of the blog's URL"; hashtag feeds likewise. Write.as runs WriteFreely; built offline for `write.as/<blog>`; self-hosted WriteFreely uses generic discovery. |
+| GitLab | Offered (autodiscovery) | https://docs.gitlab.com/user/project/releases/ ; https://docs.gitlab.com/security/tokens/ | "GitLab provides an RSS feed of a project's releases"; "GitLab provides RSS feeds in the following places: … Project activity, Group activity, User activity … Tags, Releases". The URLs are not documented, so they come from the releases page and the user or group page's own `<link rel="alternate">`. Token-bearing feeds are never used. robots.txt does not disallow releases or `.atom`. |
+| arXiv | Offered | https://info.arxiv.org/help/rss.html | "The URL for each category … is constructed by appending the category name to https://rss.arxiv.org/rss/"; subject classes after "a period (.)"; several categories joined with "+". The page asks readers to review the API Terms of Use; one feed polled by one reader is within them. |
+| PyPI | Offered | https://docs.pypi.org/api/feeds/ | "Project Releases Feed … Feed URL: https://pypi.org/rss/project/<project_name>/releases.xml". robots.txt does not disallow `/rss/`. |
+| itch.io | Offered | https://itch.io/docs/api/overview | "For any browse page URL … you can append .xml to the end of the URL to get access to an RSS feed"; "Latest games uploaded: http://itch.io/feed/new.xml" (used, over HTTPS, for the home page). Creator subdomains document no feed and use generic discovery. |
+| GoToSocial profile | Offered (documented path) | https://docs.gotosocial.org/en/latest/user_guide/rss/ | "When enabled, the RSS feed for your account will be available at https://[your-instance-domain]/@[your_username]/feed.rss"; off by default. `@user@server` and `/@user` plans probe this path after the Mastodon profile page, and accept it only if it parses as a feed. |
+| Vimeo | **Excluded** | https://help.vimeo.com/hc/en-us/articles/12427942328209-Deprecated-APIs-libraries-and-upload-methods | "These feeds have been discontinued due to low usage." |
+| Flickr | **Excluded** (robots.txt) | https://www.flickr.com/services/feeds/ ; https://www.flickr.com/robots.txt | Feeds are documented ("feeds are linked to throughout the site"), but robots.txt has `User-agent: *` / `Disallow: /`. |
+| Lobsters | **Excluded** (robots.txt) | https://lobste.rs/about ; https://lobste.rs/robots.txt | "Per-tag, multi-tag and site-wide RSS feeds are available to the public", but robots.txt has `User-agent: *` / `Disallow: /`. |
+| Stack Exchange | **Excluded** (robots.txt) | https://stackoverflow.com/robots.txt | `User-agent: *` / `Disallow: /` (with `Content-signal: search=no`). Covers Stack Overflow and the `*.stackexchange.com` network sites. |
+| Wikipedia | **Excluded** (robots.txt) | https://www.mediawiki.org/wiki/Extension:FeaturedFeeds/WMF_deployment ; https://en.wikipedia.org/robots.txt | Featured feeds (`featured`, `potd`, `onthisday`, …) are served by `/w/api.php?action=featuredfeed`, and robots.txt disallows `/w/` for all agents. |
+| Codeberg | **Excluded** (robots.txt) | https://codeberg.org/robots.txt | `Disallow: /*.atom$` and `Disallow: /*.rss$`. Forgejo and Gitea do not document their feed URLs (Gitea documents only the `ENABLE_FEED` switch), so self-hosted servers use generic discovery. |
 | Apple Podcasts | **Excluded** | https://performance-partners.apple.com/search-api | The Lookup endpoint is documented (about 20 calls per minute), but the `feedUrl` field and the podcasts.apple.com URL shape are not. Users paste the show's RSS feed, which generic resolution handles. |
 | NodeInfo | Used | https://nodeinfo.diaspora.software/protocol.html ; schemas 2.0 and 2.1 (github.com/jhass/nodeinfo) | `/.well-known/nodeinfo` JRD links; "follow the link matching the highest schema version it supports"; `software.name` `^[a-z0-9-]+$`. |
 | Mastodon apps | Used | https://docs.joinmastodon.org/methods/apps/ | `redirect_uris`: "String or Array of Strings". |
@@ -132,6 +160,19 @@ The `software.name` values `mastodon`, `gotosocial` and `pixelfed` are not state
 They come from the NodeInfo implementations in the projects' official source repositories and match what
 public servers report. They are used only to choose a display name and the documented scope set. A wrong
 match fails safe: an unknown name is treated like no NodeInfo at all.
+
+**Left out in round 2 (no official documentation found on 2026-12-12):** DEV Community (its help documents only
+importing a blog's RSS into DEV), Hashnode, Letterboxd (its help and API pages refused automated access, so they
+could not be checked), Steam news, Pixelfed and Misskey or Sharkey profile feeds, Mbin and PieFed magazine feeds,
+and Forgejo or Gitea feed URLs. Pages of these that advertise a feed with `<link rel="alternate">` are still found
+by generic discovery and labelled "Website". Podcasts stay with generic resolution: there is no platform to
+recognise beyond the RSS feed itself.
+
+**Robots.txt exclusions are recognised and refused at Add Source**, like Reddit, with "<name> asks automated clients
+not to fetch its feeds (robots.txt)". They are not yet refused at refresh time or OPML import, because that check
+lives in `ProviderAvailability`, which keys on `SourcePlatform` and is being reworked separately; they have no
+`SourcePlatform` case and label as "Website". Like YouTube, the owner may decide that a reader fetching a feed the
+user chose is not crawling, and offer them.
 
 Not verified, so not claimed: Friendica, Iceshrimp, Misskey and Sharkey. They fall into "unknown software",
 and sign-in is attempted as before. None of the compatible servers document PKCE or `force_login`. Unknown
@@ -153,13 +194,19 @@ ADR-0002 for Mastodon versions before 4.3.
 
 ## Consequences and risks
 
-- **YouTube terms (owner decision required).** YouTube's robots.txt disallows `/feeds/videos.xml` for all
-  user agents; it does not disallow the documented `/xml/feeds/` path. YouTube's Terms forbid "automated
-  means … except … public search engines". A feed reader fetching a channel feed the user chose, which the
-  channel page advertises, is ordinary user-agent behaviour, not crawling. Still, the owner must accept this
-  before release, or remove the YouTube recipe (one line in `ProviderCatalog`, plus recognition).
+- **YouTube terms (decided 2026-12-12: the user decides, issue #29).** YouTube's robots.txt disallows
+  `/feeds/videos.xml` for all user agents; it does not disallow the documented `/xml/feeds/` path. YouTube's Terms
+  forbid "automated means … except … public search engines". A feed reader fetching a channel feed the user chose,
+  which the channel page advertises, is ordinary user-agent behaviour, not crawling. The owner chose to leave the
+  call to each user rather than decide for everyone: YouTube is off by default; Settings → YouTube explains the
+  robots.txt and Terms situation and asks for confirmation before switching it on. While it is off, YouTube is not
+  in the picker, YouTube links are refused with a pointer to the setting, OPML entries are skipped and existing
+  YouTube sources are kept but not refreshed. Removing YouTube entirely remains one line in `ProviderCatalog`.
 - **Self-hosted labels are heuristics.** A non-Lemmy site serving `/feeds/c/…`, or a non-Mastodon site with
-  `/@name.rss`, would be labelled Lemmy or Mastodon. The label is display only and never changes behaviour.
+  `/@name.rss`, would be labelled Lemmy or Mastodon; likewise `/@name/feed.rss` is labelled GoToSocial, and any
+  `*.itch.io` feed itch.io. The label is display only and never changes behaviour.
+- **Extra request for fediverse handles.** When a profile page advertises no feed, the GoToSocial path is probed
+  once more on the same server before "No feed found". A Mastodon page that advertises its feed stops there.
 - **Platform pages can change.** Autodiscovery depends on each page keeping its `<link rel="alternate">`. If
   that breaks, resolution falls back to "No feed found", never to scraping.
 - **Server variation.** Pixelfed access tokens carry `expires_in` and a refresh token. Gwydion does not refresh
@@ -174,7 +221,10 @@ ADR-0002 for Mastodon versions before 4.3.
 
 - `swift test`:
   - recognition table for every platform and its edge cases: host prefixes, trailing slashes, query strings,
-    invalid and unsafe input, local-source mode;
+    invalid and unsafe input, local-source mode; round 2 adds each input form of the new providers, reserved
+    service hosts and paths, and the excluded platforms (`Provider recognition, round 2`);
+  - round-2 resolution with stubbed HTTP: documented feeds with no fetch, GitLab and Micro.blog page discovery,
+    the GoToSocial probe, and exclusions that throw without a request (`Provider resolution, round 2`);
   - resolution with stubbed HTTP: documented feed with no fetch, YouTube rewrite, GitHub releases and tags,
     Lemmy and PeerTube probes, generic fallback, private links dropped, error propagation;
   - the `Accept` header;
@@ -187,4 +237,4 @@ ADR-0002 for Mastodon versions before 4.3.
 
 ## References and supersedes
 
-- GWYDION.md §§3, 8, 12. ADR-0001, ADR-0002. Issue #18. Supersedes: none.
+- GWYDION.md §§3, 8, 12. ADR-0001, ADR-0002. Issues #18 and #30. Supersedes: none.

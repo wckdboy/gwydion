@@ -41,7 +41,8 @@ Constraints from AGENTS.md and GWYDION.md §§5, 12, 13:
    folder (default budget 500 MB), file names are SHA-256 of URL + bucket, written atomically with
    complete-until-first-unlock protection and excluded from backup. `purge(urls:)` and `purgeAll()`
    remove both and cancel in-flight loads; `GwydionStore.cachedMediaURLs(forSourceID:/forAccountID:)`
-   lists the URLs to purge on source/account removal.
+   lists the URLs to purge on source/account removal, including image URLs a refresh replaced (kept per
+   source in `displaced_media`, migration v6, issue #27) and excluding URLs another source still uses.
 6. **User control.** Each load takes an `ImageNetworkPolicy`: `.cacheOnly` (the "Load images" setting
    off: never contacts a host), `.respectsLowDataMode` (default) or `.unrestricted` (explicit tap).
 7. **Schema.** Migration v4 adds `attachments.preview_url`, `width`, `height` and `position`.

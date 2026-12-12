@@ -110,7 +110,7 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         snapshot("22-recognised-lemmy")
 
         replace(field, with: "youtube.com/@example")
-        let youtube = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "YouTube is not available")).firstMatch
+        let youtube = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "YouTube is turned off")).firstMatch
         XCTAssertTrue(youtube.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Find"].isEnabled)
         snapshot("23-youtube-unavailable")
@@ -123,6 +123,42 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["Systems & Compilers Dispatch (Demo)"].waitForExistence(timeout: 5))
         snapshot("24-sources-badges")
+    }
+
+    /// YouTube is the user's decision (issue #29): off by default; turning it on asks first, then the picker offers
+    /// YouTube and a channel link is recognised and can be looked up.
+    @MainActor
+    func testYouTubeOptIn() throws {
+        launchWithDemo()
+        openSettings()
+        let youtube = app.switches["settings-youtube"]
+        scrollTo(youtube)
+        XCTAssertEqual(youtube.value as? String, "0", "YouTube must be off by default")
+        flip(youtube)
+        let turnOn = app.buttons["Turn On"]
+        XCTAssertTrue(turnOn.waitForExistence(timeout: 5), "Turning YouTube on must ask first")
+        snapshot("25-youtube-confirm")
+        turnOn.tap()
+        XCTAssertTrue(waitForValue(youtube, "1"), "YouTube did not switch on")
+        app.buttons["Done"].firstMatch.tap()
+
+        let add = app.buttons["Add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let addSource = app.buttons["add-source"].firstMatch
+        XCTAssertTrue(addSource.waitForExistence(timeout: 5))
+        addSource.tap()
+        XCTAssertTrue(app.buttons["provider-youtube"].waitForExistence(timeout: 5), "YouTube should be offered once on")
+        let field = app.textFields["source-address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        dismissKeyboardTip()
+        field.typeText("youtube.com/@example")
+        let detected = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Recognised: YouTube")).firstMatch
+        XCTAssertTrue(detected.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Find"].isEnabled)
+        snapshot("26-youtube-recognised")
+        app.buttons["Cancel"].tap()
     }
 
     // MARK: Helpers
@@ -149,9 +185,9 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Begin edition"].waitForExistence(timeout: 10))
     }
 
-    /// Sources → Settings (a toolbar button, or inside the overflow menu) → Filters.
+    /// Sources → Settings (a toolbar button, or inside the overflow menu).
     @MainActor
-    private func openFilters() {
+    private func openSettings() {
         tab("Sources").tap()
         let settings = app.buttons["Settings"].firstMatch
         if !settings.waitForExistence(timeout: 3) {
@@ -159,6 +195,12 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         }
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.tap()
+    }
+
+    /// Sources → Settings → Filters.
+    @MainActor
+    private func openFilters() {
+        openSettings()
         let filters = app.buttons["settings-filters"].firstMatch
         scrollTo(filters)
         filters.tap()
@@ -203,6 +245,14 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
     @MainActor
     private func tab(_ name: String) -> XCUIElement {
         let inTabBar = app.tabBars.buttons[name]
+        if !inTabBar.exists, UIDevice.current.userInterfaceIdiom == .phone {
+            // The iPhone tab bar minimizes while scrolling down (iOS 26): tapping its collapsed tab expands it.
+            let collapsed = app.tabBars.buttons.firstMatch
+            if collapsed.exists {
+                collapsed.tap()
+                _ = inTabBar.waitForExistence(timeout: 3)
+            }
+        }
         return inTabBar.exists ? inTabBar : app.buttons[name].firstMatch
     }
 
