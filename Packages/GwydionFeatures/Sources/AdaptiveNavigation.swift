@@ -49,16 +49,20 @@ extension View {
     /// Keeps the open item when the size class changes (iPad multitasking, rotation, Stage Manager). A regular
     /// width shows it as the list selection beside the list; a compact width pushes it. Only one of the two is
     /// ever set, so neither the reader is dropped nor a stale one comes back after the next change.
+    /// `pagedTo` is the item a pushed (compact) reader has paged to, if the reader pages: going regular opens that
+    /// item, not the one the reader was pushed with.
     func syncsOpenItem<ID: Hashable>(
         sizeClass: UserInterfaceSizeClass?,
         selection: Binding<ID?>,
-        path: Binding<[ID]>
+        path: Binding<[ID]>,
+        pagedTo: Binding<ID?>? = nil
     ) -> some View {
         onChange(of: sizeClass) { _, newValue in
             switch newValue {
             case .regular:
-                if let last = path.wrappedValue.last { selection.wrappedValue = last }
+                if let last = path.wrappedValue.last { selection.wrappedValue = pagedTo?.wrappedValue ?? last }
                 path.wrappedValue = []
+                pagedTo?.wrappedValue = nil
             case .compact:
                 path.wrappedValue = selection.wrappedValue.map { [$0] } ?? []
                 selection.wrappedValue = nil

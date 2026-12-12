@@ -106,9 +106,13 @@ final class GwydionLayoutUITests: XCTestCase {
         app.buttons["Begin edition"].tap()
         let entries = app.descendants(matching: .any).matching(identifier: "edition-entry")
         XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 10))
-        entries.element(boundBy: 1).tap()
+        // Open the first entry and page to the second: with image cards the second card may not be laid out yet.
+        entries.firstMatch.tap()
         let markRead = app.buttons["Mark read"].firstMatch
         XCTAssertTrue(markRead.waitForExistence(timeout: 5))
+        let next = app.buttons["Next item"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        next.tap()
         let position = app.navigationBars.staticTexts["2 of 6"]
         XCTAssertTrue(position.waitForExistence(timeout: 5), "The reader did not open the second entry")
 

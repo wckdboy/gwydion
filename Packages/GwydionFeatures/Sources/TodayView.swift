@@ -13,6 +13,8 @@ struct TodayView: View {
     @State private var segment: Segment = .edition
     @State private var path: [String] = []
     @State private var selection: String?
+    /// The item a pushed (compact) reader has paged to, so a size-class change keeps the page on screen.
+    @State private var pagedTo: String?
     /// Collapsed entries the reader chose to show in full (this screen only; the edition is unchanged).
     @State private var expanded: Set<String> = []
     /// Immersive full-screen mode over the frozen edition (issue #44).
@@ -33,7 +35,8 @@ struct TodayView: View {
                 openRequest = nil
             }
             .immersiveEdition($immersive, model: model)
-            .syncsOpenItem(sizeClass: sizeClass, selection: $selection, path: $path)
+            .syncsOpenItem(sizeClass: sizeClass, selection: $selection, path: $path, pagedTo: $pagedTo)
+            .onChange(of: path) { _, _ in pagedTo = nil }
     }
 
     @ViewBuilder
@@ -61,7 +64,7 @@ struct TodayView: View {
             NavigationStack(path: $path) {
                 decorated(content)
                     .navigationDestination(for: String.self) { itemID in
-                        ReaderView(model: model, itemID: itemID, pageIDs: pageIDs)
+                        ReaderView(model: model, itemID: itemID, pageIDs: pageIDs, onPageChange: { pagedTo = $0 })
                     }
             }
         }
