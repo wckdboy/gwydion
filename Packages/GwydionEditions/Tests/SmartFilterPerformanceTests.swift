@@ -7,7 +7,6 @@ import GwydionCore
 // on a Mac in a release build. Disabled unless GWYDION_PERF=1; `scripts/perf_baseline.sh` runs it
 // (its `PerformanceBaselineTests` filter matches this suite's type name). Synthetic fixtures only.
 
-private let perfEnabled = ProcessInfo.processInfo.environment["GWYDION_PERF"] == "1"
 
 /// SplitMix64: deterministic across runs and machines.
 private struct SplitMix: RandomNumberGenerator {

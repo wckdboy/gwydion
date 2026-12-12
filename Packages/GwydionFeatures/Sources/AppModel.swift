@@ -122,6 +122,7 @@ public final class AppModel {
     /// Composition root for the shipping app: on-device SQLite in Application Support.
     /// `inMemory` is used by UI tests so they never touch the user's library.
     public static func live(inMemory: Bool = false) async -> AppModel {
+        PerformanceSignposts.beginLaunch()
         // Nothing in the app needs the process-wide cookie store: every HTTP client is ephemeral and sends no
         // cookies, sign-in uses ASWebAuthenticationSession, and web spaces get their own WKWebsiteDataStore. Refusing
         // cookies here keeps media servers (AVPlayer uses the shared store) from setting any (ADR-0005).
@@ -145,6 +146,10 @@ public final class AppModel {
         let http = URLSessionHTTPClient(refusesDestination: destinationRule(gate))
         let path = SystemNetworkPathObserver()
         if inMemory, let store = try? await GwydionStore.openInMemory() {
+            if ProcessInfo.processInfo.arguments.contains(LargeLibraryFixture.argument) {
+                // Profiling only (issue #51): a synthetic large library instead of the empty first-run state.
+                try? await LargeLibraryFixture.seed(store)
+            }
             return AppModel(
                 store: store,
                 httpClient: http,
@@ -262,6 +267,7 @@ public final class AppModel {
     public func bootstrap() async {
         startObservingNetworkPath()
         await reload()
+        PerformanceSignposts.endLaunch()
         if case .failed = phase { return }
         phase = .ready
         // Web spaces (ADR-0006), even while the switch is off: delete upload copies and data stores no space owns,
@@ -322,6 +328,8 @@ public final class AppModel {
     }
 
     public func startNewEdition() async {
+        let signpost = PerformanceSignposts.signposter.beginInterval("Start edition")
+        defer { PerformanceSignposts.signposter.endInterval("Start edition", signpost) }
         do {
             edition = try await engine.startNewEdition(policy: preferences.editionPolicy)
             await reload()
