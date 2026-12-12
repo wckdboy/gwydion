@@ -37,10 +37,45 @@ public struct MastodonAccountInfo: Decodable, Sendable, Equatable {
     public let url: String?
 }
 
+/// `MediaAttachment` (https://docs.joinmastodon.org/entities/MediaAttachment/).
 public struct MastodonMedia: Decodable, Sendable, Equatable {
+    public struct Meta: Decodable, Sendable, Equatable {
+        public struct Dimensions: Decodable, Sendable, Equatable {
+            public let width: Int?
+            public let height: Int?
+        }
+        public let original: Dimensions?
+        public let small: Dimensions?
+    }
+
     public let type: String
     public let url: String?
+    /// Scaled-down preview of the attachment.
+    public let previewUrl: String?
     public let description: String?
+    public let meta: Meta?
+
+    public init(type: String, url: String?, previewUrl: String? = nil, description: String?, meta: Meta? = nil) {
+        self.type = type
+        self.url = url
+        self.previewUrl = previewUrl
+        self.description = description
+        self.meta = meta
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        type = try container.decode(String.self, forKey: .type)
+        url = try container.decodeIfPresent(String.self, forKey: .url)
+        previewUrl = try container.decodeIfPresent(String.self, forKey: .previewUrl)
+        description = try container.decodeIfPresent(String.self, forKey: .description)
+        // `meta` is a free-form hash ("Metadata returned by Paperclip"); never fail a status over it.
+        meta = try? container.decodeIfPresent(Meta.self, forKey: .meta)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case type, url, previewUrl, description, meta
+    }
 }
 
 public struct MastodonFilterResult: Decodable, Sendable, Equatable {
@@ -343,12 +378,20 @@ public enum MastodonMapper {
             case "audio": kind = .audio
             default: kind = .link
             }
+            // Video and gifv previews are still images too; only https previews are kept.
+            let preview = media.previewUrl
+                .flatMap { URL(string: $0) }
+                .flatMap { ImageReferencePolicy.displayableURL($0) }
+            let alt = media.description?.trimmingCharacters(in: .whitespacesAndNewlines)
             return Attachment(
                 id: ContentHasher.sha256Hex("\(itemID)::\(safe.absoluteString)"),
                 itemID: itemID,
                 mediaURL: safe,
                 kind: kind,
-                altText: media.description
+                altText: (alt?.isEmpty ?? true) ? nil : alt,
+                previewURL: preview == safe ? nil : preview,
+                width: media.meta?.original?.width,
+                height: media.meta?.original?.height
             )
         }
         return FeedItem(
