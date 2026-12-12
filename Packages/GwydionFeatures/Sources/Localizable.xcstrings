@@ -1590,7 +1590,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resultaterne kommer fra artikler, der er gemt på denne enhed."
+            "value" : "Resultaterne kommer fra artikler på denne enhed."
           }
         }
       }
@@ -2442,7 +2442,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” er slået fra. Det gælder fra din næste udgave."
+            "value" : "»%@« er slået fra. Det gælder fra din næste udgave."
           }
         }
       }
@@ -2453,7 +2453,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” er allerede slået fra."
+            "value" : "»%@« er allerede slået fra."
           }
         }
       }
@@ -2596,7 +2596,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle indlæg fra “%@”."
+            "value" : "Alle indlæg fra »%@«."
           }
         }
       }
@@ -2607,7 +2607,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle indlæg af “%@” i “%@”."
+            "value" : "Alle indlæg af »%@« i »%@«."
           }
         }
       }
@@ -2618,7 +2618,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle indlæg af “%@”."
+            "value" : "Alle indlæg af »%@«."
           }
         }
       }
@@ -3091,7 +3091,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Når accenter ignoreres, rammer “cafe” også “café”, og “får” rammer også “far”. Æ og ø ændres aldrig."
+            "value" : "Når accenter ignoreres, rammer »cafe« også »café«, og »får« rammer også »far«. Æ og ø ændres aldrig."
           }
         }
       }
@@ -3410,7 +3410,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nogle gemte billeder kunne ikke slettes. Prøv igen."
+            "value" : "Nogle billeder i cachen kunne ikke slettes. Prøv igen."
           }
         }
       }
@@ -3696,6 +3696,999 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google dokumenterer et offentligt feed for hver YouTube-kanal, og Gwydion læser kun feeds fra kanaler, du tilføjer, som enhver feedlæser. YouTubes servicevilkår begrænser automatiseret adgang til tjenesten, og YouTubes robots.txt beder programmer om ikke at hente en af feedadresserne (Gwydion bruger den anden, dokumenterede). Afgør selv, om du er tryg ved det. Når et feed hentes, kan YouTube se din IP-adresse."
+          }
+        }
+      }
+    },
+    "%@ is turned off because its robots.txt asks programs not to fetch its feeds. You can turn it on in Settings → Services that ask not to be fetched." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ er slået fra, fordi tjenestens robots.txt beder programmer om ikke at hente dens feeds. Du kan slå den til under Indstillinger → Tjenester, der beder om ikke at blive hentet."
+          }
+        }
+      }
+    },
+    "Services that ask not to be fetched" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tjenester, der beder om ikke at blive hentet"
+          }
+        }
+      }
+    },
+    "Off by default. These services publish feeds, but their robots.txt files ask automated programs not to fetch them. When one is on, you can add it, and Gwydion fetches only the feeds you add. When off, its sources are kept but not refreshed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slået fra som standard. Disse tjenester udgiver feeds, men deres robots.txt-filer beder automatiske programmer om ikke at hente dem. Når en er slået til, kan du tilføje den, og Gwydion henter kun de feeds, du tilføjer. Når den er slået fra, beholdes dens kilder, men de opdateres ikke."
+          }
+        }
+      }
+    },
+    "Turn on %@?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå %@ til?"
+          }
+        }
+      }
+    },
+    "%@ asks automated programs not to fetch its feed addresses, in its robots.txt file. Gwydion fetches only the feeds you add, like any feed reader, and does not crawl the site. Decide whether you are comfortable with that. Fetching a feed shows the service your IP address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beder i sin robots.txt-fil automatiske programmer om ikke at hente sine feedadresser. Gwydion henter kun de feeds, du tilføjer, som enhver feedlæser, og gennemsøger ikke webstedet. Afgør selv, om du er tryg ved det. Når et feed hentes, kan tjenesten se din IP-adresse."
+          }
+        }
+      }
+    },
+    "%lld items are still unread." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld indlæg er stadig ulæst."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld indlæg er stadig ulæste."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item is still unread."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items are still unread."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Ask each time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spørg hver gang"
+          }
+        }
+      }
+    },
+    "Audio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyd"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luk"
+          }
+        }
+      }
+    },
+    "End of this edition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slut på denne udgave"
+          }
+        }
+      }
+    },
+    "Full screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuld skærm"
+          }
+        }
+      }
+    },
+    "Go to first unread" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gå til første ulæste"
+          }
+        }
+      }
+    },
+    "Images and video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billeder og video"
+          }
+        }
+      }
+    },
+    "It is not offered over a secure connection from a public server. Open the original to watch or listen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det tilbydes ikke over en sikker forbindelse fra en offentlig server. Åbn originalen for at se eller lytte."
+          }
+        }
+      }
+    },
+    "Load images is off, so media is not downloaded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæs billeder er slået fra, så medier hentes ikke."
+          }
+        }
+      }
+    },
+    "Low Data Mode is on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lav datatilstand er slået til."
+          }
+        }
+      }
+    },
+    "Next image" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Næste billede"
+          }
+        }
+      }
+    },
+    "On Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På wi-fi"
+          }
+        }
+      }
+    },
+    "On Wi-Fi and cellular" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På wi-fi og mobildata"
+          }
+        }
+      }
+    },
+    "Open article" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbn artikel"
+          }
+        }
+      }
+    },
+    "Opens the image full screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbner billedet i fuld skærm"
+          }
+        }
+      }
+    },
+    "Play anyway" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspil alligevel"
+          }
+        }
+      }
+    },
+    "Play video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspil video"
+          }
+        }
+      }
+    },
+    "Play video is set to Ask each time in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspil video er sat til Spørg hver gang i Indstillinger."
+          }
+        }
+      }
+    },
+    "Plays the audio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspiller lyden"
+          }
+        }
+      }
+    },
+    "Plays the video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspiller videoen"
+          }
+        }
+      }
+    },
+    "Previous image" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forrige billede"
+          }
+        }
+      }
+    },
+    "This media can’t be played here" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mediet kan ikke afspilles her"
+          }
+        }
+      }
+    },
+    "Video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        }
+      }
+    },
+    "Video and audio never play by themselves. They stream from their host only after you tap play, are not saved on this device, and send no cookies. On cellular or in Low Data Mode, or when Load images is off, a tap first says why it waited and offers to play anyway." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video og lyd afspilles aldrig af sig selv. De streames fra deres vært, først når du trykker afspil, gemmes ikke på enheden og sender ingen cookies. På mobildata, i lav datatilstand, eller når Indlæs billeder er slået fra, fortæller et tryk først, hvorfor der blev ventet, og tilbyder at afspille alligevel."
+          }
+        }
+      }
+    },
+    "View images" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis billeder"
+          }
+        }
+      }
+    },
+    "You are on cellular. Video plays on Wi-Fi unless you choose otherwise in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du er på mobildata. Video afspilles på wi-fi, medmindre du vælger andet i Indstillinger."
+          }
+        }
+      }
+    },
+    "Checking" : {
+      "comment" : "VoiceOver value while a tapped video's stream is being checked before it plays.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollerer"
+          }
+        }
+      }
+    },
+    "Video not loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video ikke indlæst"
+          }
+        }
+      }
+    },
+    "Audio not loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyd ikke indlæst"
+          }
+        }
+      }
+    },
+    "This video can’t be played safely. Open the original." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne video kan ikke afspilles sikkert. Åbn originalen."
+          }
+        }
+      }
+    },
+    "This audio can’t be played safely. Open the original." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne lyd kan ikke afspilles sikkert. Åbn originalen."
+          }
+        }
+      }
+    },
+    "The video couldn’t be loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videoen kunne ikke indlæses"
+          }
+        }
+      }
+    },
+    "The audio couldn’t be loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyden kunne ikke indlæses"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv igen"
+          }
+        }
+      }
+    },
+    "Playing" : {
+      "comment" : "VoiceOver value of a looping GIF-style clip that is playing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspiller"
+          }
+        }
+      }
+    },
+    "Show more" : {
+      "comment" : "VoiceOver action on an immersive post: show its whole summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis mere"
+          }
+        }
+      }
+    },
+    "Show less" : {
+      "comment" : "VoiceOver action on an immersive post: back to the short summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis mindre"
+          }
+        }
+      }
+    },
+    "Fetching your sources…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henter dine kilder…"
+          }
+        }
+      }
+    },
+    "The first articles are on their way. Your edition can begin once they arrive." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De første artikler er på vej. Din udgave kan begynde, når de er kommet."
+          }
+        }
+      }
+    },
+    "Your sources have not delivered any articles yet. Refresh to check again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine kilder har ikke leveret nogen artikler endnu. Opdater for at tjekke igen."
+          }
+        }
+      }
+    },
+    "You're offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du er offline"
+          }
+        }
+      }
+    },
+    "Showing what is stored on this device. Nothing new was fetched." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viser indholdet fra cachen. Intet nyt blev hentet."
+          }
+        }
+      }
+    },
+    "Could not refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke opdatere"
+          }
+        }
+      }
+    },
+    "No source could be refreshed. Showing what is stored on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen kilde kunne opdateres. Viser indholdet fra cachen."
+          }
+        }
+      }
+    },
+    "Their cached items stay available. Each source below says what went wrong." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæg fra cachen er stadig tilgængelige. Hver kilde nedenfor fortæller, hvad der gik galt."
+          }
+        }
+      }
+    },
+    "Go to Today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gå til I dag"
+          }
+        }
+      }
+    },
+    "Nothing to search yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intet at søge i endnu"
+          }
+        }
+      }
+    },
+    "Articles from your sources are stored on this device as they arrive, and you can search them here, even offline." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når artikler fra dine kilder kommer, ligger de på denne enhed, og du kan søge i dem her, også offline."
+          }
+        }
+      }
+    },
+    "Go to Sources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gå til Kilder"
+          }
+        }
+      }
+    },
+    "No results for “%@”" : {
+      "comment" : "Argument: the search text the user typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen resultater for »%@«"
+          }
+        }
+      }
+    },
+    "Only articles stored on this device are searched. Check the spelling or try fewer words." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der søges kun i artikler på denne enhed. Tjek stavningen, eller prøv med færre ord."
+          }
+        }
+      }
+    },
+    "%lld results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld resultat"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld resultater"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld result"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld results"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld min read" : {
+      "comment" : "Estimated reading time of an article, in minutes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min. læsetid"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min. læsetid"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min read"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min read"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld minutes to read" : {
+      "comment" : "VoiceOver label for the estimated reading time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minuts læsetid"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutters læsetid"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minute to read"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutes to read"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Search results at the limit: %lld" : {
+      "comment" : "Search results header when the result page is full (more matches exist): \"100+ results\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld+ resultater"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld+ results"
+          }
+        }
+      }
+    },
+    "Settings menu command" : {
+      "comment" : "The app menu's Settings command, with the menu ellipsis.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indstillinger…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings…"
+          }
+        }
+      }
+    },
+    "Spaces" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces"
+          }
+        }
+      }
+    },
+    "Web spaces" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webrum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web spaces"
+          }
+        }
+      }
+    },
+    "Remove All Spaces" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjern alle rum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove All Spaces"
+          }
+        }
+      }
+    },
+    "Experimental" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksperimentelt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental"
+          }
+        }
+      }
+    },
+    "Opens websites such as X or Instagram in a Spaces tab, each in its own isolated browser with its own sign-in. Not yet verified on physical devices. Turning it off hides the tab and keeps your spaces until you remove them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbner websteder som X eller Instagram under fanen Rum, hvert i sin egen isolerede browser med sit eget login. Endnu ikke afprøvet på fysiske enheder. Slår du det fra, skjules fanen, og dine rum bevares, til du fjerner dem."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens websites such as X or Instagram in a Spaces tab, each in its own isolated browser with its own sign-in. Not yet verified on physical devices. Turning it off hides the tab and keeps your spaces until you remove them."
+          }
+        }
+      }
+    },
+    "Turn on web spaces?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vil du slå webrum til?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on web spaces?"
+          }
+        }
+      }
+    },
+    "A space is the real website, with its own sign-in. Each space is stored separately on this device. The website’s own tracking and cookies apply inside it. Gwydion never reads its pages or mixes them into your editions. This feature is experimental." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et rum er det rigtige websted med sit eget login. Hvert rum gemmes for sig på denne enhed. Webstedets egen sporing og egne cookies gælder i rummet. Gwydion læser aldrig dets sider og blander dem aldrig ind i dine udgaver. Funktionen er eksperimentel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A space is the real website, with its own sign-in. Each space is stored separately on this device. The website’s own tracking and cookies apply inside it. Gwydion never reads its pages or mixes them into your editions. This feature is experimental."
+          }
+        }
+      }
+    },
+    "Remove every space?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vil du fjerne alle rum?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove all spaces?"
+          }
+        }
+      }
+    },
+    "Deletes every space and its sign-in, cookies and site data from this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sletter alle rum og deres login, cookies og webstedsdata fra denne enhed."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletes every space and its sign-in, cookies and site data from this device."
+          }
+        }
+      }
+    },
+    "With web spaces on, each space you open also contacts its website directly, under that website’s own cookies, tracking and privacy policy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når webrum er slået til, kontakter hvert rum, du åbner, også sit websted direkte, under webstedets egne cookies, sporing og privatlivspolitik."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With web spaces on, each space you open also contacts its website directly, under that website’s own cookies, tracking and privacy policy."
           }
         }
       }

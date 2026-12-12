@@ -38,13 +38,29 @@ public struct SystemHostResolver: HostResolver {
         }
     }
 
+    /// What a failed `getaddrinfo` means for the user. Only "try again" (`EAI_AGAIN`: no DNS server could be
+    /// reached) is a lost connection; "no such name" is a wrong or dead address, not "offline". Anything else is a
+    /// temporary failure described by the system.
+    static func lookupError(status: Int32, host: String) -> GwydionError {
+        switch status {
+        case EAI_AGAIN:
+            return .offline
+        case EAI_NONAME, EAI_NODATA, 0:
+            // 0 with no results: the name exists but has no usable address, which reads the same to the user.
+            return .hostNotFound(host)
+        default:
+            return .transient(String(cString: gai_strerror(status)))
+        }
+    }
+
     private static func lookup(_ name: String) throws -> [IPAddress] {
         var hints = addrinfo()
         hints.ai_family = AF_UNSPEC
         hints.ai_socktype = SOCK_STREAM
         var result: UnsafeMutablePointer<addrinfo>?
-        guard getaddrinfo(name, nil, &hints, &result) == 0, let first = result else {
-            throw GwydionError.offline
+        let status = getaddrinfo(name, nil, &hints, &result)
+        guard status == 0, let first = result else {
+            throw lookupError(status: status, host: name)
         }
         defer { freeaddrinfo(first) }
         var addresses: [IPAddress] = []
@@ -110,7 +126,7 @@ public enum AddressGuard {
     public static func check(_ url: URL, policy: URLSafetyPolicy, resolver: any HostResolver) async throws {
         guard !policy.allowLocalSources, let host = url.host, !host.isEmpty else { return }
         let addresses = try await resolver.resolve(host)
-        guard !addresses.isEmpty else { throw GwydionError.offline }
+        guard !addresses.isEmpty else { throw GwydionError.hostNotFound(host) }
         if addresses.contains(where: URLValidator.isPrivateAddress) {
             throw GwydionError.unsafeURL(String(localized: "'\(host)' resolves to a private or local network address.", bundle: .module))
         }

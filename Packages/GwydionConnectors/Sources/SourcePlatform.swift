@@ -28,6 +28,13 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
     case arxiv
     case pypi
     case itchIO
+    /// Services whose robots.txt asks automated clients not to fetch their feeds: offered only when the
+    /// user turns them on (owner decision 2026-12-12, issue #36; see `robotsOptIn`).
+    case flickr
+    case lobsters
+    case stackExchange
+    case wikipedia
+    case codeberg
     /// Only recognised so existing sources can be labelled; Reddit ended RSS support (ADR-0004).
     case reddit
 
@@ -55,6 +62,11 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         case .arxiv: return String(localized: "arXiv", bundle: .module)
         case .pypi: return String(localized: "PyPI", bundle: .module)
         case .itchIO: return String(localized: "itch.io", bundle: .module)
+        case .flickr: return String(localized: "Flickr", bundle: .module)
+        case .lobsters: return String(localized: "Lobsters", bundle: .module)
+        case .stackExchange: return String(localized: "Stack Exchange", bundle: .module)
+        case .wikipedia: return String(localized: "Wikipedia & Wikimedia", bundle: .module)
+        case .codeberg: return String(localized: "Codeberg", bundle: .module)
         case .reddit: return String(localized: "Reddit", bundle: .module)
         }
     }
@@ -106,6 +118,16 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
             return String(localized: "Paste a project link, such as pypi.org/project/name, to follow its releases.", bundle: .module)
         case .itchIO:
             return String(localized: "Paste a browse page, such as itch.io/games/new-and-popular, or itch.io for the latest games.", bundle: .module)
+        case .flickr:
+            return String(localized: "Paste a Flickr profile, group or tag page. Gwydion uses the feed the page links to.", bundle: .module)
+        case .lobsters:
+            return String(localized: "Paste lobste.rs for the front page, or a tag page such as lobste.rs/t/swift.", bundle: .module)
+        case .stackExchange:
+            return String(localized: "Paste a question, tag or site page from Stack Overflow or another Stack Exchange site.", bundle: .module)
+        case .wikipedia:
+            return String(localized: "Paste a Wikipedia language site, such as en.wikipedia.org, for the feeds its main page offers.", bundle: .module)
+        case .codeberg:
+            return String(localized: "Paste a repository or user link, such as codeberg.org/name/project.", bundle: .module)
         case .reddit:
             return String(localized: "Reddit no longer offers RSS feeds, so Reddit cannot be added.", bundle: .module)
         }
@@ -123,7 +145,7 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         let path = feedURL.path
 
         if bare == "youtube.com" || bare == "youtu.be" || host.hasSuffix(".youtube.com") { return .youtube }
-        if bare == "reddit.com" || host.hasSuffix(".reddit.com") || bare == "redd.it" { return .reddit }
+        if bare == "reddit.com" || host.hasSuffix(".reddit.com") || bare == "redd.it" || host.hasSuffix(".redd.it") { return .reddit }
         if host.hasSuffix(".tumblr.com") || bare == "tumblr.com" { return .tumblr }
         if bare == "medium.com" || host.hasSuffix(".medium.com") { return .medium }
         if host.hasSuffix(".substack.com") || bare == "substack.com" { return .substack }
@@ -140,6 +162,7 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         if bare == "arxiv.org" || host.hasSuffix(".arxiv.org") { return .arxiv }
         if bare == "pypi.org" { return .pypi }
         if bare == "itch.io" || host.hasSuffix(".itch.io") { return .itchIO }
+        if let optIn = robotsOptInPlatform(host: host) { return optIn }
 
         // Host-agnostic paths of self-hosted software (documented feed paths, ADR-0004).
         if path.hasPrefix("/feeds/c/") || path.hasPrefix("/feeds/u/") { return .lemmy }
@@ -150,6 +173,44 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         // GoToSocial profile feeds (`/@name/feed.rss`), as documented by GoToSocial.
         if segments.count == 2, segments[0].hasPrefix("@"), segments[1] == "feed.rss" { return .gotosocial }
         return .web
+    }
+
+    /// Services that document or offer public feeds but whose robots.txt asks all automated clients not to
+    /// fetch those feed addresses (checked 2026-12-12, ADR-0004). The owner decided each user chooses (issue #36):
+    /// they are off until turned on in Settings, and while off they are never fetched.
+    public static let robotsOptIn: [SourcePlatform] = [.flickr, .lobsters, .stackExchange, .wikipedia, .codeberg]
+
+    /// True for the services in `robotsOptIn`.
+    public var asksNotToBeFetched: Bool { Self.robotsOptIn.contains(self) }
+
+    /// The domains a `robotsOptIn` service serves pages and feeds from; the domain itself and every subdomain
+    /// belong to it. Separate CDN domains (for example images embedded in other feeds) are not included.
+    public var robotsDomains: [String] {
+        switch self {
+        case .flickr: ["flickr.com", "flic.kr"]
+        case .lobsters: ["lobste.rs"]
+        case .stackExchange: ["stackoverflow.com", "stackexchange.com", "superuser.com", "serverfault.com", "askubuntu.com", "mathoverflow.net", "stackapps.com"]
+        // Wikipedia and its Wikimedia sister projects share the same robots.txt rule and FeaturedFeeds feeds.
+        case .wikipedia: ["wikipedia.org", "wiktionary.org", "wikinews.org", "wikiquote.org", "wikisource.org", "wikibooks.org",
+                          "wikiversity.org", "wikivoyage.org", "wikidata.org", "wikimedia.org", "mediawiki.org"]
+        case .codeberg: ["codeberg.org"]
+        default: []
+        }
+    }
+
+    /// Image hosts inside a `robotsDomains` domain that are not part of the service's switch.
+    static let robotsImageHosts: Set<String> = ["upload.wikimedia.org"]
+
+    /// The `robotsOptIn` service `host` belongs to, if any (the domain itself or any subdomain).
+    public static func robotsOptInPlatform(host: String) -> SourcePlatform? {
+        var value = host.lowercased()
+        while value.hasSuffix(".") { value.removeLast() }
+        // Wikimedia's image host serves files embedded in other feeds; like other image hosts it follows the
+        // "Load images" setting instead of a service switch.
+        guard !robotsImageHosts.contains(value) else { return nil }
+        return robotsOptIn.first { platform in
+            platform.robotsDomains.contains { value == $0 || value.hasSuffix("." + $0) }
+        }
     }
 }
 

@@ -178,6 +178,10 @@ struct AddSourceView: View {
             entries = ProviderCatalog.excluded.filter { $0.id != "youtube-playlists" }.map { (name: $0.name, reason: $0.reason) }
             entries.insert((name: SourcePlatform.youtube.displayName, reason: model.providerAvailability.unavailableReason(.youtube)), at: 0)
         }
+        // Robots.txt services the user has not turned on (issue #36), each pointing to its Settings switch.
+        for platform in SourcePlatform.robotsOptIn where !model.providerAvailability.isAvailable(platform) {
+            entries.append((name: platform.displayName, reason: model.providerAvailability.unavailableReason(platform)))
+        }
         return entries
     }
 

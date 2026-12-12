@@ -1,5 +1,5 @@
-// Composes the Gwydion app icon from the owner-supplied mark (assets/icon-mark.png, transparent
-// 2000 px) on the graphite gradient of the owner's mockup, as a full-bleed opaque square
+// Composes the Gwydion app icon from the owner-supplied mark (assets/icon-mark.png, transparent,
+// 1600 px: the owner's 2026-12-12 glass mark, downscaled from 2000 px to stay under the repo's 2 MB file limit) on the graphite gradient of the owner's mockup, as a full-bleed opaque square
 // (iOS applies its own corner mask). Usage:
 //   swift scripts/compose_icon.swift assets/icon-mark.png <out.png> <size>
 import CoreGraphics

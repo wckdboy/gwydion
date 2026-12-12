@@ -1,3 +1,4 @@
+import GwydionConnectors
 import GwydionCore
 import GwydionDesignSystem
 import SwiftUI
@@ -9,6 +10,12 @@ struct SettingsView: View {
     @State private var imageCacheBytes: Int?
     @State private var imageCacheClearFailed = false
     @State private var confirmingYouTube = false
+    /// The robots.txt service whose confirmation is showing (kept after dismissal so the title does not blank out).
+    @State private var confirmingRobots: SourcePlatform?
+    @State private var showsRobotsConfirmation = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var confirmingWebSpaces = false
+    @State private var confirmingRemoveAllSpaces = false
 
     init(model: AppModel) {
         self.model = model
@@ -21,19 +28,15 @@ struct SettingsView: View {
                 Group {
                     Section {
                         Stepper(value: $preferences.itemBudget, in: 0...500, step: 10) {
-                            LabeledContent {
+                            stepperLabel(Text("Items per edition", bundle: .module)) {
                                 preferences.itemBudget == 0 ? Text("No limit", bundle: .module) : Text(preferences.itemBudget, format: .number)
-                            } label: {
-                                Text("Items per edition", bundle: .module)
                             }
                         }
                         Stepper(value: $preferences.windowDays, in: 0...30) {
-                            LabeledContent {
+                            stepperLabel(Text("Reading window", bundle: .module)) {
                                 preferences.windowDays == 0
                                     ? Text("No limit", bundle: .module)
                                     : Text("\(preferences.windowDays) days", bundle: .module)
-                            } label: {
-                                Text("Reading window", bundle: .module)
                             }
                         }
                     } header: {
@@ -69,6 +72,12 @@ struct SettingsView: View {
                     }
                     Section {
                         Toggle(LocalizedStringResource("Load images", bundle: .module), isOn: $preferences.loadImages)
+                        Picker(LocalizedStringResource("Play video", bundle: .module), selection: $preferences.videoPlayback) {
+                            Text("On Wi-Fi", bundle: .module).tag(VideoPlaybackSetting.wifiOnly)
+                            Text("On Wi-Fi and cellular", bundle: .module).tag(VideoPlaybackSetting.always)
+                            Text("Ask each time", bundle: .module).tag(VideoPlaybackSetting.off)
+                        }
+                        .accessibilityIdentifier("settings-video")
                         Button(role: .destructive) {
                             Task {
                                 imageCacheClearFailed = await !model.clearImageCache()
@@ -84,7 +93,7 @@ struct SettingsView: View {
                             }
                         }
                     } header: {
-                        Text("Images", bundle: .module)
+                        Text("Images and video", bundle: .module)
                     } footer: {
                         VStack(alignment: .leading, spacing: GwydionSpacing.xs) {
                             if imageCacheClearFailed {
@@ -95,6 +104,7 @@ struct SettingsView: View {
                                 )
                             }
                             Text("Showing an image contacts the server that hosts it, which can see your IP address and when the image was loaded. Known tracking pixels and images declared as tiny are blocked, and Low Data Mode is respected. When off, no images are downloaded: lists show none, and an article offers to load its images one at a time.", bundle: .module)
+                            Text("Video and audio never play by themselves. They stream from their host only after you tap play, are not saved on this device, and send no cookies. On cellular or in Low Data Mode, or when Load images is off, a tap first says why it waited and offers to play anyway.", bundle: .module)
                         }
                     }
                     Section {
@@ -107,9 +117,42 @@ struct SettingsView: View {
                     } footer: {
                         Text("Off by default. When on, you can add YouTube channels, and Gwydion fetches each channel’s public feed that Google documents. When off, YouTube sources you added are kept but not refreshed.", bundle: .module)
                     }
+                    Section {
+                        ForEach(SourcePlatform.robotsOptIn, id: \.self) { platform in
+                            Toggle(isOn: robotsBinding(platform)) {
+                                Label { Text(verbatim: platform.displayName) } icon: { Image(systemName: platform.symbolName) }
+                            }
+                            .accessibilityIdentifier("settings-robots-\(platform.rawValue)")
+                        }
+                    } header: {
+                        Text("Services that ask not to be fetched", bundle: .module)
+                    } footer: {
+                        Text("Off by default. These services publish feeds, but their robots.txt files ask automated programs not to fetch them. When one is on, you can add it, and Gwydion fetches only the feeds you add. When off, its sources are kept but not refreshed.", bundle: .module)
+                    }
+                    Section {
+                        Toggle(isOn: webSpacesBinding) {
+                            Label(LocalizedStringResource("Web spaces", bundle: .module), systemImage: "globe")
+                        }
+                        .accessibilityIdentifier("settings-web-spaces")
+                        // Also when no space is listed but stores remain (saved spaces unreadable, a failed deletion).
+                        if model.webSpaces.hasStoredData {
+                            Button(LocalizedStringResource("Remove All Spaces", bundle: .module), role: .destructive) {
+                                confirmingRemoveAllSpaces = true
+                            }
+                            .accessibilityIdentifier("settings-remove-all-spaces")
+                        }
+                    } header: {
+                        Text("Experimental", bundle: .module)
+                    } footer: {
+                        Text("Opens websites such as X or Instagram in a Spaces tab, each in its own isolated browser with its own sign-in. Not yet verified on physical devices. Turning it off hides the tab and keeps your spaces until you remove them.", bundle: .module)
+                    }
                     Section(LocalizedStringResource("Privacy", bundle: .module)) {
                         Text("Everything stays on this device. Gwydion has no Gwydion account, analytics or advertising. It only contacts the feed addresses you add and the servers of Mastodon or Bluesky accounts you connect.", bundle: .module)
                             .font(.footnote)
+                        if preferences.webSpacesEnabled {
+                            Text("With web spaces on, each space you open also contacts its website directly, under that website’s own cookies, tracking and privacy policy.", bundle: .module)
+                                .font(.footnote)
+                        }
                     }
                     Section {
                         LabeledContent {
@@ -125,6 +168,7 @@ struct SettingsView: View {
             }
             .gwydionBackdrop()
             .task { imageCacheBytes = await model.imageCacheBytes() }
+            .task { await model.webSpaces.refreshStoreInventory() }
             .alert(
                 Text("Turn on YouTube channels?", bundle: .module),
                 isPresented: $confirmingYouTube
@@ -134,12 +178,58 @@ struct SettingsView: View {
             } message: {
                 Text("Google documents a public feed for every YouTube channel, and Gwydion reads only the feeds of channels you add, like any feed reader. YouTube’s Terms of Service limit automated access to the service, and its robots.txt asks programs not to fetch one of its feed addresses (Gwydion uses the other, documented one). Decide whether you are comfortable with that. Fetching a feed tells YouTube your IP address.", bundle: .module)
             }
+            .alert(
+                Text("Turn on \(confirmingRobots?.displayName ?? "")?", bundle: .module),
+                isPresented: $showsRobotsConfirmation,
+                presenting: confirmingRobots
+            ) { platform in
+                Button(LocalizedStringResource("Turn On", bundle: .module)) { preferences.robotsOptIns.insert(platform) }
+                Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
+            } message: { platform in
+                Text("\(platform.displayName) asks automated programs not to fetch its feed addresses, in its robots.txt file. Gwydion fetches only the feeds you add, like any feed reader, and does not crawl the site. Decide whether you are comfortable with that. Fetching a feed shows the service your IP address.", bundle: .module)
+            }
+            .alert(
+                Text("Turn on web spaces?", bundle: .module),
+                isPresented: $confirmingWebSpaces
+            ) {
+                Button(LocalizedStringResource("Turn On", bundle: .module)) { preferences.webSpacesEnabled = true }
+                Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
+            } message: {
+                Text("A space is the real website, with its own sign-in. Each space is stored separately on this device. The website’s own tracking and cookies apply inside it. Gwydion never reads its pages or mixes them into your editions. This feature is experimental.", bundle: .module)
+            }
+            .confirmationDialog(
+                Text("Remove every space?", bundle: .module),
+                isPresented: $confirmingRemoveAllSpaces,
+                titleVisibility: .visible
+            ) {
+                Button(LocalizedStringResource("Remove All Spaces", bundle: .module), role: .destructive) {
+                    Task { await model.webSpaces.removeAll() }
+                }
+                Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
+            } message: {
+                Text("Deletes every space and its sign-in, cookies and site data from this device.", bundle: .module)
+            }
             .navigationTitle(Text("Settings", bundle: .module))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(LocalizedStringResource("Done", bundle: .module)) { dismiss() }
                 }
             }
+        }
+    }
+
+    /// A stepper's title and value side by side, or stacked at accessibility text sizes, where the stepper leaves
+    /// too little width for both and the title would break mid-word.
+    @ViewBuilder
+    private func stepperLabel(_ title: Text, @ViewBuilder value: () -> Text) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
+                title
+                value().foregroundStyle(GwydionColor.muted)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            LabeledContent { value() } label: { title }
         }
     }
 
@@ -152,6 +242,35 @@ struct SettingsView: View {
                     confirmingYouTube = true
                 } else {
                     preferences.allowYouTube = false
+                }
+            }
+        )
+    }
+
+    /// Turning a robots.txt service on asks first (issue #36: the user decides); turning it off is immediate.
+    private func robotsBinding(_ platform: SourcePlatform) -> Binding<Bool> {
+        Binding(
+            get: { preferences.robotsOptIns.contains(platform) },
+            set: { isOn in
+                if isOn {
+                    confirmingRobots = platform
+                    showsRobotsConfirmation = true
+                } else {
+                    preferences.robotsOptIns.remove(platform)
+                }
+            }
+        )
+    }
+
+    /// Turning web spaces on explains them first; turning them off only hides the tab (spaces and data are kept).
+    private var webSpacesBinding: Binding<Bool> {
+        Binding(
+            get: { preferences.webSpacesEnabled },
+            set: { isOn in
+                if isOn {
+                    confirmingWebSpaces = true
+                } else {
+                    preferences.webSpacesEnabled = false
                 }
             }
         )

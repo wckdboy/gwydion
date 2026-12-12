@@ -1,8 +1,10 @@
 # ADR-0004: Provider catalog, recognition and Mastodon-compatible servers
 
-- **Status / date / owner:** Proposed (issue #18; extended by issue #30) · 2026-12-12 · Owner: `wckdboy/gwydion`
+- **Status / date / owner:** Proposed (issue #18; extended by issues #30 and #36) · 2026-12-12 · Owner: `wckdboy/gwydion`
   repository owner. YouTube: owner decision 2026-12-12 (issue #29): each user decides, with an opt-in switch in
-  Settings that is off by default (see Consequences and risks).
+  Settings that is off by default (see Consequences and risks). Services whose robots.txt disallows feeds (Flickr,
+  Lobsters, Stack Exchange, Wikipedia, Codeberg): owner decision 2026-12-12 (issue #36), "Give them a switch": one
+  opt-in switch each, off by default, enforced like YouTube.
 
 ## Context and constraints
 
@@ -17,8 +19,8 @@ honesty") applies:
 
 Issue #30 asked for a second round: more public, read-only sources whose feed URL or feed autodiscovery the
 platform documents itself. Each candidate's official documentation and robots.txt were checked on 2026-12-12.
-Those that verified were added; those whose robots.txt disallows the feed path, or that ended their feeds, are
-excluded with a reason; those with no official documentation are left out (generic discovery still finds a
+Those that verified were added; those that ended their feeds are excluded with a reason; those whose robots.txt
+disallows the feed path were excluded at first and are now a per-user opt-in (issue #36); those with no official documentation are left out (generic discovery still finds a
 feed their pages advertise, without any platform claim). The round-2 rows are in the table below.
 
 Further constraints:
@@ -101,18 +103,24 @@ Further constraints:
    App registration now sends `redirect_uris` as a single string. Mastodon documents "String or Array of
    Strings", and GoToSocial and Pixelfed document a string.
 
-**Enforcing availability (added with PR #26; per-user since issue #29).** Platforms the app does not offer (YouTube
-while the user has it switched off, Reddit always) are refused at three points. All three read the current setting
-through `ProviderAvailabilityGate`, a lock-protected value owned by `ReadingPreferences`, so switching YouTube off in
-Settings takes effect for the next request, not the next launch. The image pipeline gets its own client with the same
-rule (`ProviderAvailability.refusal(for:)`), which while YouTube is off also refuses YouTube's image and embed hosts
-(`ytimg.com`, `ggpht.com`, `youtube-nocookie.com`, `googlevideo.com`):
+**Enforcing availability (added with PR #26; per-user since issue #29; robots.txt services since issue #36).**
+Platforms the app does not offer (YouTube while the user has it switched off, each robots.txt service in
+`SourcePlatform.robotsOptIn` while switched off, Reddit always) are refused at three points. All three read the current
+settings through `ProviderAvailabilityGate`, a lock-protected value owned by `ReadingPreferences`, so switching a
+service off in Settings takes effect for the next request, not the next launch. The image pipeline gets its own client
+with the same rule (`ProviderAvailability.refusal(for:)`, composed by `AppModel.destinationRule`), which while YouTube
+is off also refuses YouTube's image and embed hosts (`ytimg.com`, `ggpht.com`, `youtube-nocookie.com`,
+`googlevideo.com`). A robots.txt service is identified by its domains, subdomains included
+(`SourcePlatform.robotsDomains`), so any URL on them is refused while it is off, whatever the path; separate CDN
+domains (`staticflickr.com`, `upload.wikimedia.org`, `sstatic.net`) are not its domains and follow the image setting:
 1. The feed `URLSessionHTTPClient` gets a caller-owned `refusesDestination` rule. It runs before the first request
    and before every redirect hop, so a redirect cannot reach those hosts.
 2. The refresh coordinator gets no connector for such sources.
 3. Add Source and OPML import skip them and say why.
 
-Sources added earlier keep their cached items and show why they no longer refresh.
+Sources added earlier keep their cached items and show why they no longer refresh. Choices are stored on the device in
+`UserDefaults` (`providers.youTube.enabled`, and `providers.robotsOptIns.enabled` as the services' stable
+`SourcePlatform` raw values; unknown values are ignored).
 
 ## Verified documentation (accessed 2026-12-12)
 
@@ -142,11 +150,11 @@ Sources added earlier keep their cached items and show why they no longer refres
 | itch.io | Offered | https://itch.io/docs/api/overview | "For any browse page URL … you can append .xml to the end of the URL to get access to an RSS feed"; "Latest games uploaded: http://itch.io/feed/new.xml" (used, over HTTPS, for the home page). Creator subdomains document no feed and use generic discovery. |
 | GoToSocial profile | Offered (documented path) | https://docs.gotosocial.org/en/latest/user_guide/rss/ | "When enabled, the RSS feed for your account will be available at https://[your-instance-domain]/@[your_username]/feed.rss"; off by default. `@user@server` and `/@user` plans probe this path after the Mastodon profile page, and accept it only if it parses as a feed. |
 | Vimeo | **Excluded** | https://help.vimeo.com/hc/en-us/articles/12427942328209-Deprecated-APIs-libraries-and-upload-methods | "These feeds have been discontinued due to low usage." |
-| Flickr | **Excluded** (robots.txt) | https://www.flickr.com/services/feeds/ ; https://www.flickr.com/robots.txt | Feeds are documented ("feeds are linked to throughout the site"), but robots.txt has `User-agent: *` / `Disallow: /`. |
-| Lobsters | **Excluded** (robots.txt) | https://lobste.rs/about ; https://lobste.rs/robots.txt | "Per-tag, multi-tag and site-wide RSS feeds are available to the public", but robots.txt has `User-agent: *` / `Disallow: /`. |
-| Stack Exchange | **Excluded** (robots.txt) | https://stackoverflow.com/robots.txt | `User-agent: *` / `Disallow: /` (with `Content-signal: search=no`). Covers Stack Overflow and the `*.stackexchange.com` network sites. |
-| Wikipedia | **Excluded** (robots.txt) | https://www.mediawiki.org/wiki/Extension:FeaturedFeeds/WMF_deployment ; https://en.wikipedia.org/robots.txt | Featured feeds (`featured`, `potd`, `onthisday`, …) are served by `/w/api.php?action=featuredfeed`, and robots.txt disallows `/w/` for all agents. |
-| Codeberg | **Excluded** (robots.txt) | https://codeberg.org/robots.txt | `Disallow: /*.atom$` and `Disallow: /*.rss$`. Forgejo and Gitea do not document their feed URLs (Gitea documents only the `ENABLE_FEED` switch), so self-hosted servers use generic discovery. |
+| Flickr | Offered (user opt-in, off by default; autodiscovery) | https://www.flickr.com/services/feeds/ ; https://www.flickr.com/robots.txt | Feeds are documented ("feeds are linked to throughout the site"), but robots.txt has `User-agent: *` / `Disallow: /`. The pasted page's advertised feed, or a pasted feed address, is used; nothing is constructed. Domains `flickr.com`, `flic.kr`. |
+| Lobsters | Offered (user opt-in, off by default; autodiscovery) | https://lobste.rs/about ; https://lobste.rs/robots.txt | "Per-tag, multi-tag and site-wide RSS feeds are available to the public", but robots.txt has `User-agent: *` / `Disallow: /`. The URLs are not documented, so the page's advertised feed (or a pasted feed address) is used. |
+| Stack Exchange | Offered (user opt-in, off by default; autodiscovery) | https://stackoverflow.com/robots.txt | `User-agent: *` / `Disallow: /` (with `Content-signal: search=no`). Covers Stack Overflow, `*.stackexchange.com`, Super User, Server Fault, Ask Ubuntu and MathOverflow. No feed URL documentation was found (help pages refused automated access), so only the page's advertised feed or a pasted feed address is used. |
+| Wikipedia and Wikimedia projects | Offered (user opt-in, off by default; autodiscovery; one switch covers wikipedia.org and the sister projects wiktionary, wikinews, wikiquote, wikisource, wikibooks, wikiversity, wikivoyage, wikidata, wikimedia.org and mediawiki.org, which serve the same robots.txt rule — `upload.wikimedia.org` images excluded; Stack Exchange also covers stackapps.com — review of PR #45) | https://www.mediawiki.org/wiki/Extension:FeaturedFeeds/WMF_deployment ; https://www.mediawiki.org/wiki/Extension:FeaturedFeeds ; https://en.wikipedia.org/robots.txt | Featured feeds (`featured`, `potd`, `onthisday`, …) are served by `/w/api.php?action=featuredfeed`, and robots.txt disallows `/w/` for all agents. "The feeds are added to site's main page", so a language site (`<lang>.wikipedia.org`, mobile `m.` included) resolves through its main page's `<link rel="alternate">`; a pasted `/w/…` feed address is used as is. |
+| Codeberg | Offered (user opt-in, off by default; autodiscovery) | https://codeberg.org/robots.txt | `Disallow: /*.atom$` and `Disallow: /*.rss$`. Forgejo and Gitea do not document their feed URLs (Gitea documents only the `ENABLE_FEED` switch), so Codeberg pages' advertised feeds are used, and self-hosted servers use generic discovery. Domain `codeberg.org` only (`codeberg.page` sites are users' own). |
 | Apple Podcasts | **Excluded** | https://performance-partners.apple.com/search-api | The Lookup endpoint is documented (about 20 calls per minute), but the `feedUrl` field and the podcasts.apple.com URL shape are not. Users paste the show's RSS feed, which generic resolution handles. |
 | NodeInfo | Used | https://nodeinfo.diaspora.software/protocol.html ; schemas 2.0 and 2.1 (github.com/jhass/nodeinfo) | `/.well-known/nodeinfo` JRD links; "follow the link matching the highest schema version it supports"; `software.name` `^[a-z0-9-]+$`. |
 | Mastodon apps | Used | https://docs.joinmastodon.org/methods/apps/ | `redirect_uris`: "String or Array of Strings". |
@@ -168,11 +176,22 @@ and Forgejo or Gitea feed URLs. Pages of these that advertise a feed with `<link
 by generic discovery and labelled "Website". Podcasts stay with generic resolution: there is no platform to
 recognise beyond the RSS feed itself.
 
-**Robots.txt exclusions are recognised and refused at Add Source**, like Reddit, with "<name> asks automated clients
-not to fetch its feeds (robots.txt)". They are not yet refused at refresh time or OPML import, because that check
-lives in `ProviderAvailability`, which keys on `SourcePlatform` and is being reworked separately; they have no
-`SourcePlatform` case and label as "Website". Like YouTube, the owner may decide that a reader fetching a feed the
-user chose is not crawling, and offer them.
+**Robots.txt services are a per-user opt-in (owner decision 2026-12-12, issue #36: "Give them a switch").** Flickr,
+Lobsters, Stack Exchange, Wikipedia and Codeberg have `SourcePlatform` cases (badges, picker tiles, recognition) and
+are listed in `SourcePlatform.robotsOptIn`. Settings → "Services that ask not to be fetched" has one switch each, off
+by default. Turning one on first shows an alert: the service's robots.txt asks automated programs not to fetch its
+feed addresses; Gwydion fetches only the feeds the user adds, like any feed reader, and fetching shows the service the
+user's IP address. Turning one off is immediate. While a service is off it is enforced exactly like YouTube (see
+"Enforcing availability"): not in the picker, its links are refused at Add Source with "<name> is turned off because its
+robots.txt asks programs not to fetch its feeds. You can turn it on in Settings → Services that ask not to be fetched."
+(also listed under "Why some services are missing"), OPML entries are skipped and counted as unavailable, the feed and
+image clients refuse its domains before the first request and every redirect, and existing sources are kept but not
+refreshed, with the same reason in Sources. Recognition constructs nothing for these services: it plans the pasted
+address itself, or the feeds its page advertises (`fetchOrDiscover`), and for Wikipedia the language site's main page.
+`ProviderCatalog.excluded` no longer lists them.
+
+Feed autodiscovery now decodes HTML entities in `href` values (`&amp;`), as browsers do; Wikipedia's main page
+escapes the query strings of its featured-feed links.
 
 Not verified, so not claimed: Friendica, Iceshrimp, Misskey and Sharkey. They fall into "unknown software",
 and sign-in is attempted as before. None of the compatible servers document PKCE or `force_login`. Unknown
@@ -202,6 +221,11 @@ ADR-0002 for Mastodon versions before 4.3.
   robots.txt and Terms situation and asks for confirmation before switching it on. While it is off, YouTube is not
   in the picker, YouTube links are refused with a pointer to the setting, OPML entries are skipped and existing
   YouTube sources are kept but not refreshed. Removing YouTube entirely remains one line in `ProviderCatalog`.
+- **Robots.txt services (decided 2026-12-12: the user decides, issue #36).** Each service's robots.txt disallows the
+  feed paths for all user agents (table above). The same reasoning as YouTube applies: a reader fetching a feed the user
+  chose, at the user's pace, is user-agent behaviour rather than crawling, but the services asked otherwise, so the
+  owner left the call to each user with one switch per service, off by default and explained before it can be turned
+  on. Removing a service entirely remains one line in `SourcePlatform.robotsOptIn` plus its recipe.
 - **Self-hosted labels are heuristics.** A non-Lemmy site serving `/feeds/c/…`, or a non-Mastodon site with
   `/@name.rss`, would be labelled Lemmy or Mastodon; likewise `/@name/feed.rss` is labelled GoToSocial, and any
   `*.itch.io` feed itch.io. The label is display only and never changes behaviour.
@@ -230,11 +254,19 @@ ADR-0002 for Mastodon versions before 4.3.
   - the `Accept` header;
   - NodeInfo parsing and SSRF refusal;
   - Pixelfed scope and incompatible-software refusal through `AccountService`;
-  - catalog consistency and Danish strings.
+  - catalog consistency and Danish strings;
+  - robots.txt services (issue #36): recognition of each service and subdomain with no constructed URLs, Wikipedia's
+    main-page plan, Lobsters and Wikipedia resolution with stubbed HTTP, escaped `href` decoding;
+  - `GwydionFeaturesTests`: `ProviderAvailability` refusals for hosts and subdomains with each service off and on,
+    preferences persistence and the gate mirror, Add Source refusal without a request, OPML skip counts, refresh
+    returning `unsupported` for kept sources, and the app's real `URLSessionHTTPClient` refusing a redirect to a
+    service that is off (stub `URLProtocol`).
+- `GwydionFiltersProvidersUITests.testRobotsServicesOptIn`: off by default, the alert asks first, then a Lobsters link
+  is recognised and Find is enabled while Stack Exchange stays refused (stops before the network).
 - `./.agents/bin/eng verify --profile fast`.
 - Rollback: the change is additive apart from the `Accept` header and the `redirect_uris` string form. Both are
   documented forms, and reverting them restores the previous requests. There is no schema change.
 
 ## References and supersedes
 
-- GWYDION.md §§3, 8, 12. ADR-0001, ADR-0002. Issues #18 and #30. Supersedes: none.
+- GWYDION.md §§3, 8, 12. ADR-0001, ADR-0002. Issues #18, #29, #30 and #36. Supersedes: none.

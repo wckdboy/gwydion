@@ -10,17 +10,25 @@ import Synchronization
 /// but YouTube's robots.txt and Terms raise questions recorded in docs/adr/0004-provider-catalog.md, so the
 /// person using the app decides in Settings. While it is off, YouTube is not in the picker, YouTube links are
 /// refused with an explanation, and existing YouTube sources are kept but not refreshed. Reddit is never offered.
+///
+/// Services whose robots.txt asks automated clients not to fetch their feeds (`SourcePlatform.robotsOptIn`:
+/// Flickr, Lobsters, Stack Exchange, Wikipedia, Codeberg) work the same way, one switch each (owner decision
+/// 2026-12-12, issue #36). Their whole domains, subdomains included, are refused while off.
 public struct ProviderAvailability: Sendable, Equatable {
     public var youTubeEnabled: Bool
+    /// The `SourcePlatform.robotsOptIn` services the user turned on. Other platforms in the set are ignored.
+    public var robotsOptIns: Set<SourcePlatform>
 
-    public init(youTubeEnabled: Bool) {
+    public init(youTubeEnabled: Bool, robotsOptIns: Set<SourcePlatform> = []) {
         self.youTubeEnabled = youTubeEnabled
+        self.robotsOptIns = robotsOptIns
     }
 
     public func isAvailable(_ platform: SourcePlatform) -> Bool {
         switch platform {
         case .youtube: return youTubeEnabled
         case .reddit: return false
+        case _ where platform.asksNotToBeFetched: return robotsOptIns.contains(platform)
         default: return true
         }
     }
@@ -40,6 +48,8 @@ public struct ProviderAvailability: Sendable, Equatable {
     /// Why the app must not contact `url`, or `nil` if it may. Used by the feed and image HTTP clients, before the
     /// first request and every redirect hop. While YouTube is off this also covers YouTube's image and embed hosts,
     /// so thumbnails of kept YouTube items (or YouTube images embedded in other feeds) do not reach YouTube either.
+    /// A robots.txt service that is off is refused on every host of its domains, whatever the path, because
+    /// `SourcePlatform.identify` labels any URL on those domains as that service.
     public func refusal(for url: URL) -> String? {
         let platform = SourcePlatform.identify(feedURL: url, provider: .rss)
         if !isAvailable(platform) { return unavailableReason(platform) }
@@ -58,6 +68,9 @@ public struct ProviderAvailability: Sendable, Equatable {
         switch platform {
         case .youtube:
             return String(localized: "YouTube is turned off. You can turn it on in Settings → YouTube.", bundle: .module)
+        case _ where platform.asksNotToBeFetched:
+            let name = platform.displayName
+            return String(localized: "\(name) is turned off because its robots.txt asks programs not to fetch its feeds. You can turn it on in Settings → Services that ask not to be fetched.", bundle: .module)
         default:
             return platform.addHint
         }
@@ -108,6 +121,11 @@ extension SourcePlatform {
         case .arxiv: "graduationcap"
         case .pypi: "shippingbox"
         case .itchIO: "gamecontroller"
+        case .flickr: "circle.grid.2x1"
+        case .lobsters: "l.square"
+        case .stackExchange: "questionmark.bubble"
+        case .wikipedia: "books.vertical"
+        case .codeberg: "mountain.2"
         case .reddit: "bubble.left"
         }
     }

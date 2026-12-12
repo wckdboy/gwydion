@@ -13,6 +13,13 @@ signing material. Every upload needs the owner's explicit go-ahead (AGENTS.md: S
   sort above the first upload, `1`.
 - Local and simulator builds keep `CURRENT_PROJECT_VERSION: "1"` from `project.yml`.
 
+## Release blockers
+
+- **Web spaces (ADR-0006, issue #43).** Internal TestFlight builds may include the experimental Web spaces switch
+  (off by default), so the owner can run the physical-device checklist. Before any App Store submission, every item
+  of the checklist in [ADR-0006](adr/0006-web-spaces.md) must pass on a real iPhone and iPad, and ADR-0006 must be
+  Accepted. Otherwise remove the feature, or ship external links only, before submitting.
+
 ## Release steps
 
 1. Merge to `main` and pass `./.agents/bin/eng verify --profile full` on that commit.

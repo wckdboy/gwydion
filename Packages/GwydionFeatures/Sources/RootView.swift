@@ -1,8 +1,11 @@
 import GwydionDesignSystem
+import GwydionWebSpaces
 import SwiftUI
 
 public enum AppTab: Hashable {
     case today, sources, saved, search
+    /// Experimental web spaces (ADR-0006); only while Settings → Experimental → Web spaces is on.
+    case spaces
 }
 
 /// Today / Sources / Saved / Search. Tab bar on iPhone; adapts to a sidebar on iPad and Mac.
@@ -12,6 +15,7 @@ public struct RootView: View {
     /// An item for Today to open (set by the edition strip's Continue; Today clears it once shown).
     @State private var todayOpenRequest: String?
     @State private var chrome = AppChrome()
+    @State private var showingSettings = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -40,6 +44,13 @@ public struct RootView: View {
         .preferredColorScheme(model.preferences.appearance.colorScheme)
         .environment(\.gwydionImages, model.images)
         .environment(\.gwydionImagePolicy, model.imagePolicy)
+        .environment(\.gwydionMediaPlayback, MediaPlaybackContext(
+            loadImages: model.preferences.loadImages,
+            setting: model.preferences.videoPlayback,
+            path: model.mediaNetwork.conditions,
+            availability: model.providerAvailability
+        ))
+        .environment(\.gwydionMediaPreflight, model.mediaPreflight)
         .task { await model.bootstrap() }
         .overlay(alignment: .top) {
             if let notice = model.transientNotice {
@@ -57,6 +68,7 @@ public struct RootView: View {
             try? await Task.sleep(for: .seconds(4))
             if model.transientNotice == notice { model.transientNotice = nil }
         }
+        .tracksModal(model.transientError != nil, in: chrome)
         .alert(
             Text("Something went wrong", bundle: .module),
             isPresented: Binding(
@@ -91,13 +103,44 @@ public struct RootView: View {
             // A count beside Saved in the iPad sidebar; not a badge on a tab bar, where it would read as
             // something waiting to be handled.
             .badge(chrome.showsSidebar ? model.bookmarks.count : 0)
+            if model.preferences.webSpacesEnabled {
+                Tab(LocalizedStringResource("Spaces", bundle: .module), systemImage: "globe", value: AppTab.spaces) {
+                    WebSpacesView(library: model.webSpaces)
+                        .modifier(TabPlacementProbe(chrome: chrome))
+                }
+            }
             Tab(LocalizedStringResource("Search", bundle: .module), systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView(model: model)
                     .modifier(TabPlacementProbe(chrome: chrome))
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .onChange(of: model.preferences.webSpacesEnabled) { _, enabled in
+            if !enabled, tab == .spaces { tab = .sources }
+        }
         .environment(\.appChrome, chrome)
+        // Settings is one sheet for the whole window: Sources' toolbar button and ⌘, (GwydionCommands) both open it.
+        .environment(\.openGwydionSettings, OpenSettingsAction { openSettings() })
+        .environment(\.selectAppTab, SelectTabAction { tab = $0 })
+        // No commands while a sheet, importer, alert or Settings itself is up: ⌘, and ⌘1–⌘4 are withdrawn
+        // (greyed out in the menu) instead of acting behind the modal.
+        .focusedSceneValue(\.gwydionScene, chrome.isPresentingModal ? nil : GwydionSceneActions(
+            openSettings: { openSettings() },
+            selectTab: { tab = $0 }
+        ))
+        .sheet(isPresented: $showingSettings) { SettingsView(model: model) }
+        .tracksModal(showingSettings, in: chrome)
+        // Quiet haptics that confirm an action landed (the system setting can turn them off): a tick when an
+        // entry is read, skipped or undone, a soft tap when an item is saved or unsaved, and one success when
+        // the edition is finished. Nothing fires for new arrivals or to invite more reading.
+        .sensoryFeedback(trigger: editionFeedback) { old, new in
+            guard old.editionID != nil, old.editionID == new.editionID else { return nil }
+            if new.isComplete, !old.isComplete { return .success }
+            return old.handled != new.handled ? .selection : nil
+        }
+        .sensoryFeedback(trigger: model.bookmarks.count) { old, new in
+            old == new ? nil : .impact(flexibility: .soft, intensity: 0.6)
+        }
         .tabViewSidebarHeader {
             GwydionBrandHeader()
         }
@@ -119,11 +162,33 @@ public struct RootView: View {
         #endif
     }
 
+    private var editionFeedback: EditionFeedback {
+        EditionFeedback(
+            editionID: model.edition?.edition.id,
+            handled: model.edition?.handledVisibleCount ?? 0,
+            isComplete: model.edition?.edition.status == .completed
+        )
+    }
+
+    /// Opens Settings unless another modal is up: SwiftUI cannot present a second sheet over it, and a `true`
+    /// that is never shown would get stuck and pop Settings up later.
+    private func openSettings() {
+        guard !chrome.isPresentingModal, !showingSettings else { return }
+        showingSettings = true
+    }
+
     /// Continue opens the next unread entry in Today.
     private func continueEdition(_ state: EditionChromeState) {
         tab = .today
         if case let .progress(_, _, nextItemID) = state { todayOpenRequest = nextItemID }
     }
+}
+
+/// What the edition haptics follow: the same edition's handled count and completion.
+private struct EditionFeedback: Equatable {
+    var editionID: String?
+    var handled: Int
+    var isComplete: Bool
 }
 
 #if os(iOS)

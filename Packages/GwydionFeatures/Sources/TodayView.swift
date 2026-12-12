@@ -13,9 +13,14 @@ struct TodayView: View {
     @State private var segment: Segment = .edition
     @State private var path: [String] = []
     @State private var selection: String?
+    /// The item a pushed (compact) reader has paged to, so a size-class change keeps the page on screen.
+    @State private var pagedTo: String?
     /// Collapsed entries the reader chose to show in full (this screen only; the edition is unchanged).
     @State private var expanded: Set<String> = []
+    /// Immersive full-screen mode over the frozen edition (issue #44).
+    @State private var immersive: ImmersiveSession?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         layout
@@ -29,36 +34,37 @@ struct TodayView: View {
                 }
                 openRequest = nil
             }
+            .immersiveEdition($immersive, model: model)
+            .syncsOpenItem(sizeClass: sizeClass, selection: $selection, path: $path, pagedTo: $pagedTo)
+            .onChange(of: path) { _, _ in pagedTo = nil }
     }
 
     @ViewBuilder
     private var layout: some View {
-        if sizeClass == .regular {
+        // First run (no sources) is a single full-width page on iPad too: there is nothing to select yet, so no
+        // reader column with a "Select an item" message beside the onboarding.
+        if sizeClass == .regular, !model.sources.isEmpty {
             // iPad / large windows: list and reader side by side (GWYDION.md §4). Arrow keys move the
             // list selection; handled items advance to the next unread entry of the frozen edition.
-            NavigationSplitView {
+            ListDetailLayout {
                 decorated(content)
-                    .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 520)
             } detail: {
-                NavigationStack {
-                    if let selection {
-                        // Paging keeps the list selection in step; read/skip moves to the next unread item.
-                        ReaderView(model: model, itemID: selection, pageIDs: pageIDs, onPageChange: { self.selection = $0 })
-                    } else {
-                        StateMessage(
-                            Text("Select an item to read", bundle: .module),
-                            message: Text("Your edition stays in order on the left. Nothing new is added while you read.", bundle: .module),
-                            systemImage: "doc.text"
-                        )
-                        .gwydionBackdrop()
-                    }
+                if let selection {
+                    // Paging keeps the list selection in step; read/skip moves to the next unread item.
+                    ReaderView(model: model, itemID: selection, pageIDs: pageIDs, onPageChange: { self.selection = $0 })
+                } else {
+                    SplitDetailPlaceholder(
+                        title: Text("Select an item to read", bundle: .module),
+                        message: Text("Your edition stays in order on the left. Nothing new is added while you read.", bundle: .module),
+                        systemImage: "doc.text"
+                    )
                 }
             }
         } else {
             NavigationStack(path: $path) {
                 decorated(content)
                     .navigationDestination(for: String.self) { itemID in
-                        ReaderView(model: model, itemID: itemID, pageIDs: pageIDs)
+                        ReaderView(model: model, itemID: itemID, pageIDs: pageIDs, onPageChange: { pagedTo = $0 })
                     }
             }
         }
@@ -70,32 +76,42 @@ struct TodayView: View {
             .navigationTitle(Text("Today", bundle: .module))
             .navigationSubtitle(Text(verbatim: subtitle))
             .toolbar {
-                // Layout and Refresh share one glass capsule.
-                ToolbarItemGroup(placement: .primaryAction) {
-                    @Bindable var preferences = model.preferences
-                    Picker(selection: $preferences.editionLayout) {
-                        Label(LocalizedStringResource("Cards", bundle: .module), systemImage: "rectangle.grid.1x2").tag(EditionLayout.cards)
-                        Label(LocalizedStringResource("List", bundle: .module), systemImage: "list.bullet").tag(EditionLayout.list)
-                    } label: {
-                        Label(LocalizedStringResource("Layout", bundle: .module), systemImage: usesCards ? "rectangle.grid.1x2" : "list.bullet")
+                if segment == .edition, model.edition != nil {
+                    ToolbarItem(placement: .primaryAction) { ImmersiveButton(model: model, session: $immersive) }
+                }
+                // Layout and Refresh share one glass capsule. Not during onboarding: with no sources there is
+                // nothing to lay out or refresh, and the first-run actions should stand alone.
+                if !model.sources.isEmpty {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        @Bindable var preferences = model.preferences
+                        Picker(selection: $preferences.editionLayout) {
+                            Label(LocalizedStringResource("Cards", bundle: .module), systemImage: "rectangle.grid.1x2").tag(EditionLayout.cards)
+                            Label(LocalizedStringResource("List", bundle: .module), systemImage: "list.bullet").tag(EditionLayout.list)
+                        } label: {
+                            Label(LocalizedStringResource("Layout", bundle: .module), systemImage: usesCards ? "rectangle.grid.1x2" : "list.bullet")
+                        }
+                        .pickerStyle(.menu)
+                        Button {
+                            Task { await model.refresh() }
+                        } label: {
+                            Label(LocalizedStringResource("Refresh", bundle: .module), systemImage: "arrow.clockwise")
+                        }
+                        .disabled(model.isRefreshing)
+                        .keyboardShortcut("r", modifiers: .command)
                     }
-                    .pickerStyle(.menu)
-                    Button {
-                        Task { await model.refresh() }
-                    } label: {
-                        Label(LocalizedStringResource("Refresh", bundle: .module), systemImage: "arrow.clockwise")
-                    }
-                    .disabled(model.isRefreshing || model.sources.isEmpty)
-                    .keyboardShortcut("r", modifiers: .command)
                 }
             }
             .refreshable { await model.refresh() }
     }
 
     /// "Saturday 12 December": the edition's date (today's before one starts), plus "Edition complete" when done.
-    /// The count of what is left lives in the header's progress only, so it is not repeated here.
+    /// The count of what is left lives in the header's progress only, so it is not repeated here. At accessibility
+    /// text sizes the date is abbreviated ("Sat 12 Dec") so the one-line subtitle is not cut off mid-word.
     private var subtitle: String {
-        let date = (model.edition?.edition.createdAt ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let created = model.edition?.edition.createdAt ?? .now
+        let date = dynamicTypeSize.isAccessibilitySize
+            ? created.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            : created.formatted(.dateTime.weekday(.wide).day().month(.wide))
         guard let edition = model.edition, !model.sources.isEmpty, edition.edition.status == .completed else { return date }
         return date + " · " + String(localized: "Edition complete", bundle: .module)
     }
@@ -154,7 +170,7 @@ struct TodayView: View {
             // The date and what is left now sit in the navigation subtitle; the header keeps the mark,
             // refresh status and the edition's progress.
             HStack(spacing: GwydionSpacing.xs) {
-                GwydionMarkTile(size: 20)
+                GwydionMarkTile(size: 24)
                 GwydionTypography.wordmark("Gwydion")
             }
             .accessibilityElement(children: .combine)
@@ -169,8 +185,10 @@ struct TodayView: View {
                 } else {
                     StatusLabel(Text("Not refreshed yet", bundle: .module), systemImage: "clock", tone: .caution)
                 }
+                // One message for refresh trouble, as on Sources: the offline / could-not-refresh notice below
+                // replaces the count while it shows.
                 let attention = model.sourcesNeedingAttention.count
-                if attention > 0 {
+                if attention > 0, model.refreshNotice == nil {
                     StatusLabel(
                         Text("\(attention) sources need attention", bundle: .module),
                         systemImage: "exclamationmark.triangle",
@@ -181,11 +199,12 @@ struct TodayView: View {
             if let edition = model.edition {
                 EditionProgress(handled: edition.handledVisibleCount, total: edition.visibleEntries.count)
             }
-            if let report = model.lastReport, report.isPartialSuccess {
+            if let report = model.lastReport, report.isPartialSuccess, model.refreshNotice == nil {
                 Text("Some sources failed to refresh. Cached content is shown; healthy sources were updated.", bundle: .module)
                     .font(.footnote)
                     .foregroundStyle(GwydionColor.muted)
             }
+            RefreshFailureNotice(model: model)
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
@@ -232,6 +251,32 @@ struct TodayView: View {
                     Text("\(edition.edition.omittedCount) older items were left out by your edition budget. They remain in All.", bundle: .module)
                 }
             }
+        } else if model.allItems.isEmpty {
+            // Nothing cached yet: the first fetch is still running, or the sources have delivered nothing.
+            Section {
+                if model.isRefreshing {
+                    StateMessage(
+                        Text("Fetching your sources…", bundle: .module),
+                        message: Text("The first articles are on their way. Your edition can begin once they arrive.", bundle: .module),
+                        systemImage: "arrow.triangle.2.circlepath"
+                    ) {
+                        ProgressView()
+                    }
+                } else {
+                    StateMessage(
+                        Text("No items yet", bundle: .module),
+                        message: Text("Your sources have not delivered any articles yet. Refresh to check again.", bundle: .module),
+                        systemImage: "tray"
+                    ) {
+                        // The header's notice already offers Try again; one retry button per screen.
+                        if model.refreshNotice == nil {
+                            Button(LocalizedStringResource("Refresh", bundle: .module)) { Task { await model.refresh() } }
+                                .gwydionSecondaryButton()
+                        }
+                    }
+                }
+            }
+            .glassRows()
         } else {
             Section {
                 StateMessage(
@@ -312,6 +357,13 @@ struct TodayView: View {
                 }
                 Divider()
                 MuteMenuItems(model: model, item: item)
+            } preview: {
+                ItemPreview(
+                    item: item,
+                    sourceTitle: model.source(for: item)?.title ?? "",
+                    collapsedReason: entry.filterExplanation,
+                    isCollapsed: entry.filterAction == .collapse && !expanded.contains(entry.itemID)
+                )
             }
         }
     }
@@ -403,7 +455,7 @@ struct CompletionView: View {
             Text("\(read) read · \(skipped) skipped · \(saved) saved", bundle: .module)
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(GwydionColor.muted)
-            if failed > 0 {
+            if failed > 0, model.refreshNotice == nil {
                 StatusLabel(
                     Text("\(failed) sources could not be refreshed", bundle: .module),
                     systemImage: "exclamationmark.triangle",
@@ -435,6 +487,9 @@ struct OnboardingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: GwydionSpacing.l) {
+                GwydionMark(size: 168)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, GwydionSpacing.m)
                 GwydionTypography.wordmark("Gwydion")
                 Text("The world, distilled.", bundle: .module)
                     .font(.largeTitle.weight(.semibold))

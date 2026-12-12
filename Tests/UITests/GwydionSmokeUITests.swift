@@ -3,7 +3,9 @@ import XCTest
 /// Critical-path smoke test: demo onboarding → begin edition → read an item → skip the rest →
 /// completion. Runs against an in-memory store (`--uitesting`) and synthetic demo feeds; no network.
 /// Set `GWYDION_SCREENSHOT_DIR` (via `TEST_RUNNER_GWYDION_SCREENSHOT_DIR`) to save screenshots, and
-/// `GWYDION_APPEARANCE` (`dark`, `light`, `system`) to pick the app appearance (default: the app's, dark).
+/// `GWYDION_APPEARANCE` (`dark`, `light`, `system`) to pick the app appearance (default: the app's, dark), and
+/// `GWYDION_TEXT_SIZE` (a content size category such as `UICTContentSizeCategoryAccessibilityXXXL`) to audit
+/// Dynamic Type.
 final class GwydionSmokeUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -103,10 +105,12 @@ final class GwydionSmokeUITests: XCTestCase {
             let safeTop = app.windows.firstMatch.frame.minY + 140
             var attempts = 0
             while attempts < 12 {
-                let frame = row.frame
-                if row.exists, row.isHittable, frame.maxY < safeBottom, frame.minY > safeTop { break }
+                // Cards with images (demo media, #44) are tall enough that a later row may not exist yet.
+                let exists = row.exists
+                let frame = exists ? row.frame : .zero
+                if exists, row.isHittable, frame.maxY < safeBottom, frame.minY > safeTop { break }
                 let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-                let towardTop = !row.exists || frame.minY > safeTop
+                let towardTop = !exists || frame.minY > safeTop
                 let end = start.withOffset(CGVector(dx: 0, dy: towardTop ? -180 : 180))
                 start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 attempts += 1
@@ -197,6 +201,9 @@ final class GwydionSmokeUITests: XCTestCase {
         if let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"], !appearance.isEmpty {
             arguments += ["-app.appearance", appearance]
         }
+        if let size = ProcessInfo.processInfo.environment["GWYDION_TEXT_SIZE"], !size.isEmpty {
+            arguments += ["-UIPreferredContentSizeCategoryName", size]
+        }
         return arguments
     }
 
@@ -239,7 +246,8 @@ final class GwydionSmokeUITests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["GWYDION_SCREENSHOT_DIR"], !dir.isEmpty {
             let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
             let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"] ?? "default"
-            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(appearance)-\(name).png")
+            let size = ProcessInfo.processInfo.environment["GWYDION_TEXT_SIZE"].map { $0.isEmpty ? "" : "-ax" } ?? ""
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(appearance)\(size)-\(name).png")
             try? shot.pngRepresentation.write(to: url)
         }
     }

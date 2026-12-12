@@ -42,7 +42,8 @@ Daily use: open Today, see last refresh and source health, begin edition, read o
 | Mastodon | Authorized home timeline | Optional | MVP |
 | X | No by default; official paid API only after approval | Website + eligible public embeds | Experimental gate |
 | Instagram | No general personal timeline API | Website + eligible public embeds | Experimental gate |
-| Threads / Facebook / LinkedIn / TikTok | No | Optional website access after review | Later |
+| Threads / Facebook / LinkedIn / TikTok | No | Website (web space, ADR-0006) | Experimental gate |
+| Web spaces: Reddit, Pinterest, YouTube, Twitch, any HTTPS site | Unchanged (native feeds per rows above / ADR-0004) | Website in an isolated web space (ADR-0006) | Experimental gate |
 | GitHub | Public releases / authorized endpoints | Optional | Phase 2 |
 | Hacker News | Official public API | Optional | Phase 2 |
 | YouTube | Channel RSS where available | Official player or external link | Phase 2 |
@@ -50,7 +51,7 @@ Daily use: open Today, see last refresh and source health, begin edition, read o
 | Documented-feed catalog: Medium, Substack, Tumblr, WordPress.com, Blogger, Ghost(Pro), Write.as, Micro.blog, Bear Blog, Lemmy, PeerTube, GoToSocial, GitLab, arXiv, PyPI, itch.io | Public RSS/Atom feeds each platform documents (ADR-0004) | Article reader | Phase 2 |
 | PubMed / podcasts | Public feeds or APIs | Optional | Later |
 
-Capabilities are declared per connector: read timeline, read public item, media, search, pagination, auth, deletion reconciliation, write, embed. No unsupported button may be shown. MVP is read-only except local actions. Native social likes, follows, posting and DMs are explicitly out of scope initially.
+Web spaces (ADR-0006, issue #43) ship behind Settings → Experimental, off by default; Snapchat and Discord are not suggested because their websites do not support phone browsers. Capabilities are declared per connector: read timeline, read public item, media, search, pagination, auth, deletion reconciliation, write, embed. No unsupported button may be shown. MVP is read-only except local actions. Native social likes, follows, posting and DMs are explicitly out of scope initially.
 
 ## 4. Information architecture
 
@@ -59,6 +60,10 @@ Primary tabs on iPhone: Today, Sources, Saved, Search. Settings accessible from 
 ### Today
 
 Header: date, last successful refresh, source status, edition selector. Segmented view: Edition / All / Filtered. A compact progress count is based on the frozen edition snapshot. Cards: source glyph and name, author, absolute/relative timestamp, text or title, optional media, save and overflow. No popularity scores by default. Pull to refresh updates available content but does not silently expand an active edition. New items appear behind an explicit banner.
+
+### Immersive mode
+
+"Full screen" on Today pages vertically through the frozen edition, one post per screen: portrait, square and undeclared images and videos fill the screen edge to edge, wider ones are centred over a blurred copy of themselves. A compact glass panel shows source, time, title, two lines of summary (tap for more) and Mark read / Skip; Save, Share and Open article sit on a glass rail on the trailing edge. It pages through the edition only, in edition order; paging never marks anything handled; it ends on the completion page and never offers more to read. Video and audio play only on tap, after a safety check of the stream (DNS, redirects, every part of a streaming playlist), stop when their page leaves the screen and never chain to the next item; GIF-style clips loop muted once tapped; the "Play video" setting, cellular and Low Data Mode decide whether a tap streams at once or first asks (ADR-0005, issue #44). Images open in a zoomable full-screen viewer with their alt text.
 
 ### Sources
 

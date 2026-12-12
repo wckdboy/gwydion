@@ -161,6 +161,49 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         app.buttons["Cancel"].tap()
     }
 
+    /// Services whose robots.txt disallows feeds are the user's decision too (issue #36): each is off by default;
+    /// turning one on asks first, then its links are recognised and can be looked up, while the others stay refused.
+    @MainActor
+    func testRobotsServicesOptIn() throws {
+        launchWithDemo()
+        openSettings()
+        let lobsters = app.switches["settings-robots-lobsters"]
+        scrollTo(lobsters)
+        XCTAssertEqual(lobsters.value as? String, "0", "Lobsters must be off by default")
+        XCTAssertEqual(app.switches["settings-robots-stackExchange"].value as? String, "0", "Stack Exchange must be off by default")
+        flip(lobsters)
+        let turnOn = app.buttons["Turn On"]
+        XCTAssertTrue(turnOn.waitForExistence(timeout: 5), "Turning a robots.txt service on must ask first")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "robots.txt")).firstMatch.exists)
+        snapshot("27-robots-confirm")
+        turnOn.tap()
+        XCTAssertTrue(waitForValue(lobsters, "1"), "Lobsters did not switch on")
+        app.buttons["Done"].firstMatch.tap()
+
+        let add = app.buttons["Add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let addSource = app.buttons["add-source"].firstMatch
+        XCTAssertTrue(addSource.waitForExistence(timeout: 5))
+        addSource.tap()
+        let field = app.textFields["source-address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        dismissKeyboardTip()
+        field.typeText("lobste.rs/t/swift")
+        let detected = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Recognised: Lobsters")).firstMatch
+        XCTAssertTrue(detected.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Find"].isEnabled)
+        snapshot("28-lobsters-recognised")
+
+        // Stack Exchange is still off: refused with a pointer to Settings, and Find stays disabled.
+        replace(field, with: "stackoverflow.com/questions/tagged/swift")
+        let refused = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Stack Exchange is turned off")).firstMatch
+        XCTAssertTrue(refused.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Find"].isEnabled)
+        app.buttons["Cancel"].tap()
+    }
+
     // MARK: Helpers
 
     /// A fresh simulator shows a one-time keyboard tip ("slide to type") that swallows typing.
@@ -176,6 +219,9 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         var arguments = ["--uitesting"]
         if let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"], !appearance.isEmpty {
             arguments += ["-app.appearance", appearance]
+        }
+        if let size = ProcessInfo.processInfo.environment["GWYDION_TEXT_SIZE"], !size.isEmpty {
+            arguments += ["-UIPreferredContentSizeCategoryName", size]
         }
         app.launchArguments = arguments
         app.launch()
@@ -271,7 +317,8 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["GWYDION_SCREENSHOT_DIR"], !dir.isEmpty {
             let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
             let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"] ?? "default"
-            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(appearance)-\(name).png")
+            let size = ProcessInfo.processInfo.environment["GWYDION_TEXT_SIZE"].map { $0.isEmpty ? "" : "-ax" } ?? ""
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(appearance)\(size)-\(name).png")
             try? shot.pngRepresentation.write(to: url)
         }
     }

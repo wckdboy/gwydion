@@ -1,17 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ asks automated clients not to fetch its feeds (robots.txt), so Gwydion does not add them." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ beder automatiske klienter om ikke at hente sine feeds (robots.txt), så Gwydion tilføjer dem ikke."
-          }
-        }
-      }
-    },
     "%@ does not offer a public feed. Closed platforms cannot be added as sources." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -319,6 +308,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der blev ikke fundet nogen Bluesky-konto for %@."
+          }
+        }
+      }
+    },
+    "No demo image at %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intet demobillede på %@."
           }
         }
       }
@@ -1094,6 +1094,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "itch.io"
+          }
+        }
+      }
+    },
+    "Flickr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flickr"
+          }
+        }
+      }
+    },
+    "Lobsters" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lobsters"
+          }
+        }
+      }
+    },
+    "Stack Exchange" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stack Exchange"
+          }
+        }
+      }
+    },
+    "Codeberg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codeberg"
+          }
+        }
+      }
+    },
+    "Paste a Flickr profile, group or tag page. Gwydion uses the feed the page links to." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt en Flickr-profil, -gruppe eller -tagside. Gwydion bruger det feed, siden linker til."
+          }
+        }
+      }
+    },
+    "Paste lobste.rs for the front page, or a tag page such as lobste.rs/t/swift." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt lobste.rs for at følge forsiden eller en tagside, f.eks. lobste.rs/t/swift."
+          }
+        }
+      }
+    },
+    "Paste a question, tag or site page from Stack Overflow or another Stack Exchange site." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt en spørgsmåls-, tag- eller webstedsside fra Stack Overflow eller et andet Stack Exchange-websted."
+          }
+        }
+      }
+    },
+    "Paste a Wikipedia language site, such as en.wikipedia.org, for the feeds its main page offers." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et Wikipedia-sprogwebsted, f.eks. en.wikipedia.org, for de feeds, dets forside tilbyder."
+          }
+        }
+      }
+    },
+    "Paste a repository or user link, such as codeberg.org/name/project." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et repository- eller brugerlink, f.eks. codeberg.org/navn/projekt."
+          }
+        }
+      }
+    },
+    "Wikipedia & Wikimedia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wikipedia og Wikimedia"
           }
         }
       }

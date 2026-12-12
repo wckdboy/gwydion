@@ -112,6 +112,28 @@ public enum ProviderCatalog {
         recipe(.itchIO, .documentedFeedURL, ["itch.io/games/new-and-popular", "itch.io"], docs: [
             "https://itch.io/docs/api/overview",
         ]),
+        // Robots.txt opt-ins (issue #36): offered only while the user has turned them on. None documents a feed
+        // URL pattern Gwydion builds, so each uses the feed its pages advertise, or a pasted feed address.
+        recipe(.flickr, .pageAutodiscovery, ["flickr.com/photos/example"], docs: [
+            "https://www.flickr.com/services/feeds/",
+            "https://www.flickr.com/robots.txt",
+        ]),
+        recipe(.lobsters, .pageAutodiscovery, ["lobste.rs", "lobste.rs/t/swift"], docs: [
+            "https://lobste.rs/about",
+            "https://lobste.rs/robots.txt",
+        ]),
+        recipe(.stackExchange, .pageAutodiscovery, ["stackoverflow.com/questions/tagged/swift", "unix.stackexchange.com"], docs: [
+            "https://stackoverflow.com/",
+            "https://stackoverflow.com/robots.txt",
+        ]),
+        recipe(.wikipedia, .pageAutodiscovery, ["en.wikipedia.org"], docs: [
+            "https://www.mediawiki.org/wiki/Extension:FeaturedFeeds",
+            "https://en.wikipedia.org/robots.txt",
+        ]),
+        recipe(.codeberg, .pageAutodiscovery, ["codeberg.org/example/project"], docs: [
+            "https://codeberg.org/",
+            "https://codeberg.org/robots.txt",
+        ]),
     ]
 
     /// Asked for but not offered (ADR-0004). Closed platforms are excluded by charter, not listed here.
@@ -133,30 +155,15 @@ public enum ProviderCatalog {
                 name: "Vimeo",
                 reason: String(localized: "Vimeo has discontinued its RSS feeds.", bundle: .module)
             ),
-        ] + robotsExcluded.map { ExcludedProvider(id: $0.id, name: $0.name, reason: robotsReason($0.name)) }
-    }
-
-    /// Platforms that document or offer feeds but whose robots.txt disallows the feed paths for all
-    /// automated clients (checked 2026-12-12, ADR-0004). Add Source refuses them; other paths (OPML import,
-    /// redirects) are not gated yet (issue #36).
-    static let robotsExcluded: [(id: String, name: String, hosts: [String])] = [
-        ("flickr", "Flickr", ["flickr.com", "flic.kr"]),
-        ("lobsters", "Lobsters", ["lobste.rs"]),
-        ("stack-exchange", "Stack Exchange", ["stackoverflow.com", "stackexchange.com", "superuser.com", "serverfault.com", "askubuntu.com", "mathoverflow.net"]),
-        ("wikipedia", "Wikipedia", ["wikipedia.org"]),
-        ("codeberg", "Codeberg", ["codeberg.org"]),
-    ]
-
-    static func robotsReason(_ name: String) -> String {
-        String(localized: "\(name) asks automated clients not to fetch its feeds (robots.txt), so Gwydion does not add them.", bundle: .module)
+        ]
     }
 
     /// The excluded platform a host belongs to, for recognition (the host itself or any subdomain).
+    /// Services whose robots.txt disallows feeds are not excluded: they are recognised, and offered only while
+    /// the user has turned them on (`SourcePlatform.robotsOptIn`, issue #36).
     static func excludedHost(host: String, bare: String) -> ExcludedProvider? {
-        func matches(_ domain: String) -> Bool { bare == domain || host.hasSuffix(".\(domain)") }
-        if matches("vimeo.com") { return excluded.first { $0.id == "vimeo" } }
-        guard let entry = robotsExcluded.first(where: { $0.hosts.contains(where: matches) }) else { return nil }
-        return ExcludedProvider(id: entry.id, name: entry.name, reason: robotsReason(entry.name))
+        if bare == "vimeo.com" || host.hasSuffix(".vimeo.com") { return excluded.first { $0.id == "vimeo" } }
+        return nil
     }
 
     public static func recipe(for platform: SourcePlatform) -> ProviderRecipe? {

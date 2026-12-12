@@ -6,32 +6,44 @@ import SwiftUI
 // container), so it draws no glass of its own; in the sidebar it sits on a frosted card instead, because glass
 // on glass is not used.
 
-/// The Gwydion mark as a vector glyph: four crescents sweeping out from an open centre, echoing the frosted
-/// silver swirl of the app icon (no bitmap asset is needed, so it is sharp at every size).
-public struct GwydionMarkShape: Shape {
-    public init() {}
+/// The owner's glass mark (`assets/icon-mark.png`, issue #40), for places where the mark stands on its own, such
+/// as onboarding. On graphite (dark appearance) the frosted mark floats on the backdrop; on the light backdrop a
+/// silver mark would wash out, so it sits on its graphite icon tile instead. Decorative: hidden from VoiceOver.
+public struct GwydionMark: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric private var scaled: CGFloat
+    private let base: CGFloat
 
-    public func path(in rect: CGRect) -> Path {
-        let centre = CGPoint(x: rect.midX, y: rect.midY)
-        let radius = min(rect.width, rect.height) / 2
-        func point(_ distance: CGFloat, _ degrees: CGFloat, _ rotation: CGFloat) -> CGPoint {
-            let angle = (degrees + rotation - 90) * .pi / 180
-            return CGPoint(x: centre.x + radius * distance * cos(angle), y: centre.y + radius * distance * sin(angle))
+    public init(size: CGFloat = 96) {
+        base = size
+        _scaled = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
+    }
+
+    /// Decorative art grows a little with Dynamic Type but is capped, so at accessibility sizes it does not push the
+    /// text and buttons off screen (or upscale past the 640 px image).
+    private var size: CGFloat { min(scaled, base * 1.25) }
+
+    public var body: some View {
+        if colorScheme == .dark {
+            Image("GwydionMark", bundle: .module)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .shadow(color: .black.opacity(0.45), radius: size * 0.06, y: size * 0.03)
+                .accessibilityHidden(true)
+        } else {
+            // The mark fills about 62% of its canvas, so a tile of that size keeps the same visual weight.
+            GwydionMarkTile(fixedSize: size * 0.7)
+                .shadow(color: .black.opacity(0.18), radius: size * 0.05, y: size * 0.02)
+                .frame(width: size, height: size)
         }
-        var path = Path()
-        for blade in 0..<4 {
-            let rotation = CGFloat(blade) * 90
-            path.move(to: point(0.14, 0, rotation))
-            path.addCurve(to: point(0.98, 128, rotation), control1: point(0.66, -12, rotation), control2: point(1.10, 62, rotation))
-            path.addCurve(to: point(0.14, 0, rotation), control1: point(0.76, 74, rotation), control2: point(0.38, 24, rotation))
-            path.closeSubpath()
-        }
-        return path
     }
 }
 
-/// The app icon in miniature: the silver mark on a top-lit graphite tile. It keeps the icon's dark graphite in
-/// both appearances (it is the icon, not a surface). Decorative: hidden from VoiceOver.
+/// The app icon in miniature: the same composed image as the Home Screen icon (`scripts/compose_icon.swift`),
+/// with the system's continuous corner shape and a faint lit edge. It stays dark graphite in both appearances,
+/// like the icon itself. Decorative: hidden from VoiceOver.
 public struct GwydionMarkTile: View {
     @ScaledMetric private var size: CGFloat
 
@@ -39,17 +51,26 @@ public struct GwydionMarkTile: View {
         _size = ScaledMetric(wrappedValue: size, relativeTo: .title3)
     }
 
+    /// An already-scaled size (no second Dynamic Type scaling), for use inside another scaled view.
+    init(fixedSize: CGFloat) {
+        _size = ScaledMetric(wrappedValue: fixedSize, relativeTo: .title3)
+        fixed = fixedSize
+    }
+
+    private var fixed: CGFloat?
+    private var side: CGFloat { fixed ?? size }
+
     public var body: some View {
+        let size = side
         let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
-        ZStack {
-            shape.fill(LinearGradient(colors: [GwydionColor.iconGraphiteTop, GwydionColor.iconGraphite], startPoint: .top, endPoint: .bottom))
-            GwydionMarkShape()
-                .fill(LinearGradient(colors: [GwydionColor.iconSilverLit, GwydionColor.iconSilver], startPoint: .top, endPoint: .bottom))
-                .padding(size * 0.17)
-            shape.strokeBorder(GwydionColor.iconEdge, lineWidth: max(0.5, size / 64))
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        Image("GwydionAppIcon", bundle: .module)
+            .resizable()
+            .interpolation(.high)
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(GwydionColor.iconEdge, lineWidth: max(0.5, size / 64)) }
+            .accessibilityHidden(true)
     }
 }
 
@@ -247,12 +268,6 @@ extension View {
 }
 
 extension GwydionColor {
-    // The app icon's own colours (GWYDION.md §5: frosted silver mark on top-lit graphite): the dark palette's
-    // backdrop top and canvas for the tile, its ink and a deeper silver for the mark. Fixed in both appearances,
-    // like the icon on the Home Screen.
-    static let iconGraphiteTop = dynamic(light: GwydionPaletteHex.darkCanvasTop, dark: GwydionPaletteHex.darkCanvasTop)
-    static let iconGraphite = dynamic(light: GwydionPaletteHex.darkCanvas, dark: GwydionPaletteHex.darkCanvas)
-    static let iconSilverLit = dynamic(light: GwydionPaletteHex.darkInk, dark: GwydionPaletteHex.darkInk)
-    static let iconSilver = dynamic(light: "#8A96A6", dark: "#8A96A6")
+    /// The faint lit edge around the icon tile, like the app icon's own highlight.
     static let iconEdge = dynamic(light: "#FFFFFF", dark: "#FFFFFF", lightAlpha: 0.18, darkAlpha: 0.16)
 }

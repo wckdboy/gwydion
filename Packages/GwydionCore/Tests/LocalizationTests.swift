@@ -20,6 +20,7 @@ struct LocalizationTests {
         "Packages/GwydionEditions/Sources/Localizable.xcstrings",
         "Packages/GwydionDesignSystem/Sources/Localizable.xcstrings",
         "Packages/GwydionFeatures/Sources/Localizable.xcstrings",
+        "Packages/GwydionWebSpaces/Sources/Localizable.xcstrings",
         "Apps/Gwydion/Resources/InfoPlist.xcstrings",
     ]
 

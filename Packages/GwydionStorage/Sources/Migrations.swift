@@ -229,6 +229,25 @@ public enum GwydionMigrations {
             );
             """
         ),
+        SchemaMigration(
+            version: 7,
+            name: "attachment_media_metadata",
+            // Issue #44: video and audio attachments keep the MIME type and running time their source declares
+            // (the poster reuses `preview_url`). Existing rows keep NULL; the next refresh fills them in.
+            sql: """
+            ALTER TABLE attachments ADD COLUMN mime_type TEXT;
+            ALTER TABLE attachments ADD COLUMN duration_seconds REAL;
+            """
+        ),
+        SchemaMigration(
+            version: 8,
+            name: "attachment_loops",
+            // Issue #44 review: short silent clips presented like animated GIFs (Mastodon `gifv`, Bluesky
+            // `presentation: "gif"`) loop muted once tapped. Existing rows default to 0; the next refresh fills them in.
+            sql: """
+            ALTER TABLE attachments ADD COLUMN loops INTEGER NOT NULL DEFAULT 0;
+            """
+        ),
     ]
 
     public static func apply(to database: SQLiteDatabase, migrations: [SchemaMigration] = all) async throws {

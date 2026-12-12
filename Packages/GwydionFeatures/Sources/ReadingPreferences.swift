@@ -1,4 +1,5 @@
 import Foundation
+import GwydionConnectors
 import GwydionCore
 import GwydionEditions
 import Observation
@@ -47,6 +48,9 @@ public final class ReadingPreferences {
     public var editionLayout: EditionLayout { didSet { defaults.set(editionLayout.rawValue, forKey: Keys.layout) } }
     /// Show feed images (contacts image hosts; privacy policy "Images"). Off: cached images only.
     public var loadImages: Bool { didSet { defaults.set(loadImages, forKey: Keys.images) } }
+    /// "Play video" (issue #44): video only starts on a tap; this decides whether that tap streams at once.
+    /// Default Wi-Fi only: on cellular or in Low Data Mode a tap first says why it waited.
+    public var videoPlayback: VideoPlaybackSetting { didSet { defaults.set(videoPlayback.rawValue, forKey: Keys.videoPlayback) } }
     /// YouTube channel feeds, off unless the user turns them on after reading why (ADR-0004, issue #29).
     public var allowYouTube: Bool {
         didSet {
@@ -54,12 +58,23 @@ public final class ReadingPreferences {
             providerGate.update(providerAvailability)
         }
     }
+    /// Services whose robots.txt asks programs not to fetch their feeds, each off unless the user turns it on after
+    /// reading why (`SourcePlatform.robotsOptIn`, ADR-0004, issue #36). Stored as their stable raw values.
+    public var robotsOptIns: Set<SourcePlatform> {
+        didSet {
+            defaults.set(robotsOptIns.map(\.rawValue).sorted(), forKey: Keys.robotsOptIns)
+            providerGate.update(providerAvailability)
+        }
+    }
+    /// Experimental web spaces (ADR-0006, issue #43): off by default. Turning it off only hides the Spaces tab;
+    /// the spaces and their data stay until the user removes them.
+    public var webSpacesEnabled: Bool { didSet { defaults.set(webSpacesEnabled, forKey: Keys.webSpaces) } }
     /// Thread-safe mirror of `providerAvailability` for refresh and network checks off the main actor.
     public let providerGate: ProviderAvailabilityGate
 
     /// Which providers the app offers now. Views read this, so they update when the setting changes.
     public var providerAvailability: ProviderAvailability {
-        ProviderAvailability(youTubeEnabled: allowYouTube)
+        ProviderAvailability(youTubeEnabled: allowYouTube, robotsOptIns: robotsOptIns)
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -76,9 +91,16 @@ public final class ReadingPreferences {
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceChoice.init(rawValue:)) ?? .dark
         editionLayout = defaults.string(forKey: Keys.layout).flatMap(EditionLayout.init(rawValue:)) ?? .cards
         loadImages = defaults.object(forKey: Keys.images) as? Bool ?? true
+        videoPlayback = defaults.string(forKey: Keys.videoPlayback).flatMap(VideoPlaybackSetting.init(rawValue:)) ?? .wifiOnly
+        webSpacesEnabled = defaults.object(forKey: Keys.webSpaces) as? Bool ?? false
         let youTube = defaults.object(forKey: Keys.youTube) as? Bool ?? false
         allowYouTube = youTube
-        providerGate = ProviderAvailabilityGate(ProviderAvailability(youTubeEnabled: youTube))
+        // Unknown or non-opt-in identifiers (a newer or older version's) are ignored, never turned into an opt-in.
+        let optIns = Set((defaults.stringArray(forKey: Keys.robotsOptIns) ?? [])
+            .compactMap(SourcePlatform.init(rawValue:))
+            .filter(\.asksNotToBeFetched))
+        robotsOptIns = optIns
+        providerGate = ProviderAvailabilityGate(ProviderAvailability(youTubeEnabled: youTube, robotsOptIns: optIns))
         // Stored rules this version cannot fully read (corrupt, or rule types from a newer version that the
         // lossy decoder drops) are kept under a backup key before anything can overwrite them.
         // Each distinct payload is kept (newest first, at most five), so repeated upgrades and downgrades never
@@ -116,6 +138,9 @@ public final class ReadingPreferences {
         static let appearance = "app.appearance"
         static let layout = "edition.layout"
         static let images = "media.loadImages"
+        static let videoPlayback = "media.videoPlayback"
         static let youTube = "providers.youTube.enabled"
+        static let robotsOptIns = "providers.robotsOptIns.enabled"
+        static let webSpaces = "experimental.webSpaces"
     }
 }

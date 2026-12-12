@@ -213,7 +213,7 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
 
     public init(
         policy: URLSafetyPolicy = .default,
-        userAgent: String = "Gwydion/0.1",
+        userAgent: String = GwydionUserAgent.value,
         maxRedirects: Int = 5,
         resolver: any HostResolver = SystemHostResolver(),
         protocolClasses: [AnyClass] = [],
@@ -332,19 +332,27 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
         } catch let err as GwydionError {
             throw err
         } catch let urlError as URLError {
-            if let reason = urlError.networkUnavailableReason, reason == .constrained || reason == .expensive {
-                throw GwydionError.networkRestricted
-            }
-            switch urlError.code {
-            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .cannotFindHost:
-                throw GwydionError.offline
-            case .timedOut:
-                throw GwydionError.transient(String(localized: "Request timed out.", bundle: .module))
-            default:
-                throw GwydionError.transient(urlError.localizedDescription)
-            }
+            throw Self.mapped(urlError, host: url.host ?? url.absoluteString)
         } catch {
             throw GwydionError.transient(error.localizedDescription)
+        }
+    }
+
+    /// Only a real loss of connectivity is `.offline`; a name that does not resolve is a wrong or dead address
+    /// (`.hostNotFound`), so one broken feed never makes the app say "You're offline".
+    static func mapped(_ urlError: URLError, host: String) -> GwydionError {
+        if let reason = urlError.networkUnavailableReason, reason == .constrained || reason == .expensive {
+            return .networkRestricted
+        }
+        switch urlError.code {
+        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
+            return .offline
+        case .cannotFindHost:
+            return .hostNotFound(host)
+        case .timedOut:
+            return .transient(String(localized: "Request timed out.", bundle: .module))
+        default:
+            return .transient(urlError.localizedDescription)
         }
     }
 }

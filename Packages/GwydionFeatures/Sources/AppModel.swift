@@ -4,6 +4,7 @@ import GwydionCore
 import GwydionEditions
 import GwydionNetworking
 import GwydionStorage
+import GwydionWebSpaces
 import Observation
 
 /// Main-actor UI state. All I/O, parsing and SQLite work runs on the storage, refresh and edition
@@ -29,6 +30,15 @@ public final class AppModel {
     let feedResolver: FeedResolver
     /// Feed images (ADR-0003): its own strict SSRF-safe client, memory + on-disk caches.
     let images: ImagePipeline
+    /// Cellular and Low Data Mode, for the video and audio playback decision (issue #44).
+    let mediaNetwork = NetworkPathObserver()
+    /// Checks a video or audio stream (DNS, redirects, HLS playlist entries) before the player sees it, through its
+    /// own strict client that also refuses platforms the user switched off (ADR-0005).
+    let mediaPreflight: MediaPreflight
+    /// The device's network path (`NWPathMonitor`), which decides when the app says "You're offline".
+    let networkPath: (any NetworkPathObserving)?
+    /// Experimental web spaces (ADR-0006): the user's spaces and their isolated website data stores.
+    public let webSpaces: WebSpaceLibrary
 
     // State
     public private(set) var phase: Phase = .loading
@@ -41,6 +51,11 @@ public final class AppModel {
     public private(set) var newArrivals = 0
     public private(set) var isRefreshing = false
     public private(set) var lastReport: RefreshReport?
+    /// The current network path: `true` satisfied, `false` not, `nil` until the monitor reports (or without one).
+    public private(set) var isNetworkAvailable: Bool?
+    private var networkPathTask: Task<Void, Never>?
+    /// Reading-time estimates by item id and content hash (a cache, not UI state, so not observed).
+    @ObservationIgnored var readingMinutesMemo: [String: Int?] = [:]
     public var transientError: String?
     /// A short confirmation shown briefly over the current screen (e.g. after muting a source).
     public var transientNotice: String?
@@ -51,6 +66,8 @@ public final class AppModel {
         credentials: any CredentialStore = InMemoryCredentialStore(),
         preferences: ReadingPreferences = ReadingPreferences(),
         images: ImagePipeline = ImagePipeline(),
+        networkPath: (any NetworkPathObserving)? = nil,
+        webSpaces: WebSpaceLibrary? = nil,
         clock: any Clock = SystemClock()
     ) {
         let bundle = DemoFeedFixtures.makeBundle(referenceDate: clock.now())
@@ -65,6 +82,8 @@ public final class AppModel {
         self.demoBundle = bundle
         self.preferences = preferences
         self.images = images
+        self.networkPath = networkPath
+        self.webSpaces = webSpaces ?? WebSpaceLibrary(persistence: UserDefaultsWebSpaceState(), dataStores: WebKitDataStores())
         self.feedResolver = FeedResolver(http: httpClient)
         self.accountService = AccountService(
             accounts: store,
@@ -76,12 +95,15 @@ public final class AppModel {
             clock: clock
         )
         let gate = preferences.providerGate
+        self.mediaPreflight = MediaPreflight(http: URLSessionHTTPClient(
+            policy: .default, refusesDestination: { url in gate.current.refusal(for: url) }
+        ))
         self.coordinator = FeedRefreshCoordinator(
             sources: store,
             items: store,
             connectorFor: { source -> (any FeedConnector)? in
                 // One enforcement point for every path (Add Source, OPML import, existing sources): platforms
-                // the app does not offer (YouTube while switched off, Reddit) are never fetched.
+                // the app does not offer (YouTube or a robots.txt service while switched off, Reddit) are never fetched.
                 guard gate.current.isAvailable(SourcePlatform.identify(feedURL: source.feedURL, provider: source.provider)) else {
                     return nil
                 }
@@ -100,21 +122,37 @@ public final class AppModel {
     /// Composition root for the shipping app: on-device SQLite in Application Support.
     /// `inMemory` is used by UI tests so they never touch the user's library.
     public static func live(inMemory: Bool = false) async -> AppModel {
+        // Nothing in the app needs the process-wide cookie store: every HTTP client is ephemeral and sends no
+        // cookies, sign-in uses ASWebAuthenticationSession, and web spaces get their own WKWebsiteDataStore. Refusing
+        // cookies here keeps media servers (AVPlayer uses the shared store) from setting any (ADR-0005).
+        HTTPCookieStorage.shared.cookieAcceptPolicy = .never
         let preferences: ReadingPreferences
+        let webSpaces: WebSpaceLibrary
         if inMemory {
             // UI tests start from default preferences each launch, like the in-memory library.
             let suite = "gwydion.uitests"
             UserDefaults.standard.removePersistentDomain(forName: suite)
-            preferences = ReadingPreferences(defaults: UserDefaults(suiteName: suite) ?? .standard)
+            let defaults = UserDefaults(suiteName: suite) ?? .standard
+            preferences = ReadingPreferences(defaults: defaults)
+            webSpaces = WebSpaceLibrary(persistence: UserDefaultsWebSpaceState(defaults: defaults), dataStores: WebKitDataStores())
         } else {
             preferences = ReadingPreferences()
+            webSpaces = WebSpaceLibrary(persistence: UserDefaultsWebSpaceState(), dataStores: WebKitDataStores())
         }
         // Feeds, discovery and sign-in never contact a platform the app does not offer, not even through a
         // redirect (ADR-0004; YouTube only when the user turned it on, Reddit ended RSS).
         let gate = preferences.providerGate
-        let http = URLSessionHTTPClient(refusesDestination: { url in gate.current.refusal(for: url) })
+        let http = URLSessionHTTPClient(refusesDestination: destinationRule(gate))
+        let path = SystemNetworkPathObserver()
         if inMemory, let store = try? await GwydionStore.openInMemory() {
-            return AppModel(store: store, httpClient: http, preferences: preferences)
+            return AppModel(
+                store: store,
+                httpClient: http,
+                preferences: preferences,
+                images: Self.makeImagePipeline(gate: gate, onDisk: false),
+                networkPath: path,
+                webSpaces: webSpaces
+            )
         }
         do {
             let directory = try FileManager.default.url(
@@ -129,23 +167,40 @@ public final class AppModel {
                 httpClient: http,
                 credentials: KeychainCredentialStore(),
                 preferences: preferences,
-                images: Self.makeImagePipeline(gate: gate)
+                images: Self.makeImagePipeline(gate: gate),
+                networkPath: path,
+                webSpaces: webSpaces
             )
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
             let store = try! await GwydionStore.openInMemory()
-            let model = AppModel(store: store, httpClient: http, preferences: preferences)
+            let model = AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false), webSpaces: webSpaces)
             model.phase = .failed(error.localizedDescription)
             return model
         }
     }
 
+    /// The feed and image clients' destination check: platforms switched off right now (YouTube and its media hosts,
+    /// robots.txt services the user has not turned on, Reddit) are refused before the first request and every redirect.
+    static func destinationRule(_ gate: ProviderAvailabilityGate) -> @Sendable (URL) -> String? {
+        { url in gate.current.refusal(for: url) }
+    }
+
     /// Images cache in Library/Caches/Images (purgeable by the system, excluded from backups).
-    private static func makeImagePipeline(gate: ProviderAvailabilityGate) -> ImagePipeline {
-        let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    /// Every composition path uses this, so no image request skips the availability rule. `onDisk: false` keeps
+    /// images in memory only (UI tests, and the fallback when the library cannot open).
+    private static func makeImagePipeline(gate: ProviderAvailabilityGate, onDisk: Bool = true) -> ImagePipeline {
+        var caches: URL?
+        if onDisk {
+            caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        }
         // Its own strict client (no local-sources policy), refusing platforms the user switched off, such as YouTube.
-        let http = URLSessionHTTPClient(policy: .default, refusesDestination: { url in gate.current.refusal(for: url) })
-        return ImagePipeline(http: http, configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true)))
+        let http = URLSessionHTTPClient(policy: .default, refusesDestination: destinationRule(gate))
+        // Demo feed images are drawn on the device (issue #44); every other image goes to the real client.
+        return ImagePipeline(
+            http: DemoMediaHTTPClient(fallback: http),
+            configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true))
+        )
     }
 
     /// Providers offered right now (YouTube follows the user's Settings choice). Observable through `preferences`.
@@ -182,6 +237,18 @@ public final class AppModel {
         sources.filter { !$0.isPaused && $0.health != .healthy }
     }
 
+    /// Offline, or the last refresh reached no source; `nil` when there is nothing to say (see `RefreshNotice`).
+    public var refreshNotice: RefreshNotice? {
+        RefreshNotice.current(
+            report: lastReport,
+            isRefreshing: isRefreshing,
+            isNetworkAvailable: isNetworkAvailable,
+            fetchesNetwork: sources.contains { !$0.isPaused && $0.provider != .demo },
+            lastReachedAt: lastSuccessfulRefresh,
+            currentSourceIDs: Set(sources.map(\.id))
+        )
+    }
+
     public func isSaved(_ itemID: String) -> Bool {
         itemStates[itemID]?.savedAt != nil
     }
@@ -193,11 +260,27 @@ public final class AppModel {
     // MARK: - Lifecycle
 
     public func bootstrap() async {
+        startObservingNetworkPath()
         await reload()
         if case .failed = phase { return }
         phase = .ready
+        // Web spaces (ADR-0006), even while the switch is off: delete upload copies and data stores no space owns,
+        // and finish deletions a previous run could not.
+        Task { await webSpaces.cleanUpAtLaunch() }
         if !sources.isEmpty, isStale {
             await refresh(reason: .launch)
+        }
+    }
+
+    /// Follows the network path for the life of the model. Passive: a path change never starts a refresh (no
+    /// automatic retry loop); it only updates what the offline notice says.
+    private func startObservingNetworkPath() {
+        guard networkPathTask == nil, let networkPath else { return }
+        networkPathTask = Task { [weak self] in
+            for await available in networkPath.pathUpdates() {
+                guard let self else { return }
+                if self.isNetworkAvailable != available { self.isNetworkAvailable = available }
+            }
         }
     }
 
@@ -372,11 +455,14 @@ public final class AppModel {
 
     // MARK: - Search
 
+    /// Most results one search returns (a page; the header says "100+" when it is full).
+    public static let searchResultLimit = 100
+
     public func search(_ text: String) async -> [SearchResult] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
         do {
-            return try await store.search(SearchQuery(text: trimmed, limit: 100))
+            return try await store.search(SearchQuery(text: trimmed, limit: Self.searchResultLimit))
         } catch {
             transientError = error.localizedDescription
             return []
@@ -441,6 +527,7 @@ public final class AppModel {
         )
         do {
             try await store.upsertSource(source)
+            // A success here shows sources can be reached again: its fetch time hides an older all-failed report.
             _ = await coordinator.refresh(sourceID: id, reason: .initialImport)
             await reload()
         } catch {
@@ -453,7 +540,7 @@ public final class AppModel {
         public let imported: Int
         public let duplicates: Int
         public let rejected: Int
-        /// Entries for platforms the app does not offer (YouTube while switched off, Reddit).
+        /// Entries for platforms the app does not offer (YouTube or a robots.txt service while switched off, Reddit).
         public let unavailable: Int
     }
 

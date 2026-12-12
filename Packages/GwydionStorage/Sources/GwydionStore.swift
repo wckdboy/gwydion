@@ -324,8 +324,9 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                 for (position, attachment) in item.attachments.enumerated() {
                     try db.execute(
                         """
-                        INSERT OR IGNORE INTO attachments (id, item_id, media_url, kind, alt_text, preview_url, width, height, position)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        INSERT OR IGNORE INTO attachments
+                            (id, item_id, media_url, kind, alt_text, preview_url, width, height, position, mime_type, duration_seconds, loops)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                         """,
                         bindings: [
                             .text(attachment.id),
@@ -337,6 +338,9 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                             attachment.width.map { .integer(Int64($0)) } ?? .null,
                             attachment.height.map { .integer(Int64($0)) } ?? .null,
                             .integer(Int64(position)),
+                            attachment.mimeType.map { .text($0) } ?? .null,
+                            attachment.durationSeconds.map { .double($0) } ?? .null,
+                            .integer(attachment.loops ? 1 : 0),
                         ]
                     )
                 }
@@ -871,7 +875,10 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                     altText: row.string("alt_text"),
                     previewURL: row.string("preview_url").flatMap(URL.init(string:)),
                     width: row.int("width"),
-                    height: row.int("height")
+                    height: row.int("height"),
+                    mimeType: row.string("mime_type"),
+                    durationSeconds: row.double("duration_seconds"),
+                    loops: row.int("loops") == 1
                 )
             )
         }

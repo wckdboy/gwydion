@@ -47,8 +47,31 @@ public struct RefreshReport: Sendable, Equatable {
         }
     }
 
+    /// Some sources failed and others were reached. Paused, deferred and unsupported sources were not asked, so
+    /// they do not make an all-failed refresh look partial.
     public var isPartialSuccess: Bool {
-        !failures.isEmpty && failures.count < results.count
+        !failures.isEmpty && failures.count < attempted.count
+    }
+
+    /// Sources the refresh actually tried to fetch (paused, deferred and unsupported ones were not asked).
+    private var attempted: [SourceRefreshResult] {
+        results.filter { result in
+            switch result.outcome {
+            case .updated, .notModified, .failed: true
+            case .skippedPaused, .deferred, .unsupported: false
+            }
+        }
+    }
+
+    /// Every source that was asked failed, so nothing new arrived (cached content is all there is).
+    public var isTotalFailure: Bool {
+        let attempted = attempted
+        return !attempted.isEmpty && attempted.allSatisfy(\.isFailure)
+    }
+
+    /// A total failure in which every source reported that the device is offline.
+    public var isOffline: Bool {
+        isTotalFailure && attempted.allSatisfy { $0.outcome == .failed(.offline) }
     }
 }
 
