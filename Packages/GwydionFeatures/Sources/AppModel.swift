@@ -75,13 +75,14 @@ public final class AppModel {
             blueskySessions: blueskySessions,
             clock: clock
         )
+        let gate = preferences.providerGate
         self.coordinator = FeedRefreshCoordinator(
             sources: store,
             items: store,
             connectorFor: { source -> (any FeedConnector)? in
                 // One enforcement point for every path (Add Source, OPML import, existing sources): platforms
-                // the app does not offer (YouTube pending owner sign-off, Reddit) are never fetched.
-                guard ProviderAvailability.isAvailable(SourcePlatform.identify(feedURL: source.feedURL, provider: source.provider)) else {
+                // the app does not offer (YouTube while switched off, Reddit) are never fetched.
+                guard gate.current.isAvailable(SourcePlatform.identify(feedURL: source.feedURL, provider: source.provider)) else {
                     return nil
                 }
                 switch source.provider {
@@ -99,17 +100,25 @@ public final class AppModel {
     /// Composition root for the shipping app: on-device SQLite in Application Support.
     /// `inMemory` is used by UI tests so they never touch the user's library.
     public static func live(inMemory: Bool = false) async -> AppModel {
-        // Feeds, discovery and sign-in never contact a platform the app does not offer, not even through a
-        // redirect (ADR-0004; YouTube awaits owner sign-off, Reddit ended RSS).
-        let http = URLSessionHTTPClient(refusesDestination: { url in
-            let platform = SourcePlatform.identify(feedURL: url, provider: .rss)
-            return ProviderAvailability.isAvailable(platform) ? nil : ProviderAvailability.unavailableReason(platform)
-        })
-        if inMemory, let store = try? await GwydionStore.openInMemory() {
+        let preferences: ReadingPreferences
+        if inMemory {
             // UI tests start from default preferences each launch, like the in-memory library.
             let suite = "gwydion.uitests"
             UserDefaults.standard.removePersistentDomain(forName: suite)
-            return AppModel(store: store, httpClient: http, preferences: ReadingPreferences(defaults: UserDefaults(suiteName: suite) ?? .standard))
+            preferences = ReadingPreferences(defaults: UserDefaults(suiteName: suite) ?? .standard)
+        } else {
+            preferences = ReadingPreferences()
+        }
+        // Feeds, discovery and sign-in never contact a platform the app does not offer, not even through a
+        // redirect (ADR-0004; YouTube only when the user turned it on, Reddit ended RSS).
+        let gate = preferences.providerGate
+        let http = URLSessionHTTPClient(refusesDestination: { url in
+            let availability = gate.current
+            let platform = SourcePlatform.identify(feedURL: url, provider: .rss)
+            return availability.isAvailable(platform) ? nil : availability.unavailableReason(platform)
+        })
+        if inMemory, let store = try? await GwydionStore.openInMemory() {
+            return AppModel(store: store, httpClient: http, preferences: preferences)
         }
         do {
             let directory = try FileManager.default.url(
@@ -119,11 +128,17 @@ public final class AppModel {
                 create: true
             ).appendingPathComponent("Gwydion", isDirectory: true)
             let store = try await GwydionStore.open(path: directory.appendingPathComponent("gwydion.sqlite").path)
-            return AppModel(store: store, httpClient: http, credentials: KeychainCredentialStore(), images: Self.makeImagePipeline())
+            return AppModel(
+                store: store,
+                httpClient: http,
+                credentials: KeychainCredentialStore(),
+                preferences: preferences,
+                images: Self.makeImagePipeline()
+            )
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
             let store = try! await GwydionStore.openInMemory()
-            let model = AppModel(store: store, httpClient: http)
+            let model = AppModel(store: store, httpClient: http, preferences: preferences)
             model.phase = .failed(error.localizedDescription)
             return model
         }
@@ -133,6 +148,11 @@ public final class AppModel {
     private static func makeImagePipeline() -> ImagePipeline {
         let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         return ImagePipeline(configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true)))
+    }
+
+    /// Providers offered right now (YouTube follows the user's Settings choice). Observable through `preferences`.
+    public var providerAvailability: ProviderAvailability {
+        preferences.providerAvailability
     }
 
     /// "Load images" off: only what is cached is shown and no image host is contacted.
@@ -393,19 +413,20 @@ public final class AppModel {
     /// patterns and standard `<link rel="alternate">` autodiscovery only; no third-party service is used.
     /// Platforms the app does not offer yet (`ProviderAvailability`) are refused, never added.
     public func discoverFeeds(from input: String) async throws -> [DiscoveredFeed] {
+        let availability = providerAvailability
         switch feedResolver.recognize(input) {
-        case let .plan(plan) where !ProviderAvailability.isAvailable(plan.platform):
-            throw GwydionError.unsupported(ProviderAvailability.unavailableReason(plan.platform))
-        case let .unsupported(name, _) where ProviderAvailability.heldBack(named: name) != nil:
+        case let .plan(plan) where !availability.isAvailable(plan.platform):
+            throw GwydionError.unsupported(availability.unavailableReason(plan.platform))
+        case let .unsupported(name, _) where availability.heldBack(named: name) != nil:
             // e.g. a YouTube video link: say YouTube is not available, rather than "paste a channel link".
-            throw GwydionError.unsupported(ProviderAvailability.unavailableReason(ProviderAvailability.heldBack(named: name)!))
+            throw GwydionError.unsupported(availability.unavailableReason(availability.heldBack(named: name)!))
         default:
             break
         }
         let feeds = try await feedResolver.resolve(input)
-        let offered = feeds.filter { ProviderAvailability.isAvailable($0.platform) }
+        let offered = feeds.filter { availability.isAvailable($0.platform) }
         if offered.isEmpty, let held = feeds.first {
-            throw GwydionError.unsupported(ProviderAvailability.unavailableReason(held.platform))
+            throw GwydionError.unsupported(availability.unavailableReason(held.platform))
         }
         return offered
     }
@@ -434,7 +455,7 @@ public final class AppModel {
         public let imported: Int
         public let duplicates: Int
         public let rejected: Int
-        /// Entries for platforms the app does not offer yet (YouTube pending sign-off, Reddit).
+        /// Entries for platforms the app does not offer (YouTube while switched off, Reddit).
         public let unavailable: Int
     }
 
@@ -444,8 +465,9 @@ public final class AppModel {
             let existing = Set(sources.map(\.id))
             var imported = 0
             var unavailable = 0
+            let availability = providerAvailability
             for entry in result.entries {
-                guard ProviderAvailability.isAvailable(SourcePlatform.identify(feedURL: entry.feedURL, provider: entry.provider)) else {
+                guard availability.isAvailable(SourcePlatform.identify(feedURL: entry.feedURL, provider: entry.provider)) else {
                     unavailable += 1
                     continue
                 }

@@ -94,7 +94,7 @@ struct SourcesView: View {
                 ForEach(groups.keys.sorted(), id: \.self) { group in
                     Section {
                         ForEach(groups[group] ?? []) { source in
-                            SourceRow(source: source, reconnect: { connecting = $0 })
+                            SourceRow(source: source, availability: model.providerAvailability, reconnect: { connecting = $0 })
                                 .swipeActions {
                                     Button(LocalizedStringResource("Remove", bundle: .module), systemImage: "trash", role: .destructive) {
                                         Task { await model.remove(source) }
@@ -158,6 +158,8 @@ struct SourcesView: View {
 
 struct SourceRow: View {
     let source: Source
+    /// Which platforms are offered now; a YouTube source pauses while YouTube is switched off.
+    let availability: ProviderAvailability
     var reconnect: (ConnectAccountView.Provider) -> Void = { _ in }
 
     var body: some View {
@@ -199,10 +201,10 @@ struct SourceRow: View {
 
     @ViewBuilder
     private var health: some View {
-        if !ProviderAvailability.isAvailable(source.platform) {
+        if !availability.isAvailable(source.platform) {
             // Kept with its cached items, but no longer refreshed: say why instead of showing "Healthy".
             StatusLabel(
-                Text(verbatim: ProviderAvailability.unavailableReason(source.platform)),
+                Text(verbatim: availability.unavailableReason(source.platform)),
                 systemImage: "pause.circle",
                 tone: .caution
             )

@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var imageCacheBytes: Int?
     @State private var imageCacheClearFailed = false
+    @State private var confirmingYouTube = false
 
     init(model: AppModel) {
         self.model = model
@@ -96,6 +97,16 @@ struct SettingsView: View {
                             Text("Showing an image contacts the server that hosts it, which can see your IP address and when the image was loaded. Known tracking pixels and images declared as tiny are blocked, and Low Data Mode is respected. When off, no images are downloaded: lists show none, and an article offers to load its images one at a time.", bundle: .module)
                         }
                     }
+                    Section {
+                        Toggle(isOn: youTubeBinding) {
+                            Label(LocalizedStringResource("YouTube channels", bundle: .module), systemImage: "play.rectangle")
+                        }
+                        .accessibilityIdentifier("settings-youtube")
+                    } header: {
+                        Text("YouTube", bundle: .module)
+                    } footer: {
+                        Text("Off by default. When on, you can add YouTube channels, and Gwydion fetches each channel’s public feed that Google documents. When off, YouTube sources you added are kept but not refreshed.", bundle: .module)
+                    }
                     Section(LocalizedStringResource("Privacy", bundle: .module)) {
                         Text("Everything stays on this device. Gwydion has no Gwydion account, analytics or advertising. It only contacts the feed addresses you add and the servers of Mastodon or Bluesky accounts you connect.", bundle: .module)
                             .font(.footnote)
@@ -114,6 +125,16 @@ struct SettingsView: View {
             }
             .gwydionBackdrop()
             .task { imageCacheBytes = await model.imageCacheBytes() }
+            .confirmationDialog(
+                Text("Turn on YouTube channels?", bundle: .module),
+                isPresented: $confirmingYouTube,
+                titleVisibility: .visible
+            ) {
+                Button(LocalizedStringResource("Turn On", bundle: .module)) { preferences.allowYouTube = true }
+                Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
+            } message: {
+                Text("Google documents a public feed for every YouTube channel, and Gwydion reads only the feeds of channels you add, like any feed reader. YouTube’s Terms of Service limit automated access to the service, and its robots.txt asks programs not to fetch one of its feed addresses (Gwydion uses the other, documented one). Decide whether you are comfortable with that. Fetching a feed tells YouTube your IP address.", bundle: .module)
+            }
             .navigationTitle(Text("Settings", bundle: .module))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -121,6 +142,20 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    /// Turning YouTube on asks first (the terms question is the user's to decide); turning it off is immediate.
+    private var youTubeBinding: Binding<Bool> {
+        Binding(
+            get: { preferences.allowYouTube },
+            set: { isOn in
+                if isOn {
+                    confirmingYouTube = true
+                } else {
+                    preferences.allowYouTube = false
+                }
+            }
+        )
     }
 
     /// "0.1.0 (20261212.1405)": marketing version and build number (the release's UTC time, docs/release.md).

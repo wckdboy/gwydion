@@ -80,6 +80,7 @@
         <h2 id="network">2. Who the app talks to</h2>
         <p>Gwydion connects only to the addresses you add: the feeds you subscribe to, the websites you ask it to look for feeds on, and the sources listed in an OPML file you import. If one of those sites redirects to another address, Gwydion follows the redirect to fetch the feed.</p>
         <p>For some well-known services, Gwydion turns what you type into the feed address that service documents, and may fetch one page of that same service to find it. For example, a GitHub project link loads the project’s releases page, and a Lemmy or PeerTube link is checked on that server (or, for a community hosted elsewhere, on its home server). No third-party lookup service is used.</p>
+        <p><strong>YouTube is off unless you turn it on.</strong> With the YouTube setting off (the default), Gwydion never contacts YouTube. If you turn it on, Gwydion fetches the public feed Google documents for each YouTube channel you add (from <code>www.youtube.com</code>), and may load the channel’s page once to find that feed. YouTube then sees the same request information as any other site, listed below. Turning the setting off again stops all requests to YouTube; channels you added stay in your library with their cached items until you remove them.</p>
         <p>Like any web request, each fetch lets that site see:</p>
         <ul>
           <li>your device’s IP address;</li>
@@ -143,6 +144,7 @@
         <p>If this policy changes, the new version will be published on this page with a new effective date, and a short entry will be added to the changelog below. Changes that affect what data is used will be made before the feature that needs them ships.</p>
         <h3>Changelog</h3>
         <ul>
+          <li><strong>12 December 2026:</strong> added the YouTube setting: off by default; when on, what is fetched from YouTube.</li>
           <li><strong>12 December 2026:</strong> filter rules: muted sources and author names are stored on the device with your other settings.</li>
           <li><strong>12 December 2026:</strong> described how links to well-known services are turned into feed addresses, the NodeInfo check before Mastodon-compatible sign-in, and the read permission asked of Pixelfed servers.</li>
           <li><strong>12 December 2026:</strong> added images: what is contacted when an image is shown, the on-device image cache, the “Load images” setting, Low Data Mode and tracking-pixel blocking.</li>
