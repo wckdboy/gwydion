@@ -137,7 +137,8 @@ public enum ProviderCatalog {
     }
 
     /// Platforms that document or offer feeds but whose robots.txt disallows the feed paths for all
-    /// automated clients (checked 2026-12-12, ADR-0004). Not fetched until the owner decides otherwise.
+    /// automated clients (checked 2026-12-12, ADR-0004). Add Source refuses them; other paths (OPML import,
+    /// redirects) are not gated yet (issue #36).
     static let robotsExcluded: [(id: String, name: String, hosts: [String])] = [
         ("flickr", "Flickr", ["flickr.com", "flic.kr"]),
         ("lobsters", "Lobsters", ["lobste.rs"]),

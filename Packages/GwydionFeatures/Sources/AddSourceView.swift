@@ -189,8 +189,12 @@ struct AddSourceView: View {
             if ProviderAvailability.isAvailable(plan.platform) {
                 let probed = Self.probedPlatforms(plan)
                 Label {
-                    if plan.platform != .web {
+                    if plan.platform != .web, probed.isEmpty {
                         Text("Recognised: \(plan.platform.displayName)", bundle: .module)
+                    } else if plan.platform != .web {
+                        // A fediverse handle may be Mastodon or GoToSocial; the server tells which.
+                        let names = ([plan.platform] + probed.filter { $0 != plan.platform }).map(\.displayName)
+                        Text("Recognised: \(names.formatted(.list(type: .or)))", bundle: .module)
                     } else if !probed.isEmpty {
                         // `/c/name` is a Lemmy community or a PeerTube channel; the server tells which.
                         Text("Recognised: \(probed.map(\.displayName).formatted(.list(type: .or)))", bundle: .module)

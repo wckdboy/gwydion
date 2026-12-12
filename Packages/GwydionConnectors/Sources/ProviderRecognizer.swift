@@ -119,15 +119,15 @@ public enum ProviderRecognizer {
             return .plan(ProviderPlan(platform: .hackerNews, steps: [.discoverPage(home)]))
         }
         if bare == "bsky.app" { return bluesky(segments: segments, url: url, policy: policy) }
-        if host.hasSuffix(".wordpress.com"), !reservedWordPressHosts.contains(host) {
+        if isBlogHost(host, of: "wordpress.com"), !reservedWordPressHosts.contains(host) {
             return wordpress(host: host, segments: segments, url: url, policy: policy)
         }
-        if host.hasSuffix(".blogspot.com") { return blogger(host: host, segments: segments, url: url, policy: policy) }
-        if host.hasSuffix(".ghost.io"), bare != "ghost.io" { return ghost(host: host, segments: segments, url: url, policy: policy) }
-        if host.hasSuffix(".bearblog.dev"), bare != "bearblog.dev" {
+        if isBlogHost(host, of: "blogspot.com") { return blogger(host: host, segments: segments, url: url, policy: policy) }
+        if isBlogHost(host, of: "ghost.io") { return ghost(host: host, segments: segments, url: url, policy: policy) }
+        if isBlogHost(host, of: "bearblog.dev") {
             return bearBlog(host: host, segments: segments, url: url, policy: policy)
         }
-        if host.hasSuffix(".micro.blog"), !reservedMicroBlogHosts.contains(host) {
+        if isBlogHost(host, of: "micro.blog"), !reservedMicroBlogHosts.contains(host) {
             return microBlog(host: host, segments: segments, url: url, policy: policy)
         }
         if bare == "micro.blog" { return microBlogProfile(segments: segments, url: url, policy: policy) }
@@ -313,6 +313,14 @@ public enum ProviderRecognizer {
 
     /// WordPress.com: "add /feed/ to the end of your website's URL"; category, tag and author archives
     /// have their own documented `/feed/`.
+    /// A hosted blog address: exactly one label before `domain` (`name.wordpress.com`), so media and service hosts
+    /// such as `name.files.wordpress.com` are not mistaken for blogs.
+    static func isBlogHost(_ host: String, of domain: String) -> Bool {
+        guard host.hasSuffix("." + domain) else { return false }
+        let label = host.dropLast(domain.count + 1)
+        return !label.isEmpty && !label.contains(".")
+    }
+
     private static func wordpress(host: String, segments: [String], url: URL, policy: URLSafetyPolicy) -> ProviderRecognition {
         if segments.last == "feed" || segments.first == "feed" {
             return .plan(ProviderPlan(platform: .wordpress, steps: [.fetchOrDiscover(url)]))

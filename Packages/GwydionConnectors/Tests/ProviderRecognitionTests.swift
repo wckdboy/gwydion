@@ -341,6 +341,19 @@ struct SourcePlatformTests {
 // Issue #30: more providers with documented feeds (ADR-0004, round 2). Synthetic names only.
 @Suite("Provider recognition, round 2")
 struct ProviderRecognitionRound2Tests {
+    @Test func hostedBlogsAreOneLabelBeforeTheDomain() {
+        #expect(ProviderRecognizer.isBlogHost("example.wordpress.com", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("example.files.wordpress.com", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("wordpress.com", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("evilwordpress.com", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("example.wordpress.com.evil.example", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("a.b.blogspot.com", of: "blogspot.com"))
+        // A WordPress.com media link is not a blog, so no `/feed/` is invented for it.
+        if case let .plan(plan) = ProviderRecognizer.recognize("https://example.files.wordpress.com/2020/01/a.jpg") {
+            #expect(plan.platform != .wordpress)
+        }
+    }
+
     @Test func wordpressComDocumentedFeeds() {
         let site = [ResolutionStep.feed(url("https://example.wordpress.com/feed/"), format: .rss)]
         #expect(steps("example.wordpress.com") == site)

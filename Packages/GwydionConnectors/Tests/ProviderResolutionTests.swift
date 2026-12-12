@@ -133,6 +133,16 @@ struct ProviderResolutionTests {
         await #expect(throws: GwydionError.offline) { try await FeedResolver(http: http).resolve("example.com") }
         let limited = router(["example.com/": (429, "")])
         await #expect(throws: GwydionError.rateLimited(retryAfter: nil)) { try await FeedResolver(http: limited).resolve("example.com/") }
+
+    }
+
+    @Test func aLaterProbeMissDoesNotHideAnEarlierRateLimit() async throws {
+        // The profile page is rate limited; the GoToSocial fallback probe then 404s. The user must hear "rate limited".
+        let http = router(["social.example/@example": (429, "")])
+        await #expect(throws: GwydionError.rateLimited(retryAfter: nil)) {
+            try await FeedResolver(http: http).resolve("@example@social.example")
+        }
+        #expect(http.requests.count == 2)
     }
 }
 
