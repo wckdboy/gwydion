@@ -320,9 +320,9 @@ struct SourcePlatformTests {
             }
         }
         #expect(ProviderCatalog.recipes.filter(\.supportsSignIn).map(\.platform) == [.mastodon, .bluesky])
-        #expect(ProviderCatalog.excluded.map(\.id) == [
-            "reddit", "apple-podcasts", "youtube-playlists", "vimeo", "flickr", "lobsters", "stack-exchange", "wikipedia", "codeberg",
-        ])
+        #expect(ProviderCatalog.excluded.map(\.id) == ["reddit", "apple-podcasts", "youtube-playlists", "vimeo"])
+        // Robots.txt services are catalogued (the app offers them only when the user turns them on, issue #36).
+        #expect(SourcePlatform.robotsOptIn.allSatisfy { ProviderCatalog.recipe(for: $0)?.method == .pageAutodiscovery })
         #expect(ProviderCatalog.excluded.allSatisfy { !$0.reason.isEmpty })
     }
 
@@ -465,24 +465,83 @@ struct ProviderRecognitionRound2Tests {
         #expect(platform("https://gts.example/@alice/feed.rss") == .gotosocial)
     }
 
-    @Test(arguments: [
-        ("https://vimeo.com/example", "Vimeo"), ("https://www.flickr.com/photos/example/", "Flickr"), ("flic.kr/p/abc", "Flickr"),
-        ("https://lobste.rs/t/programming.rss", "Lobsters"), ("https://stackoverflow.com/questions/tagged/swift", "Stack Exchange"),
-        ("https://unix.stackexchange.com/feeds", "Stack Exchange"), ("https://en.wikipedia.org/wiki/Main_Page", "Wikipedia"),
-        ("https://codeberg.org/example/project", "Codeberg"),
-    ])
-    func excludedPlatformsAreUnsupportedWithAReason(input: String, name: String) {
-        #expect(isUnsupported(input, name: name))
+    @Test func vimeoIsUnsupportedWithAReason() {
+        #expect(isUnsupported("https://vimeo.com/example", name: "Vimeo"))
+        #expect(isUnsupported("https://player.vimeo.com/video/1", name: "Vimeo"))
     }
 
-    @Test func exclusionReasonsResolveInDanish() {
+    // MARK: Robots.txt opt-ins (issue #36)
+
+    @Test(arguments: [
+        ("https://www.flickr.com/photos/example/", SourcePlatform.flickr), ("flic.kr/p/abc", .flickr),
+        ("https://lobste.rs/t/programming.rss", .lobsters), ("lobste.rs", .lobsters),
+        ("https://stackoverflow.com/questions/tagged/swift", .stackExchange), ("https://unix.stackexchange.com/feeds", .stackExchange),
+        ("superuser.com/questions/1", .stackExchange), ("https://codeberg.org/example/project", .codeberg),
+        ("https://codeberg.org/example/project/releases.rss", .codeberg),
+    ])
+    func robotsServicesUseThePastedAddressOrItsAdvertisedFeeds(input: String, expected: SourcePlatform) {
+        guard case let .plan(plan) = ProviderRecognizer.recognize(input) else {
+            Issue.record("\(input) is not recognised")
+            return
+        }
+        #expect(plan.platform == expected)
+        // Nothing is constructed: the address itself, or the feeds its page advertises.
+        #expect(plan.steps.count == 1)
+        if case let .fetchOrDiscover(target) = plan.steps.first {
+            #expect(SourcePlatform.identify(feedURL: target, provider: .rss) == expected)
+        } else {
+            Issue.record("\(input) should fetch or discover, got \(plan.steps)")
+        }
+    }
+
+    @Test func wikipediaResolvesThroughTheMainPageOfItsLanguageSite() {
+        let main = [ResolutionStep.discoverPage(url("https://en.wikipedia.org/"))]
+        #expect(steps("en.wikipedia.org") == main)
+        #expect(steps("https://en.wikipedia.org/wiki/Main_Page") == main)
+        #expect(steps("https://en.m.wikipedia.org/wiki/Swift") == main)
+        #expect(steps("https://da.wikipedia.org/wiki/Forside") == [.discoverPage(url("https://da.wikipedia.org/"))])
+        let api = "https://en.wikipedia.org/w/api.php?action=featuredfeed&feed=potd&feedformat=atom"
+        #expect(steps(api) == [.fetchOrDiscover(url(api))])
+        #expect(platform(api) == .wikipedia)
+        // The portal has no language site: the address itself, labelled Wikipedia.
+        #expect(steps("https://www.wikipedia.org/") == [.fetchOrDiscover(url("https://www.wikipedia.org/"))])
+        #expect(platform("https://www.wikipedia.org/") == .wikipedia)
+        // A pasted feed address is used as is, not swapped for the main page's featured feeds.
+        let recent = "https://en.wikipedia.org/wiki/Special:RecentChanges?feed=atom"
+        #expect(steps(recent) == [.fetchOrDiscover(url(recent))])
+        // Sister projects share the switch; Wikimedia's image host does not (it follows "Load images").
+        #expect(platform("https://en.wiktionary.org/wiki/Wiktionary:Main_Page") == .wikipedia)
+        #expect(platform("https://commons.wikimedia.org/wiki/Main_Page") == .wikipedia)
+        #expect(SourcePlatform.robotsOptInPlatform(host: "upload.wikimedia.org") == nil)
+        #expect(SourcePlatform.robotsOptInPlatform(host: "stackapps.com") == .stackExchange)
+    }
+
+    @Test func robotsServiceHostsAndSubdomainsAreIdentified() {
+        func identify(_ string: String) -> SourcePlatform { SourcePlatform.identify(feedURL: url(string), provider: .rss) }
+        #expect(identify("https://www.flickr.com/services/feeds/photos_public.gne?tags=cats") == .flickr)
+        #expect(identify("https://lobste.rs/rss") == .lobsters)
+        #expect(identify("https://meta.stackexchange.com/feeds") == .stackExchange)
+        #expect(identify("https://askubuntu.com/feeds/tag/bash") == .stackExchange)
+        #expect(identify("https://mathoverflow.net/feeds") == .stackExchange)
+        #expect(identify("https://fr.wikipedia.org/w/api.php?action=featuredfeed&feed=featured") == .wikipedia)
+        #expect(identify("https://codeberg.org/example.rss") == .codeberg)
+        #expect(identify("https://lobste.rs./rss") == .lobsters)
+        // Lookalikes and separate CDN domains are not the service.
+        #expect(identify("https://notlobste.rs/rss") == .web)
+        #expect(identify("https://codeberg.org.example.com/feed") == .web)
+        #expect(identify("https://live.staticflickr.com/1/2.jpg") == .web)
+        #expect(identify("https://upload.wikimedia.org/a.png") == .web)
+        #expect(SourcePlatform.robotsOptIn.allSatisfy { $0.asksNotToBeFetched })
+        #expect(!SourcePlatform.youtube.asksNotToBeFetched && !SourcePlatform.web.asksNotToBeFetched)
+    }
+
+    @Test func robotsServiceStringsResolveInDanish() {
         func resolve(_ value: String.LocalizationValue, _ language: String) -> String {
             String(localized: LocalizedStringResource(value, locale: Locale(identifier: language), bundle: .atURL(Bundle.module.bundleURL)))
         }
-        let name = "Flickr"
-        #expect(resolve("\(name) asks automated clients not to fetch its feeds (robots.txt), so Gwydion does not add them.", "da")
-            == "Flickr beder automatiske klienter om ikke at hente sine feeds (robots.txt), så Gwydion tilføjer dem ikke.")
+        #expect(resolve("Paste a repository or user link, such as codeberg.org/name/project.", "da")
+            == "Indsæt et repository- eller brugerlink, f.eks. codeberg.org/navn/projekt.")
+        #expect(resolve("Stack Exchange", "da") == "Stack Exchange")
         #expect(resolve("Vimeo has discontinued its RSS feeds.", "da") == "Vimeo er holdt op med at tilbyde RSS-feeds.")
-        #expect(ProviderCatalog.robotsReason("Flickr").contains("Flickr"))
     }
 }

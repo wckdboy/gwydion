@@ -81,7 +81,7 @@ public final class AppModel {
             items: store,
             connectorFor: { source -> (any FeedConnector)? in
                 // One enforcement point for every path (Add Source, OPML import, existing sources): platforms
-                // the app does not offer (YouTube while switched off, Reddit) are never fetched.
+                // the app does not offer (YouTube or a robots.txt service while switched off, Reddit) are never fetched.
                 guard gate.current.isAvailable(SourcePlatform.identify(feedURL: source.feedURL, provider: source.provider)) else {
                     return nil
                 }
@@ -112,9 +112,9 @@ public final class AppModel {
         // Feeds, discovery and sign-in never contact a platform the app does not offer, not even through a
         // redirect (ADR-0004; YouTube only when the user turned it on, Reddit ended RSS).
         let gate = preferences.providerGate
-        let http = URLSessionHTTPClient(refusesDestination: { url in gate.current.refusal(for: url) })
+        let http = URLSessionHTTPClient(refusesDestination: destinationRule(gate))
         if inMemory, let store = try? await GwydionStore.openInMemory() {
-            return AppModel(store: store, httpClient: http, preferences: preferences)
+            return AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false))
         }
         do {
             let directory = try FileManager.default.url(
@@ -134,17 +134,28 @@ public final class AppModel {
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
             let store = try! await GwydionStore.openInMemory()
-            let model = AppModel(store: store, httpClient: http, preferences: preferences)
+            let model = AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false))
             model.phase = .failed(error.localizedDescription)
             return model
         }
     }
 
+    /// The feed and image clients' destination check: platforms switched off right now (YouTube and its media hosts,
+    /// robots.txt services the user has not turned on, Reddit) are refused before the first request and every redirect.
+    static func destinationRule(_ gate: ProviderAvailabilityGate) -> @Sendable (URL) -> String? {
+        { url in gate.current.refusal(for: url) }
+    }
+
     /// Images cache in Library/Caches/Images (purgeable by the system, excluded from backups).
-    private static func makeImagePipeline(gate: ProviderAvailabilityGate) -> ImagePipeline {
-        let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    /// Every composition path uses this, so no image request skips the availability rule. `onDisk: false` keeps
+    /// images in memory only (UI tests, and the fallback when the library cannot open).
+    private static func makeImagePipeline(gate: ProviderAvailabilityGate, onDisk: Bool = true) -> ImagePipeline {
+        var caches: URL?
+        if onDisk {
+            caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        }
         // Its own strict client (no local-sources policy), refusing platforms the user switched off, such as YouTube.
-        let http = URLSessionHTTPClient(policy: .default, refusesDestination: { url in gate.current.refusal(for: url) })
+        let http = URLSessionHTTPClient(policy: .default, refusesDestination: destinationRule(gate))
         return ImagePipeline(http: http, configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true)))
     }
 
@@ -453,7 +464,7 @@ public final class AppModel {
         public let imported: Int
         public let duplicates: Int
         public let rejected: Int
-        /// Entries for platforms the app does not offer (YouTube while switched off, Reddit).
+        /// Entries for platforms the app does not offer (YouTube or a robots.txt service while switched off, Reddit).
         public let unavailable: Int
     }
 

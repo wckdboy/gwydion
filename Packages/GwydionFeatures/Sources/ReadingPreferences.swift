@@ -1,4 +1,5 @@
 import Foundation
+import GwydionConnectors
 import GwydionCore
 import GwydionEditions
 import Observation
@@ -54,12 +55,20 @@ public final class ReadingPreferences {
             providerGate.update(providerAvailability)
         }
     }
+    /// Services whose robots.txt asks programs not to fetch their feeds, each off unless the user turns it on after
+    /// reading why (`SourcePlatform.robotsOptIn`, ADR-0004, issue #36). Stored as their stable raw values.
+    public var robotsOptIns: Set<SourcePlatform> {
+        didSet {
+            defaults.set(robotsOptIns.map(\.rawValue).sorted(), forKey: Keys.robotsOptIns)
+            providerGate.update(providerAvailability)
+        }
+    }
     /// Thread-safe mirror of `providerAvailability` for refresh and network checks off the main actor.
     public let providerGate: ProviderAvailabilityGate
 
     /// Which providers the app offers now. Views read this, so they update when the setting changes.
     public var providerAvailability: ProviderAvailability {
-        ProviderAvailability(youTubeEnabled: allowYouTube)
+        ProviderAvailability(youTubeEnabled: allowYouTube, robotsOptIns: robotsOptIns)
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -78,7 +87,12 @@ public final class ReadingPreferences {
         loadImages = defaults.object(forKey: Keys.images) as? Bool ?? true
         let youTube = defaults.object(forKey: Keys.youTube) as? Bool ?? false
         allowYouTube = youTube
-        providerGate = ProviderAvailabilityGate(ProviderAvailability(youTubeEnabled: youTube))
+        // Unknown or non-opt-in identifiers (a newer or older version's) are ignored, never turned into an opt-in.
+        let optIns = Set((defaults.stringArray(forKey: Keys.robotsOptIns) ?? [])
+            .compactMap(SourcePlatform.init(rawValue:))
+            .filter(\.asksNotToBeFetched))
+        robotsOptIns = optIns
+        providerGate = ProviderAvailabilityGate(ProviderAvailability(youTubeEnabled: youTube, robotsOptIns: optIns))
         // Stored rules this version cannot fully read (corrupt, or rule types from a newer version that the
         // lossy decoder drops) are kept under a backup key before anything can overwrite them.
         // Each distinct payload is kept (newest first, at most five), so repeated upgrades and downgrades never
@@ -117,5 +131,6 @@ public final class ReadingPreferences {
         static let layout = "edition.layout"
         static let images = "media.loadImages"
         static let youTube = "providers.youTube.enabled"
+        static let robotsOptIns = "providers.robotsOptIns.enabled"
     }
 }

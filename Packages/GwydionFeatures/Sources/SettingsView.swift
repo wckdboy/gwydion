@@ -1,3 +1,4 @@
+import GwydionConnectors
 import GwydionCore
 import GwydionDesignSystem
 import SwiftUI
@@ -9,6 +10,9 @@ struct SettingsView: View {
     @State private var imageCacheBytes: Int?
     @State private var imageCacheClearFailed = false
     @State private var confirmingYouTube = false
+    /// The robots.txt service whose confirmation is showing (kept after dismissal so the title does not blank out).
+    @State private var confirmingRobots: SourcePlatform?
+    @State private var showsRobotsConfirmation = false
 
     init(model: AppModel) {
         self.model = model
@@ -107,6 +111,18 @@ struct SettingsView: View {
                     } footer: {
                         Text("Off by default. When on, you can add YouTube channels, and Gwydion fetches each channel’s public feed that Google documents. When off, YouTube sources you added are kept but not refreshed.", bundle: .module)
                     }
+                    Section {
+                        ForEach(SourcePlatform.robotsOptIn, id: \.self) { platform in
+                            Toggle(isOn: robotsBinding(platform)) {
+                                Label { Text(verbatim: platform.displayName) } icon: { Image(systemName: platform.symbolName) }
+                            }
+                            .accessibilityIdentifier("settings-robots-\(platform.rawValue)")
+                        }
+                    } header: {
+                        Text("Services that ask not to be fetched", bundle: .module)
+                    } footer: {
+                        Text("Off by default. These services publish feeds, but their robots.txt files ask automated programs not to fetch them. When one is on, you can add it, and Gwydion fetches only the feeds you add. When off, its sources are kept but not refreshed.", bundle: .module)
+                    }
                     Section(LocalizedStringResource("Privacy", bundle: .module)) {
                         Text("Everything stays on this device. Gwydion has no Gwydion account, analytics or advertising. It only contacts the feed addresses you add and the servers of Mastodon or Bluesky accounts you connect.", bundle: .module)
                             .font(.footnote)
@@ -134,6 +150,16 @@ struct SettingsView: View {
             } message: {
                 Text("Google documents a public feed for every YouTube channel, and Gwydion reads only the feeds of channels you add, like any feed reader. YouTube’s Terms of Service limit automated access to the service, and its robots.txt asks programs not to fetch one of its feed addresses (Gwydion uses the other, documented one). Decide whether you are comfortable with that. Fetching a feed tells YouTube your IP address.", bundle: .module)
             }
+            .alert(
+                Text("Turn on \(confirmingRobots?.displayName ?? "")?", bundle: .module),
+                isPresented: $showsRobotsConfirmation,
+                presenting: confirmingRobots
+            ) { platform in
+                Button(LocalizedStringResource("Turn On", bundle: .module)) { preferences.robotsOptIns.insert(platform) }
+                Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
+            } message: { platform in
+                Text("\(platform.displayName) asks automated programs not to fetch its feed addresses, in its robots.txt file. Gwydion fetches only the feeds you add, like any feed reader, and does not crawl the site. Decide whether you are comfortable with that. Fetching a feed shows the service your IP address.", bundle: .module)
+            }
             .navigationTitle(Text("Settings", bundle: .module))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -152,6 +178,21 @@ struct SettingsView: View {
                     confirmingYouTube = true
                 } else {
                     preferences.allowYouTube = false
+                }
+            }
+        )
+    }
+
+    /// Turning a robots.txt service on asks first (issue #36: the user decides); turning it off is immediate.
+    private func robotsBinding(_ platform: SourcePlatform) -> Binding<Bool> {
+        Binding(
+            get: { preferences.robotsOptIns.contains(platform) },
+            set: { isOn in
+                if isOn {
+                    confirmingRobots = platform
+                    showsRobotsConfirmation = true
+                } else {
+                    preferences.robotsOptIns.remove(platform)
                 }
             }
         )

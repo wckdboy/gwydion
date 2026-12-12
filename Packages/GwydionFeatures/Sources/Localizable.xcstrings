@@ -3699,6 +3699,61 @@
           }
         }
       }
+    },
+    "%@ is turned off because its robots.txt asks programs not to fetch its feeds. You can turn it on in Settings → Services that ask not to be fetched." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ er slået fra, fordi tjenestens robots.txt beder programmer om ikke at hente dens feeds. Du kan slå den til under Indstillinger → Tjenester, der beder om ikke at blive hentet."
+          }
+        }
+      }
+    },
+    "Services that ask not to be fetched" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tjenester, der beder om ikke at blive hentet"
+          }
+        }
+      }
+    },
+    "Off by default. These services publish feeds, but their robots.txt files ask automated programs not to fetch them. When one is on, you can add it, and Gwydion fetches only the feeds you add. When off, its sources are kept but not refreshed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slået fra som standard. Disse tjenester udgiver feeds, men deres robots.txt-filer beder automatiske programmer om ikke at hente dem. Når en er slået til, kan du tilføje den, og Gwydion henter kun de feeds, du tilføjer. Når den er slået fra, beholdes dens kilder, men de opdateres ikke."
+          }
+        }
+      }
+    },
+    "Turn on %@?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå %@ til?"
+          }
+        }
+      }
+    },
+    "%@ asks automated programs not to fetch its feed addresses, in its robots.txt file. Gwydion fetches only the feeds you add, like any feed reader, and does not crawl the site. Decide whether you are comfortable with that. Fetching a feed shows the service your IP address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beder i sin robots.txt-fil automatiske programmer om ikke at hente sine feedadresser. Gwydion henter kun de feeds, du tilføjer, som enhver feedlæser, og gennemsøger ikke webstedet. Afgør selv, om du er tryg ved det. Når et feed hentes, kan tjenesten se din IP-adresse."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
