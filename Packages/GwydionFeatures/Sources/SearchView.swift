@@ -5,6 +5,8 @@ import SwiftUI
 /// Offline full-text search over locally cached, sanitized text. No query leaves the device.
 struct SearchView: View {
     let model: AppModel
+    /// Text to search for, from the "Search Gwydion" shortcut (issue #54); cleared once applied.
+    var queryRequest: Binding<String?> = .constant(nil)
     @State private var query = ""
     @State private var results: [SearchResult] = []
     @State private var searchedQuery = ""
@@ -18,6 +20,13 @@ struct SearchView: View {
 
     var body: some View {
         layout.syncsOpenItem(sizeClass: sizeClass, selection: $selection, path: $path)
+            .onChange(of: queryRequest.wrappedValue, initial: true) { _, text in
+                guard let text else { return }
+                path = []
+                selection = nil
+                query = text
+                queryRequest.wrappedValue = nil
+            }
     }
 
     @ViewBuilder

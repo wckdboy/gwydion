@@ -14,7 +14,11 @@ private func displayGroupName(_ group: String) -> Text {
 
 struct SourcesView: View {
     @Bindable var model: AppModel
+    /// An address for Add Source, from the "Add a source" shortcut (issue #54): opens the sheet prefilled. The
+    /// user still finds and confirms the feed; nothing is subscribed silently.
+    var addRequest: Binding<String?> = .constant(nil)
     @State private var showingAdd = false
+    @State private var addPrefill = ""
     @State private var connecting: ConnectAccountView.Provider?
     @State private var showingImporter = false
     @Environment(\.openGwydionSettings) private var openSettings
@@ -55,7 +59,14 @@ struct SourcesView: View {
                     }
                 }
                 .refreshable { await model.refresh() }
-                .sheet(isPresented: $showingAdd) { AddSourceView(model: model) }
+                .sheet(isPresented: $showingAdd, onDismiss: { addPrefill = "" }) { AddSourceView(model: model, initialAddress: addPrefill) }
+                .onChange(of: addRequest.wrappedValue, initial: true) { _, address in
+                    guard let address else { return }
+                    addRequest.wrappedValue = nil
+                    guard !showingAdd else { return }
+                    addPrefill = address
+                    showingAdd = true
+                }
                 .tracksModal(showingAdd)
                 .sheet(item: $connecting) { provider in ConnectAccountView(model: model, provider: provider) }
                 .tracksModal(connecting != nil)

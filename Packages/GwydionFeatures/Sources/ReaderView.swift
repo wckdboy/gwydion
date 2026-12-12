@@ -37,6 +37,13 @@ struct ReaderView: View {
             }
         }
         .gwydionBackdrop()
+        // Listen's now-playing strip (issue #54), above the reader's bottom bar while an article is being read.
+        .safeAreaInset(edge: .bottom) {
+            ListenStrip(listening: model.listening)
+                .padding(.horizontal, GwydionSpacing.s)
+                .padding(.bottom, GwydionSpacing.xs)
+        }
+        .animation(reduceMotion ? nil : .snappy, value: model.listening.isActive)
         .navigationTitle(positionTitle)
         .toolbar {
             if let item = model.itemsByID[activeID] {
@@ -202,6 +209,7 @@ private struct ReaderPage: View {
     let model: AppModel
     let itemID: String
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revealed = false
     @State private var viewer: MediaViewerRequest?
     /// Body rhythm that grows with Dynamic Type: air between lines and a clear pause between paragraphs.
@@ -278,6 +286,11 @@ private struct ReaderPage: View {
                     StatusLabel(ItemRow.reasonText(reason), systemImage: "line.3.horizontal.decrease.circle", tone: .caution)
                 }
 
+                // Listen (issue #54): only once the text itself is on screen.
+                if item.contentWarning == nil || revealed, let script = ListenScript(item: item, sourceTitle: source?.title ?? "") {
+                    ListenButton(listening: model.listening, script: script)
+                }
+
                 if let lead = shownMedia(item).first {
                     readerMedia(lead, in: item)
                 }
@@ -285,15 +298,30 @@ private struct ReaderPage: View {
                 Divider().overlay(GwydionColor.line)
 
                 VStack(alignment: .leading, spacing: paragraphSpacing) {
-                    ForEach(Array((item.contentWarning == nil || revealed ? paragraphs(item) : []).enumerated()), id: \.offset) { _, paragraph in
+                    let spoken = spokenParagraph(for: item)
+                    ForEach(Array((item.contentWarning == nil || revealed ? ReaderText.paragraphs(of: item) : []).enumerated()), id: \.offset) { index, paragraph in
                         Text(paragraph)
                             .font(GwydionTypography.body(serif: serif))
                             .foregroundStyle(GwydionColor.ink)
                             .lineSpacing(lineSpacing)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
+                            // The paragraph Listen is reading: a quiet wash plus an edge bar, so it is not colour only.
+                            .background {
+                                if spoken == index {
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(GwydionColor.accent.opacity(0.14))
+                                        .overlay(alignment: .leading) {
+                                            Capsule().fill(GwydionColor.accent).frame(width: 3)
+                                        }
+                                        .padding(.horizontal, -GwydionSpacing.xs)
+                                        .padding(.vertical, -GwydionSpacing.xxs)
+                                        .accessibilityHidden(true)
+                                }
+                            }
                     }
                 }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: spokenParagraph(for: item))
 
                 if item.isLikelyPartial {
                     StatusLabel(
@@ -369,9 +397,8 @@ private struct ReaderPage: View {
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private func paragraphs(_ item: FeedItem) -> [String] {
-        let body = item.sanitizedBody.isEmpty ? item.summary : item.sanitizedBody
-        return body.components(separatedBy: "\n\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+    private func spokenParagraph(for item: FeedItem) -> Int? {
+        model.listening.isListening(to: item.id) ? model.listening.currentParagraphIndex : nil
     }
 
     @ViewBuilder

@@ -1,0 +1,225 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Start Today’s Edition" : {
+      "comment" : "App Shortcut (App Intent) title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start dagens udgave"
+          }
+        }
+      }
+    },
+    "Opens Today and begins a new edition if you have none to read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbner I dag og starter en ny udgave, hvis du ikke har en at læse."
+          }
+        }
+      }
+    },
+    "Start Edition" : {
+      "comment" : "Short App Shortcut title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start udgave"
+          }
+        }
+      }
+    },
+    "Continue Reading" : {
+      "comment" : "App Shortcut title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsæt læsning"
+          }
+        }
+      }
+    },
+    "Opens the next unread item in today’s edition." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbner det næste ulæste indlæg i dagens udgave."
+          }
+        }
+      }
+    },
+    "Open Saved" : {
+      "comment" : "App Shortcut title; Saved is the tab name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbn Gemt"
+          }
+        }
+      }
+    },
+    "Opens your saved items." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbner dine gemte indlæg."
+          }
+        }
+      }
+    },
+    "Search Gwydion" : {
+      "comment" : "App Shortcut title. The brand name is not translated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søg i Gwydion"
+          }
+        }
+      }
+    },
+    "Searches the articles stored on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søger i de artikler, der er gemt på denne enhed."
+          }
+        }
+      }
+    },
+    "Search For" : {
+      "comment" : "App Shortcut parameter: the search text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søg efter"
+          }
+        }
+      }
+    },
+    "What do you want to search for?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvad vil du søge efter?"
+          }
+        }
+      }
+    },
+    "Search Gwydion for ${query}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søg i Gwydion efter ${query}"
+          }
+        }
+      }
+    },
+    "Search" : {
+      "comment" : "Short App Shortcut title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søg"
+          }
+        }
+      }
+    },
+    "Add a Source" : {
+      "comment" : "App Shortcut title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj en kilde"
+          }
+        }
+      }
+    },
+    "Opens Add Source with the address filled in. You choose the feed before anything is added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbner Tilføj kilde med adressen udfyldt. Du vælger feedet, før noget bliver tilføjet."
+          }
+        }
+      }
+    },
+    "Address" : {
+      "comment" : "App Shortcut parameter: a website or feed address.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse"
+          }
+        }
+      }
+    },
+    "Which website or feed address?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvilken hjemmeside eller feedadresse?"
+          }
+        }
+      }
+    },
+    "Add ${address} to Gwydion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj ${address} til Gwydion"
+          }
+        }
+      }
+    },
+    "Add Source" : {
+      "comment" : "Short App Shortcut title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj kilde"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -108,6 +108,26 @@ struct SettingsView: View {
                         }
                     }
                     Section {
+                        Toggle(isOn: Binding(get: { preferences.backgroundRefreshEnabled }, set: { model.setBackgroundRefresh($0) })) {
+                            Label(LocalizedStringResource("Refresh in the background", bundle: .module), systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .accessibilityIdentifier("settings-background-refresh")
+                    } header: {
+                        Text("Background refresh", bundle: .module)
+                    } footer: {
+                        Text("When iOS allows it, Gwydion checks your sources for new items now and then while it is closed, at most once an hour. Not in Low Power Mode or Low Data Mode. It never changes the edition you are reading and sends no notifications: new items wait for your next edition.", bundle: .module)
+                    }
+                    Section {
+                        Toggle(isOn: Binding(get: { preferences.savedItemsInSpotlight }, set: { model.setSavedItemsInSpotlight($0) })) {
+                            Label(LocalizedStringResource("Show saved items in Spotlight", bundle: .module), systemImage: "magnifyingglass")
+                        }
+                        .accessibilityIdentifier("settings-spotlight")
+                    } header: {
+                        Text("Spotlight", bundle: .module)
+                    } footer: {
+                        Text("Find saved items from Search on your device by their title, source and the start of your note. iOS keeps this index on this device only. Turning it off removes your saved items from the index.", bundle: .module)
+                    }
+                    Section {
                         Toggle(isOn: youTubeBinding) {
                             Label(LocalizedStringResource("YouTube channels", bundle: .module), systemImage: "play.rectangle")
                         }
@@ -148,6 +168,8 @@ struct SettingsView: View {
                     }
                     Section(LocalizedStringResource("Privacy", bundle: .module)) {
                         Text("Everything stays on this device. Gwydion has no Gwydion account, analytics or advertising. It only contacts the feed addresses you add and the servers of Mastodon or Bluesky accounts you connect.", bundle: .module)
+                            .font(.footnote)
+                        Text("Listen reads articles aloud with your device’s own voices; no text leaves the device.", bundle: .module)
                             .font(.footnote)
                         if preferences.webSpacesEnabled {
                             Text("With web spaces on, each space you open also contacts its website directly, under that website’s own cookies, tracking and privacy policy.", bundle: .module)

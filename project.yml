@@ -25,11 +25,15 @@ targets:
       - package: GwydionKit
         product: GwydionFeatures
     # Merged with the generated Info.plist. Background audio is only for Picture in Picture and for sound that keeps
-    # playing after a tapped video goes to PiP (owner decision 2026-12-12, issue #50); nothing plays on its own.
+    # playing after a tapped video goes to PiP (owner decision 2026-12-12, issue #50), and for an article the user
+    # asked Listen to read (issue #54); nothing plays on its own. `fetch` and the permitted identifier are for the
+    # "Refresh in the background" setting (BGAppRefreshTask, issue #54): fetch only, no notifications, the active
+    # edition never changes. The identifier must match BackgroundRefreshScheduler.taskIdentifier.
     info:
       path: Apps/Gwydion/Info.plist
       properties:
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [app.gwydion.Gwydion.refresh]
         # Keep the version keys on the build settings (release.sh sets CURRENT_PROJECT_VERSION per build).
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

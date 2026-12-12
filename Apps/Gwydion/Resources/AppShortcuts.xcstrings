@@ -1,0 +1,116 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Start today’s edition in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start dagens udgave i ${applicationName}"
+          }
+        }
+      }
+    },
+    "Begin my ${applicationName} edition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begynd min udgave i ${applicationName}"
+          }
+        }
+      }
+    },
+    "Continue reading in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsæt læsning i ${applicationName}"
+          }
+        }
+      }
+    },
+    "Keep reading ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Læs videre i ${applicationName}"
+          }
+        }
+      }
+    },
+    "Open saved items in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbn gemte indlæg i ${applicationName}"
+          }
+        }
+      }
+    },
+    "Show my saved items in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis mine gemte indlæg i ${applicationName}"
+          }
+        }
+      }
+    },
+    "Search ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søg i ${applicationName}"
+          }
+        }
+      }
+    },
+    "Search in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søg med ${applicationName}"
+          }
+        }
+      }
+    },
+    "Add a source to ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj en kilde til ${applicationName}"
+          }
+        }
+      }
+    },
+    "Add a feed to ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj et feed til ${applicationName}"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

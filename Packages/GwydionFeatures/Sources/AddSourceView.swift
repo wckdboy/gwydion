@@ -18,6 +18,11 @@ struct AddSourceView: View {
     @State private var connecting: ConnectAccountView.Provider?
     @FocusState private var addressFocused: Bool
 
+    init(model: AppModel, initialAddress: String = "") {
+        self.model = model
+        _address = State(initialValue: initialAddress)
+    }
+
     /// Maps an empty field or the translated default back to the stored default group.
     private var storedGroupName: String {
         let trimmed = group.trimmingCharacters(in: .whitespaces)
