@@ -52,8 +52,25 @@
         <div class="faq">
           <h3 id="add-feeds">How do I add a feed?</h3>
           <div class="answer">
-            <p>Open <strong>Sources</strong>, tap <strong>Add</strong>, then <strong>Add feed URL</strong>. You can paste the address of a feed itself (RSS 2.0, Atom or JSON Feed), or the address of a website. For a website, Gwydion reads the page and lists the feeds the site advertises in its standard feed links, so you can pick one. Gwydion does not use a third-party discovery service.</p>
+            <p>Open <strong>Sources</strong>, tap <strong>Add</strong>, then <strong>Add source</strong>. Pick a service from the list, or just paste an address: Gwydion recognises the service as you type, and tells you if something cannot be added. You can paste the address of a feed itself (RSS 2.0, Atom or JSON Feed), the address of a website, or a link to a profile, channel or community on a supported service. For a website, Gwydion reads the page and lists the feeds the site advertises in its standard feed links, so you can pick one. Gwydion does not use a third-party discovery service.</p>
             <p>If a website does not advertise a feed, Gwydion cannot find one for it. Look for an RSS or feed link on the site, or ask the publisher whether they offer one.</p>
+          </div>
+
+          <h3 id="services">Which services can I follow?</h3>
+          <div class="answer">
+            <p>Any website, blog, podcast or feed, and links from Mastodon (profiles and hashtags), GoToSocial, Bluesky profiles, Lemmy communities, PeerTube channels, Medium, Substack, Tumblr, WordPress.com, Blogger, Ghost, Bear Blog, Micro.blog, Write.as and WriteFreely, GitHub and GitLab (releases and activity), PyPI project releases, arXiv categories, itch.io and Hacker News. For each one, Gwydion uses only the feed the service itself documents, never scraping.</p>
+            <p>Some services cannot be added: Reddit and Vimeo ended their feeds; Flickr, Lobsters, Stack Exchange, Wikipedia’s featured feeds and Codeberg ask programs not to fetch them; Apple does not document how to find a podcast’s feed from an Apple Podcasts link (paste the show’s own RSS address instead), and closed networks such as X and Instagram offer no open feeds.</p>
+          </div>
+
+          <h3 id="youtube">Can I follow YouTube channels?</h3>
+          <div class="answer">
+            <p>Yes, if you turn it on. YouTube is off by default, because YouTube’s Terms of Service limit automated access and its robots.txt asks programs not to fetch one of its feed addresses. Google does document a public feed for every channel, and Gwydion reads only the feeds of channels you add, like any feed reader. Open <strong>Settings</strong>, then <strong>YouTube</strong>, read the explanation and decide. While it is off, Gwydion never contacts YouTube.</p>
+          </div>
+
+          <h3 id="filters">How do filters work?</h3>
+          <div class="answer">
+            <p>Open <strong>Settings</strong>, then <strong>Filters</strong>. Smart rules cover duplicates across sources, reposts, replies, very short or link-only posts, posts with content warnings and posts in languages you do not read. Keyword rules match words or phrases. You can also choose <strong>Mute source</strong> or <strong>Mute author</strong> from any post’s menu.</p>
+            <p>Each rule can label a post, collapse it so you see only its title, or move it to <strong>Filtered</strong>, with the reason shown. Nothing is deleted, and changes apply to your next edition, so the one you are reading never shifts under you. Filters run on your device.</p>
           </div>
 
           <h3 id="opml">Can I bring my subscriptions from another reader?</h3>
@@ -93,7 +110,7 @@
 
           <h3 id="account">Do I need an account?</h3>
           <div class="answer">
-            <p>No. Gwydion has no account of its own, no sign-up and no subscription. Connecting a Mastodon or Bluesky account is optional. To try it without adding anything, choose <strong>Load demo feeds</strong> in <strong>Sources</strong>, which adds made-up sample content and makes no network requests.</p>
+            <p>No. Gwydion has no account of its own, no sign-up and no subscription. Connecting a Mastodon or Bluesky account is optional. To try it without adding anything, choose <strong>Explore with demo feeds</strong> on <strong>Today</strong>, or <strong>Load demo feeds</strong> in <strong>Sources</strong>, which adds made-up sample content and makes no network requests.</p>
           </div>
 
           <h3 id="social">Does Gwydion support Mastodon, Bluesky, X or Instagram?</h3>
