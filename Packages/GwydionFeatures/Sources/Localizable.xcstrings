@@ -381,28 +381,6 @@
         }
       }
     },
-    "Add feed URL" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tilføj feed-URL"
-          }
-        }
-      }
-    },
-    "Add keyword" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tilføj filterord"
-          }
-        }
-      }
-    },
     "Add source" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -830,17 +808,6 @@
         }
       }
     },
-    "Gwydion looks for standard RSS, Atom or JSON Feed links on the page. Only secure (https) public addresses are allowed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gwydion leder efter standardlinks til RSS, Atom eller JSON Feed på siden. Kun sikre (https), offentlige adresser er tilladt."
-          }
-        }
-      }
-    },
     "Handle, e.g. alice.bsky.social" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1027,17 +994,6 @@
         }
       }
     },
-    "Items matching your muted keywords appear here with the reason. Nothing is deleted." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indlæg, der matcher dine filterord, vises her med begrundelsen. Intet bliver slettet."
-          }
-        }
-      }
-    },
     "Items per edition" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1127,29 +1083,6 @@
         }
       }
     },
-    "Matches muted keyword “%@”" : {
-      "comment" : "Reason an item was filtered. Argument: the user's muted keyword.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Matcher filterordet »%@«"
-          }
-        }
-      }
-    },
-    "Matching items move to Filtered with the reason shown. Nothing is deleted, and you can move any item back." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indlæg, der matcher, flyttes til Filtreret med begrundelsen vist. Intet bliver slettet, og du kan altid flytte et indlæg tilbage."
-          }
-        }
-      }
-    },
     "Media" : {
       "comment" : "Connector capability.",
       "extractionState" : "manual",
@@ -1158,28 +1091,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Medier"
-          }
-        }
-      }
-    },
-    "Muted keywords" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filterord"
-          }
-        }
-      }
-    },
-    "No RSS, Atom or JSON Feed was found at that address." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der blev ikke fundet noget RSS-, Atom- eller JSON-feed på den adresse."
           }
         }
       }
@@ -1224,17 +1135,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der ventede ingen ulæste indlæg, da udgaven blev oprettet."
-          }
-        }
-      }
-    },
-    "Not a valid web address." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ikke en gyldig webadresse."
           }
         }
       }
@@ -2106,17 +2006,6 @@
         }
       }
     },
-    "You will sign in on your server’s own page. Gwydion registers itself there as an app called Gwydion." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du logger ind på din servers egen side. Gwydion registrerer sig der som en app ved navn Gwydion."
-          }
-        }
-      }
-    },
     "You're caught up with this edition." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2300,17 +2189,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ryd billedcache"
-          }
-        }
-      }
-    },
-    "Images" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Billeder"
           }
         }
       }

@@ -322,10 +322,3 @@ public final class WebSpaceLibrary {
         ))
     }
 }
-
-/// The calm session note: whole minutes spent in the open space, from a clock independent of the page.
-public enum WebSpaceSessionTime {
-    public static func minutes(since start: Date, now: Date) -> Int {
-        max(0, Int(now.timeIntervalSince(start) / 60))
-    }
-}
