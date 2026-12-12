@@ -1,4 +1,4 @@
-# ADR-0003: Provider catalog, recognition and Mastodon-compatible servers
+# ADR-0004: Provider catalog, recognition and Mastodon-compatible servers
 
 - **Status / date / owner:** Proposed (issue #18) · 2026-12-12 · Owner: `wckdboy/gwydion` repository owner.
   The YouTube entry needs owner sign-off before release (see Consequences and risks).

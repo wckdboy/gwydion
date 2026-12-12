@@ -92,6 +92,63 @@
           }
         }
       }
+    },
+    "Unexpected content type '%@'." : {
+      "comment" : "Argument: the Content-Type header the server sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uventet indholdstype '%@'."
+          }
+        }
+      }
+    },
+    "The image could not be decoded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billedet kunne ikke afkodes."
+          }
+        }
+      }
+    },
+    "The image is too large to display (%lld × %lld pixels)." : {
+      "comment" : "Arguments: image width and height in pixels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billedet er for stort til at blive vist (%lld × %lld pixel)."
+          }
+        }
+      }
+    },
+    "Images are turned off and this image is not saved on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billeder er slået fra, og dette billede er ikke gemt på enheden."
+          }
+        }
+      }
+    },
+    "Images load only over https." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billeder hentes kun via https."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

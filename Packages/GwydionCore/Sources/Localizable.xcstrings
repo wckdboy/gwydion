@@ -34,6 +34,40 @@
         }
       }
     },
+    "By muted author “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By muted author “%@”"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Af den skjulte forfatter »%@«"
+          }
+        }
+      }
+    },
+    "Duplicate of an earlier post from “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate of an earlier post from “%@”"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dublet af et tidligere indlæg fra »%@«"
+          }
+        }
+      }
+    },
     "Embedded credentials in URL are not permitted." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -67,6 +101,57 @@
         }
       }
     },
+    "From muted source “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From muted source “%@”"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fra den skjulte kilde »%@«"
+          }
+        }
+      }
+    },
+    "Has a content warning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has a content warning"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Har en indholdsadvarsel"
+          }
+        }
+      }
+    },
+    "Language not on your list: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language not on your list: %@"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sproget er ikke på din liste: %@"
+          }
+        }
+      }
+    },
     "Local storage error: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -85,6 +170,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ugyldigt indhold: %@"
+          }
+        }
+      }
+    },
+    "Matches muted keyword “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches muted keyword “%@”"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matcher filterordet »%@«"
           }
         }
       }
@@ -111,6 +213,23 @@
         }
       }
     },
+    "Only a link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only a link"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun et link"
+          }
+        }
+      }
+    },
     "Private or local network host '%@' is blocked by default." : {
       "comment" : "Argument: host name or IP address.",
       "extractionState" : "manual",
@@ -119,6 +238,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Værten '%@' på et privat eller lokalt netværk er blokeret som standard."
+          }
+        }
+      }
+    },
+    "Reply to another post" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reply to another post"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svar på et andet indlæg"
+          }
+        }
+      }
+    },
+    "Repost or boost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repost or boost"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genopslag eller boost"
           }
         }
       }
@@ -187,6 +340,47 @@
         }
       }
     },
+    "Shorter than %lld characters" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Shorter than %lld character"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Shorter than %lld characters"
+                }
+              }
+            }
+          }
+        },
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Kortere end %lld tegn"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Kortere end %lld tegn"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Source rate limited." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -250,6 +444,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Funktionen understøttes ikke: %@"
+          }
+        }
+      }
+    },
+    "Not loaded because Low Data Mode or a cellular data restriction is on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke hentet, fordi Lav datatilstand eller en begrænsning af mobildata er slået til."
           }
         }
       }

@@ -24,6 +24,7 @@ public enum EditionEngineError: Error, Sendable, Equatable, LocalizedError {
 public actor EditionEngine {
     private let items: any ItemRepository
     private let editions: any EditionRepository
+    private let sources: (any SourceRepository)?
     private let clock: any Clock
     private let timeZone: @Sendable () -> TimeZone
     private let makeID: @Sendable () -> String
@@ -31,12 +32,14 @@ public actor EditionEngine {
     public init(
         items: any ItemRepository,
         editions: any EditionRepository,
+        sources: (any SourceRepository)? = nil,
         clock: any Clock = SystemClock(),
         timeZone: @escaping @Sendable () -> TimeZone = { TimeZone.current },
         makeID: @escaping @Sendable () -> String = { "ed_" + UUID().uuidString.lowercased() }
     ) {
         self.items = items
         self.editions = editions
+        self.sources = sources
         self.clock = clock
         self.timeZone = timeZone
         self.makeID = makeID
@@ -54,7 +57,8 @@ public actor EditionEngine {
     }
 
     /// Freezes a new edition. A still-active edition is marked `superseded`, never completed,
-    /// and its unhandled items stay unread.
+    /// and its unhandled items stay unread. When the engine has a `SourceRepository`, source titles
+    /// are used for source-title keywords and in reasons such as "duplicate of a post from …".
     public func startNewEdition(policy: EditionPolicy = .default) async throws -> EditionSnapshot {
         let now = clock.now()
         let zone = timeZone()
@@ -67,6 +71,10 @@ public actor EditionEngine {
             ingestedAtOrBefore: now,
             publishedOnOrAfter: windowStart
         )
+        var sourceTitles: [String: String] = [:]
+        for source in try await sources?.listSources() ?? [] {
+            sourceTitles[source.id] = source.title
+        }
         let snapshot = EditionBuilder.build(
             id: makeID(),
             title: Self.title(for: now, in: zone),
@@ -74,7 +82,8 @@ public actor EditionEngine {
             policy: policy,
             createdAt: now,
             cutoff: now,
-            timeZone: zone
+            timeZone: zone,
+            sourceTitles: sourceTitles
         )
         try await editions.saveEditionSnapshot(snapshot)
         return snapshot
@@ -132,6 +141,7 @@ public actor EditionEngine {
         )
         snapshot.entries[index].isFiltered = false
         snapshot.entries[index].filterExplanation = nil
+        snapshot.entries[index].filterAction = nil
         return snapshot
     }
 

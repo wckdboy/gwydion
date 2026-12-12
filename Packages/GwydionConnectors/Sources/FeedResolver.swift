@@ -4,7 +4,7 @@ import GwydionNetworking
 
 /// `Accept` headers for feed requests. Some servers serve a feed from a page URL by content
 /// negotiation (Mastodon hashtag pages, GitHub's documented user timeline), and they disagree about
-/// which types they understand, so the source's own format is asked for first (ADR-0003).
+/// which types they understand, so the source's own format is asked for first (ADR-0004).
 public enum FeedAccept {
     public static func header(preferring format: SourceProvider) -> String {
         switch format {
@@ -21,7 +21,7 @@ public enum FeedAccept {
     static let feedOrPage = "application/rss+xml, application/atom+xml, application/feed+json;q=0.9, application/xml;q=0.8, text/xml;q=0.8, text/html;q=0.7, */*;q=0.5"
 }
 
-/// Resolves user input to subscribable feeds (ADR-0003): recognises the platform offline with
+/// Resolves user input to subscribable feeds (ADR-0004): recognises the platform offline with
 /// `ProviderRecognizer`, then fetches only what the plan needs through the SSRF-safe `HTTPClient`.
 /// Unknown input falls back to generic discovery (the URL itself if it is a feed, otherwise the
 /// page's `<link rel="alternate">` feeds). Never contacts a third-party discovery service.

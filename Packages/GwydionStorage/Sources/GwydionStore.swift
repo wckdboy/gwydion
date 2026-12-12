@@ -102,6 +102,49 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
         )
     }
 
+    // MARK: - Image cache purging (issue #16)
+
+    /// Image and preview URLs of every attachment of a source's items. Read these before
+    /// `removeSource(id:)` and pass them to the image pipeline's `purge(urls:)` so cached media is
+    /// removed with the source. URLs still referenced by another source's items are excluded.
+    public func cachedMediaURLs(forSourceID sourceID: String) async throws -> [URL] {
+        try await exclusiveMediaURLs(where: "i.source_id = ?", bindings: [.text(sourceID)])
+    }
+
+    /// As `cachedMediaURLs(forSourceID:)`, for every source of an account (`removeAccount(id:)`).
+    public func cachedMediaURLs(forAccountID accountID: String) async throws -> [URL] {
+        try await exclusiveMediaURLs(
+            where: "i.source_id IN (SELECT id FROM sources WHERE account_id = ?)",
+            bindings: [.text(accountID)]
+        )
+    }
+
+    private func exclusiveMediaURLs(where scope: String, bindings: [SQLiteValue]) async throws -> [URL] {
+        let rows = try await database.query(
+            """
+            SELECT DISTINCT a.media_url AS url FROM attachments a JOIN items i ON i.id = a.item_id WHERE \(scope)
+            UNION
+            SELECT DISTINCT a.preview_url AS url FROM attachments a JOIN items i ON i.id = a.item_id
+                WHERE \(scope) AND a.preview_url IS NOT NULL;
+            """,
+            bindings: bindings + bindings
+        )
+        let candidates = Set(rows.compactMap { $0.string("url") })
+        guard !candidates.isEmpty else { return [] }
+        let scopedItems = "SELECT i.id FROM items i WHERE \(scope)"
+        let shared = try await database.query(
+            """
+            SELECT DISTINCT a.media_url AS url FROM attachments a WHERE a.item_id NOT IN (\(scopedItems))
+            UNION
+            SELECT DISTINCT a.preview_url AS url FROM attachments a
+                WHERE a.item_id NOT IN (\(scopedItems)) AND a.preview_url IS NOT NULL;
+            """,
+            bindings: bindings + bindings
+        )
+        let stillUsed = Set(shared.compactMap { $0.string("url") })
+        return candidates.subtracting(stillUsed).sorted().compactMap(URL.init(string:))
+    }
+
     public func removeSource(id: String) async throws {
         try await database.transaction { db in
             // Foreign keys with ON DELETE CASCADE remove items, attachments, cursors,
@@ -179,7 +222,9 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                             is_likely_partial = ?,
                             content_warning = ?,
                             language = ?,
-                            attribution = ?
+                            attribution = ?,
+                            is_repost = ?,
+                            is_reply = ?
                         WHERE id = ?;
                         """,
                         bindings: [
@@ -197,6 +242,8 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                             item.contentWarning.map { .text($0) } ?? .null,
                             item.language.map { .text($0) } ?? .null,
                             item.attribution.map { .text($0) } ?? .null,
+                            .integer(item.isRepost ? 1 : 0),
+                            .integer(item.isReply ? 1 : 0),
                             .text(targetID),
                         ]
                     )
@@ -209,8 +256,9 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                             id, source_id, external_id, canonical_url, author,
                             published_at, published_at_fallback, ingested_at, updated_at,
                             title, summary, sanitized_body, content_hash,
-                            has_remote_media, is_likely_partial, content_warning, language, attribution
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                            has_remote_media, is_likely_partial, content_warning, language, attribution,
+                            is_repost, is_reply
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                         """,
                         bindings: [
                             .text(targetID),
@@ -231,21 +279,30 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                             item.contentWarning.map { .text($0) } ?? .null,
                             item.language.map { .text($0) } ?? .null,
                             item.attribution.map { .text($0) } ?? .null,
+                            .integer(item.isRepost ? 1 : 0),
+                            .integer(item.isReply ? 1 : 0),
                         ]
                     )
                 }
 
                 // Replace attachments for this item inside the same transaction.
                 try db.execute("DELETE FROM attachments WHERE item_id = ?;", bindings: [.text(targetID)])
-                for attachment in item.attachments {
+                for (position, attachment) in item.attachments.enumerated() {
                     try db.execute(
-                        "INSERT INTO attachments (id, item_id, media_url, kind, alt_text) VALUES (?, ?, ?, ?, ?);",
+                        """
+                        INSERT OR IGNORE INTO attachments (id, item_id, media_url, kind, alt_text, preview_url, width, height, position)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        """,
                         bindings: [
                             .text(attachment.id),
                             .text(targetID),
                             .text(attachment.mediaURL.absoluteString),
                             .text(attachment.kind.rawValue),
                             attachment.altText.map { .text($0) } ?? .null,
+                            attachment.previewURL.map { .text($0.absoluteString) } ?? .null,
+                            attachment.width.map { .integer(Int64($0)) } ?? .null,
+                            attachment.height.map { .integer(Int64($0)) } ?? .null,
+                            .integer(Int64(position)),
                         ]
                     )
                 }
@@ -502,8 +559,9 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                 try db.execute(
                     """
                     INSERT INTO edition_entries (
-                        edition_id, item_id, position, completion_state, is_filtered, filter_explanation
-                    ) VALUES (?, ?, ?, ?, ?, ?);
+                        edition_id, item_id, position, completion_state, is_filtered, filter_explanation,
+                        filter_action
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?);
                     """,
                     bindings: [
                         .text(entry.editionID),
@@ -512,6 +570,7 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                         .text(entry.completionState.rawValue),
                         .integer(entry.isFiltered ? 1 : 0),
                         entry.filterExplanation.map { .text($0) } ?? .null,
+                        entry.filterAction.map { .text($0.rawValue) } ?? .null,
                     ]
                 )
             }
@@ -529,13 +588,22 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
             try await database.execute(
                 """
                 UPDATE edition_entries
-                SET completion_state = ?, is_filtered = ?, filter_explanation = ?
+                SET completion_state = ?, is_filtered = ?, filter_explanation = ?,
+                    filter_action = CASE
+                        WHEN ? IS NULL THEN NULL
+                        WHEN ? = 1 THEN 'moveToFiltered'
+                        ELSE filter_action
+                    END
                 WHERE edition_id = ? AND item_id = ?;
                 """,
+                // The protocol carries no action: clearing the reason clears the action, moving an
+                // entry to Filtered records `moveToFiltered`, and otherwise the stored action stays.
                 bindings: [
                     .text(completionState.rawValue),
                     .integer(isFiltered ? 1 : 0),
                     filterExplanation.map { .text($0) } ?? .null,
+                    filterExplanation.map { .text($0) } ?? .null,
+                    .integer(isFiltered ? 1 : 0),
                     .text(editionID),
                     .text(itemID),
                 ]
@@ -748,7 +816,7 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
         let ids = items.map(\.id)
         let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ",")
         let rows = try await database.query(
-            "SELECT * FROM attachments WHERE item_id IN (\(placeholders));",
+            "SELECT * FROM attachments WHERE item_id IN (\(placeholders)) ORDER BY position ASC, rowid ASC;",
             bindings: ids.map { .text($0) }
         )
         var grouped: [String: [Attachment]] = [:]
@@ -761,7 +829,16 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                   let kind = AttachmentKind(rawValue: kindRaw)
             else { continue }
             grouped[itemID, default: []].append(
-                Attachment(id: id, itemID: itemID, mediaURL: url, kind: kind, altText: row.string("alt_text"))
+                Attachment(
+                    id: id,
+                    itemID: itemID,
+                    mediaURL: url,
+                    kind: kind,
+                    altText: row.string("alt_text"),
+                    previewURL: row.string("preview_url").flatMap(URL.init(string:)),
+                    width: row.int("width"),
+                    height: row.int("height")
+                )
             )
         }
         return items.map { item in
@@ -784,6 +861,8 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                 contentWarning: item.contentWarning,
                 language: item.language,
                 attribution: item.attribution,
+                isRepost: item.isRepost,
+                isReply: item.isReply,
                 attachments: grouped[item.id] ?? []
             )
         }
@@ -844,7 +923,9 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
             isLikelyPartial: row.bool("is_likely_partial"),
             contentWarning: row.string("content_warning"),
             language: row.string("language"),
-            attribution: row.string("attribution")
+            attribution: row.string("attribution"),
+            isRepost: row.bool("is_repost"),
+            isReply: row.bool("is_reply")
         )
     }
 
@@ -893,7 +974,8 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
             position: position,
             completionState: state,
             isFiltered: row.bool("is_filtered"),
-            filterExplanation: row.string("filter_explanation")
+            filterExplanation: row.string("filter_explanation"),
+            filterAction: row.string("filter_action").flatMap(FilterAction.init(rawValue:))
         )
     }
 

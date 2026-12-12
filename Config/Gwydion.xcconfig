@@ -1,0 +1,12 @@
+// Signing for the Gwydion app target only (docs/release.md). Swift package targets never see this file,
+// so they never receive a provisioning profile.
+//
+// Release signing for TestFlight/App Store lives in the git-ignored Signing.local.xcconfig, written by
+// scripts/release.sh from the owner's Keychain. Without it, every configuration uses automatic signing with
+// no team, which is all simulator builds and tests need.
+
+CODE_SIGN_STYLE = Automatic
+// project.yml sets CODE_SIGN_IDENTITY = $(GWYDION_CODE_SIGN_IDENTITY) to override XcodeGen's preset.
+GWYDION_CODE_SIGN_IDENTITY = Apple Development
+
+#include? "Signing.local.xcconfig"

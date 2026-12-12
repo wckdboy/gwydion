@@ -19,15 +19,15 @@ Repository charter for Gwydion. Universal engineering rules live in [`.agents/ST
 Phase 1 (native foundation) layout. One root [`Package.swift`](Package.swift) (SwiftPM, Swift 6 language mode) defines every package target; module boundaries and dependency direction are in [ADR-0001](docs/adr/0001-phase1-module-architecture-and-storage.md) and enforced by [`scripts/check_architecture.py`](scripts/check_architecture.py).
 
 - `GWYDION.md` — Product and engineering specification (`v0.2`).
-- `Packages/GwydionCore/` — Domain models, repository/connector protocols, typed errors, URL safety (SSRF host checks), HTML sanitizer, content hashing, palette contrast math. Foundation only.
+- `Packages/GwydionCore/` — Domain models, repository/connector protocols, typed errors, URL safety (SSRF host checks), HTML sanitizer, image reference / tracking-pixel policy, content hashing, palette contrast math. Foundation only.
 - `Packages/GwydionStorage/` — Actor-isolated SQLite3 + FTS5, forward-versioned transactional migrations, repositories, bookmark JSON/Markdown export.
-- `Packages/GwydionNetworking/` — SSRF-safe `URLSession` client (redirect revalidation, body-size cap, status → `GwydionError`, `Retry-After`).
-- `Packages/GwydionConnectors/` — RSS 2.0 / Atom 1.0 / JSON Feed parser (XXE-safe), feed discovery, OPML 2.0, `OpenFeedConnector`, `FeedRefreshCoordinator` actor, synthetic demo fixtures, Mastodon and Bluesky (AT Protocol OAuth, DPoP) connectors and the `AccountService` actor ([ADR-0002](docs/adr/0002-accounts-oauth-and-open-social-connectors.md)), and the provider catalog, offline recognition, `FeedResolver`, display `SourcePlatform` and NodeInfo detection for Mastodon-compatible servers ([ADR-0003](docs/adr/0003-provider-catalog.md)).
-- `Packages/GwydionEditions/` — Deterministic finite-edition builder, keyword filter rules, `EditionEngine` actor.
+- `Packages/GwydionNetworking/` — SSRF-safe `URLSession` client (redirect revalidation, body-size cap, status → `GwydionError`, `Retry-After`, Low Data Mode flags) and the `ImagePipeline` actor (ImageIO downsampling, memory + on-disk LRU caches, purge; [ADR-0003](docs/adr/0003-privacy-safe-image-pipeline.md)).
+- `Packages/GwydionConnectors/` — RSS 2.0 / Atom 1.0 / JSON Feed parser (XXE-safe), feed discovery, OPML 2.0, `OpenFeedConnector`, `FeedRefreshCoordinator` actor, synthetic demo fixtures, Mastodon and Bluesky (AT Protocol OAuth, DPoP) connectors and the `AccountService` actor ([ADR-0002](docs/adr/0002-accounts-oauth-and-open-social-connectors.md)), and the provider catalog, offline recognition, `FeedResolver`, display `SourcePlatform` and NodeInfo detection for Mastodon-compatible servers ([ADR-0004](docs/adr/0004-provider-catalog.md)).
+- `Packages/GwydionEditions/` — Deterministic finite-edition builder, smart filter rules (`FilterRuleSet`, JSON format `gwydion-filter-rules/v1`) and their evaluator `SmartFilter`, `EditionEngine` actor.
 - `Packages/GwydionDesignSystem/` — SwiftUI colour/spacing/type tokens and shared components (depends on Core for palette hex only).
 - `Packages/GwydionFeatures/` — SwiftUI screens (Today, Reader, Sources, Saved, Search, Settings) and the `@MainActor` `AppModel` composition root.
 - `Apps/Gwydion/` — Thin iOS/iPadOS app entry point and `PrivacyInfo.xcprivacy`.
-- `project.yml` — XcodeGen spec. `Gwydion.xcodeproj/` is generated and git-ignored; run `xcodegen generate`.
+- `project.yml` — XcodeGen spec. `Gwydion.xcodeproj/` is generated and git-ignored; run `xcodegen generate`. `Config/Gwydion.xcconfig` holds app-target signing defaults (release overrides go in the git-ignored `Config/Signing.local.xcconfig`).
 - `Tests/UITests/` — XCUITest smoke test of the critical path (demo → edition → read/skip → completion → sources → search).
 - `site/` — static website for `gwydion.app` (landing, privacy, support, Bluesky OAuth client metadata) with Cloudflare Workers static-assets config; deployed by the owner.
 - `docs/adr/` — Architecture decision records. `scripts/` — repository checks and `compose_icon.swift` (builds the app icon from the owner-supplied mark `assets/icon-mark.png`).
@@ -53,7 +53,8 @@ Configured in [`.agents/engineering.json`](.agents/engineering.json). Requires X
 - **Full check:** `./.agents/bin/eng verify --profile full` — fast commands + `xcodegen generate` + `eng apple test --platform ios` and `--platform ipados` (UI smoke test on simulators) + security scanners
 - **Targeted test:** `swift test --filter <SuiteOrTestName>`; one Xcode test: `xcodebuild test -project Gwydion.xcodeproj -scheme Gwydion -destination '<sim>' -only-testing:GwydionUITests/GwydionSmokeUITests`
 - **Format/lint:** `TBD` (no SwiftFormat/SwiftLint configured; adding one is a dependency decision)
-- **Build/package:** `xcodebuild build -project Gwydion.xcodeproj -scheme Gwydion -destination 'generic/platform=iOS Simulator'`; signed archives `TBD` (no team/signing configured)
+- **Build/package:** `xcodebuild build -project Gwydion.xcodeproj -scheme Gwydion -destination 'generic/platform=iOS Simulator'`
+- **Release (TestFlight):** `scripts/release.sh` (archive, export, validate) and `scripts/release.sh --upload` (owner-approved, clean `origin/main` only); see [`docs/release.md`](docs/release.md)
 - **Security:** `./.agents/bin/eng security`
 - **CI:** `.github/workflows/agent-verify.yml` on Ubuntu runs only the architecture check and security scanners. By owner decision, Apple builds and all tests run locally (`eng verify --profile full` before pushing; the pre-push hook enforces the fast profile). CI passing is not evidence that the app builds.
 
@@ -73,7 +74,7 @@ All invariants below derive from [`GWYDION.md`](GWYDION.md) §§1, 3, 6–11, 16
 
 ## Public compatibility
 
-- **Supported API/ABI/schema window:** `TBD` (pre-v1). SQLite schema is at migration v1 and has not shipped; `gwydion-bookmarks/v1` JSON export and OPML export exist but carry no compatibility promise until v1.
+- **Supported API/ABI/schema window:** `TBD` (pre-v1). SQLite schema is at migration v5 and has not shipped; `gwydion-bookmarks/v1` JSON export, OPML export, the `gwydion-filter-rules/v1` rule-set format and the stored filter-reason codes (`SmartFilterReason`) exist but carry no compatibility promise until v1.
 - **Bundle identifier:** `app.gwydion.Gwydion` (confirmed; reverse of the owner's `gwydion.app` domain). Changing it after any TestFlight build is a breaking change.
 - Once released, SQLite migrations must be tested from every supported prior release, and `FeedConnector` contracts plus OPML/JSON/Markdown export schemas are treated as versioned public contracts ([`GWYDION.md`](GWYDION.md) §§4, 7, 8).
 - Use the `contract-guardian` skill for breaking changes.
@@ -83,7 +84,7 @@ All invariants below derive from [`GWYDION.md`](GWYDION.md) §§1, 3, 6–11, 16
 - **Required test matrix (platforms, runtimes):** `TBD` (confirm minimum OS versions and simulator/device matrix; WebView login/session flows require physical-device verification — [`GWYDION.md`](GWYDION.md) §§9, 14).
 - **Performance budgets:** first measured baseline (Mac, not device) in [`docs/performance/baseline-2026-12-11.md`](docs/performance/baseline-2026-12-11.md); re-run with `scripts/perf_baseline.sh` after storage, search or parser changes. On-device budgets remain `TBD` until measured on a reference iPhone. Proposed targets in [`GWYDION.md`](GWYDION.md) §13 (not yet measured baselines): cold launch to cached content `<= 1.5s` p95 on reference supported phone; cached scrolling near display refresh rate with no sustained main-thread stalls; search first page `<= 200ms` p95 on 50k-item fixture; 500-item parsing off main thread; configurable media cache budget (default 500MB); no forced inference in Low Power Mode.
 - **Local intelligence quality gate:** Proposed `>= 90%` precision for high-confidence automatic collapse on held-out supported-language test sets, otherwise default to labeling ([`GWYDION.md`](GWYDION.md) §10). Make no accuracy claims until measured.
-- **Accessibility, localization, and design system** ([`GWYDION.md`](GWYDION.md) §§4, 5, 13): Every screen must cover loading, cached/offline, empty, stale, permission denied, auth expired, rate limited, partial success, failure, and retry states. Require VoiceOver labels, Dynamic Type (up to largest supported size), Reduce Motion, >=44pt touch targets, iPad keyboard focus/navigation, and verified contrast with no color-only states. Externalize all strings (initial English/Danish, RTL-ready). Proposed palette in `GWYDION.md` §5 is pending owner confirmation and contrast verification.
+- **Accessibility, localization, and design system** ([`GWYDION.md`](GWYDION.md) §§4, 5, 13): Every screen must cover loading, cached/offline, empty, stale, permission denied, auth expired, rate limited, partial success, failure, and retry states. Require VoiceOver labels, Dynamic Type (up to largest supported size), Reduce Motion, >=44pt touch targets, iPad keyboard focus/navigation, and verified contrast with no color-only states. Externalize all strings (initial English/Danish, RTL-ready). Graphite and glass direction and palette in `GWYDION.md` §5 (owner decision 2026-12-12); every text pair is unit-tested for WCAG AA in both appearances. Shared surfaces and buttons live in `GwydionDesignSystem` (`Glass.swift`): use `gwydionBackdrop()`, `glassRows()`/`GlassRowBackground`, `glassCard()` and `gwydionPrimaryButton()`/`gwydionSecondaryButton()` rather than ad-hoc colours.
 
 ## Security constraints
 
@@ -97,7 +98,8 @@ All invariants below derive from [`GWYDION.md`](GWYDION.md) §§1, 3, 6–11, 16
 
 ## Release and operations
 
-- **Release channels, target formats, signing, and approvers:** `TBD` (TestFlight release candidates and App Store submission planned in [`GWYDION.md`](GWYDION.md) §§14–15; signing credentials live in protected CI secrets only; owner/approver list `TBD`).
+- **Release channels, target formats, signing, and approvers:** TestFlight (internal group) via [`scripts/release.sh`](scripts/release.sh) and [`docs/release.md`](docs/release.md); App Store submission later ([`GWYDION.md`](GWYDION.md) §§14–15). The owner approves every upload. By owner decision (2026-12-12), builds are signed locally on the owner's Mac. The distribution key, App Store Connect API key and signing keychain password live in the macOS Keychain, never in the repo or CI.
+- **Build numbers:** `CFBundleVersion` is the UTC release time `YYYYMMDD.HHMM`, set by the release script; `MARKETING_VERSION` in `project.yml` changes only in a reviewed commit.
 - **Deployment, migration, backup, and rollback:** `TBD` (local-first client with forward-versioned transactional SQLite migrations; any optional sync requires a dedicated ADR covering conflict resolution, encryption, and retention before implementation — [`GWYDION.md`](GWYDION.md) §17).
 
 ## Change conventions

@@ -9,6 +9,8 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     MARKETING_VERSION: "0.1.0"
+    # Local/dev builds are "1". scripts/release.sh stamps uploads with the UTC time as
+    # YYYYMMDD.HHMM (always increasing; see docs/release.md).
     CURRENT_PROJECT_VERSION: "1"
 packages:
   GwydionKit:
@@ -35,8 +37,14 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
-        CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Signing comes from the app-target-only Config/Gwydion.xcconfig (+ the optional, git-ignored
+        # Signing.local.xcconfig); Swift package targets reject provisioning profiles. XcodeGen's preset
+        # sets CODE_SIGN_IDENTITY on the target, which would win over the xcconfig, so route it through.
+        CODE_SIGN_IDENTITY: $(GWYDION_CODE_SIGN_IDENTITY)
+    configFiles:
+      Debug: Config/Gwydion.xcconfig
+      Release: Config/Gwydion.xcconfig
   GwydionUITests:
     type: bundle.ui-testing
     platform: iOS

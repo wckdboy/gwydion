@@ -2,7 +2,7 @@ import Foundation
 import GwydionCore
 import GwydionNetworking
 
-/// Server software families Gwydion knows by their NodeInfo `software.name` (ADR-0003).
+/// Server software families Gwydion knows by their NodeInfo `software.name` (ADR-0004).
 public enum FediverseSoftware: String, Sendable, Codable, CaseIterable, Hashable {
     case mastodon
     case gotosocial
@@ -15,7 +15,7 @@ public enum FediverseSoftware: String, Sendable, Codable, CaseIterable, Hashable
 }
 
 /// Whether a server's own documentation states compatibility with the Mastodon client API calls
-/// `MastodonClient` makes (ADR-0003).
+/// `MastodonClient` makes (ADR-0004).
 public enum MastodonAPICompatibility: Sendable, Equatable, Hashable {
     /// Documented. `scopes` is the narrowest read scope set those docs support.
     case documented(scopes: String)

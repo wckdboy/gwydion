@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#E4E6DD" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#151719" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F3F5F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#25282E" media="(prefers-color-scheme: dark)">
   <title>Support · Gwydion</title>
-  <meta name="description" content="Help with Gwydion: adding feeds, OPML import and export, finite editions, why images are not shown, deleting your data, and how to get in touch.">
+  <meta name="description" content="Help with Gwydion: adding feeds, OPML import and export, finite editions, how images are loaded, deleting your data, and how to get in touch.">
   <link rel="canonical" href="https://gwydion.app/support/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Gwydion">
@@ -68,10 +68,11 @@
             <p>You mark each item read, skipped or saved, and you can undo. When every item is handled, Gwydion shows “You’re caught up with this edition.” That means this edition is done, not that everything everywhere has been read. Starting another edition is always your choice.</p>
           </div>
 
-          <h3 id="images">Why aren’t images shown in articles?</h3>
+          <h3 id="images">How does Gwydion load images, and how do I turn them off?</h3>
           <div class="answer">
             <p>Loading an image from a website tells that website, and often an advertising or analytics company, that you opened the article, along with your IP address. Many newsletters and feeds include invisible “tracking pixels” for exactly this reason.</p>
-            <p>To protect your privacy, the reader does not load remote images or media, and tells you when an article had some. Use <strong>Open original</strong> to see the full page with its images in your browser.</p>
+            <p>Gwydion downloads an image only when it shows it, sends no cookies or referrer with the request, never loads images from insecure (<code>http</code>) addresses, and skips images that look like tracking pixels: tiny images and images from well-known tracking and statistics services. It does not download images over a connection that has Low Data Mode on.</p>
+            <p>If you would rather no image host ever sees a request from you, turn off <strong>Load images</strong> in Settings. Images already saved on your device may still be shown; nothing new is downloaded. Use <strong>Open original</strong> to see the full page in your browser.</p>
           </div>
 
           <h3 id="partial">Why do some articles only show a summary?</h3>

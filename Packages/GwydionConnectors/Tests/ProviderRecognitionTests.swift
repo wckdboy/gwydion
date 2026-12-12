@@ -3,7 +3,7 @@ import Testing
 import GwydionCore
 @testable import GwydionConnectors
 
-// Issue #18: offline recognition of provider input (ADR-0003). Synthetic names only.
+// Issue #18: offline recognition of provider input (ADR-0004). Synthetic names only.
 
 private func steps(_ input: String) -> [ResolutionStep]? {
     if case let .plan(plan) = ProviderRecognizer.recognize(input) { return plan.steps }

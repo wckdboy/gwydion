@@ -38,30 +38,33 @@ struct WCAGContrastTests {
 
     static let textPairs: [Pair] = [
         Pair(name: "light ink/canvas", foreground: GwydionPaletteHex.lightInk, background: GwydionPaletteHex.lightCanvas),
-        Pair(name: "light muted/canvas", foreground: GwydionPaletteHex.lightMuted, background: GwydionPaletteHex.lightCanvas),
-        Pair(name: "light accent/canvas", foreground: GwydionPaletteHex.lightAccent, background: GwydionPaletteHex.lightCanvas),
-        Pair(name: "dark ink/canvas", foreground: GwydionPaletteHex.darkInk, background: GwydionPaletteHex.darkCanvas),
-        Pair(name: "dark muted/canvas", foreground: GwydionPaletteHex.darkMuted, background: GwydionPaletteHex.darkCanvas),
-        Pair(name: "dark accent/canvas", foreground: GwydionPaletteHex.darkAccent, background: GwydionPaletteHex.darkCanvas),
-        // Raised surfaces (cards) carry the same text roles.
+        Pair(name: "light ink/canvasTop", foreground: GwydionPaletteHex.lightInk, background: GwydionPaletteHex.lightCanvasTop),
         Pair(name: "light ink/raised", foreground: GwydionPaletteHex.lightInk, background: GwydionPaletteHex.lightRaised),
+        Pair(name: "light muted/canvas", foreground: GwydionPaletteHex.lightMuted, background: GwydionPaletteHex.lightCanvas),
+        Pair(name: "light muted/canvasTop", foreground: GwydionPaletteHex.lightMuted, background: GwydionPaletteHex.lightCanvasTop),
         Pair(name: "light muted/raised", foreground: GwydionPaletteHex.lightMuted, background: GwydionPaletteHex.lightRaised),
+        Pair(name: "light accent/canvas", foreground: GwydionPaletteHex.lightAccent, background: GwydionPaletteHex.lightCanvas),
+        Pair(name: "light accent/canvasTop", foreground: GwydionPaletteHex.lightAccent, background: GwydionPaletteHex.lightCanvasTop),
         Pair(name: "light accent/raised", foreground: GwydionPaletteHex.lightAccent, background: GwydionPaletteHex.lightRaised),
+        // Text and glyphs on accent fills (selected rows, prominent buttons).
+        Pair(name: "light canvas/accent", foreground: GwydionPaletteHex.lightCanvas, background: GwydionPaletteHex.lightAccent),
+        Pair(name: "dark ink/canvas", foreground: GwydionPaletteHex.darkInk, background: GwydionPaletteHex.darkCanvas),
+        Pair(name: "dark ink/canvasTop", foreground: GwydionPaletteHex.darkInk, background: GwydionPaletteHex.darkCanvasTop),
         Pair(name: "dark ink/raised", foreground: GwydionPaletteHex.darkInk, background: GwydionPaletteHex.darkRaised),
+        Pair(name: "dark muted/canvas", foreground: GwydionPaletteHex.darkMuted, background: GwydionPaletteHex.darkCanvas),
+        Pair(name: "dark muted/canvasTop", foreground: GwydionPaletteHex.darkMuted, background: GwydionPaletteHex.darkCanvasTop),
         Pair(name: "dark muted/raised", foreground: GwydionPaletteHex.darkMuted, background: GwydionPaletteHex.darkRaised),
+        Pair(name: "dark accent/canvas", foreground: GwydionPaletteHex.darkAccent, background: GwydionPaletteHex.darkCanvas),
+        Pair(name: "dark accent/canvasTop", foreground: GwydionPaletteHex.darkAccent, background: GwydionPaletteHex.darkCanvasTop),
         Pair(name: "dark accent/raised", foreground: GwydionPaletteHex.darkAccent, background: GwydionPaletteHex.darkRaised),
+        // Text and glyphs on accent fills (selected rows, prominent buttons).
+        Pair(name: "dark canvas/accent", foreground: GwydionPaletteHex.darkCanvas, background: GwydionPaletteHex.darkAccent),
     ]
 
     @Test("Every palette text pair meets WCAG AA 4.5:1", arguments: textPairs)
     func paletteMeetsAA(_ pair: Pair) throws {
         let ratio = try #require(WCAGContrast.contrastRatio(hexA: pair.foreground, hexB: pair.background))
         #expect(ratio >= 4.5, "\(pair.testDescription) is \(ratio):1")
-    }
-
-    @Test("The originally proposed light muted #606968 is documented as failing AA")
-    func documentsRejectedMuted() throws {
-        let ratio = try #require(WCAGContrast.contrastRatio(hexA: "#606968", hexB: GwydionPaletteHex.lightCanvas))
-        #expect(ratio < 4.5)
     }
 }
 

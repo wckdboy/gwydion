@@ -152,7 +152,9 @@ public enum RedirectPlanner {
             body: body,
             timeoutInterval: request.timeoutInterval,
             maxResponseBytes: request.maxResponseBytes,
-            validatesStatus: request.validatesStatus
+            validatesStatus: request.validatesStatus,
+            networkAccess: request.networkAccess,
+            requiredContentTypePrefix: request.requiredContentTypePrefix
         )
     }
 

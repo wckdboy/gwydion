@@ -2,7 +2,7 @@ import Foundation
 import GwydionCore
 
 /// The platform a source comes from, for display only (badges, "how to add" hints). Derived from the
-/// stored feed URL and provider, so it needs no schema change (ADR-0003). `rawValue` is a stable
+/// stored feed URL and provider, so it needs no schema change (ADR-0004). `rawValue` is a stable
 /// identifier the UI may map to its own symbols and colours; this layer carries neither.
 public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
     /// Any website, blog or podcast feed (RSS 2.0, Atom 1.0, JSON Feed) with no more specific platform.
@@ -17,7 +17,7 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
     case hackerNews
     case bluesky
     case mastodon
-    /// Only recognised so existing sources can be labelled; Reddit ended RSS support (ADR-0003).
+    /// Only recognised so existing sources can be labelled; Reddit ended RSS support (ADR-0004).
     case reddit
 
     public var displayName: String {
@@ -87,7 +87,7 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         if host == "news.ycombinator.com" { return .hackerNews }
         if bare == "bsky.app" { return .bluesky }
 
-        // Host-agnostic paths of self-hosted software (documented feed paths, ADR-0003).
+        // Host-agnostic paths of self-hosted software (documented feed paths, ADR-0004).
         if path.hasPrefix("/feeds/c/") || path.hasPrefix("/feeds/u/") { return .lemmy }
         if path.hasPrefix("/feeds/videos.") || path.hasPrefix("/feeds/podcast/videos.") { return .peertube }
         // Mastodon profile feeds (`/@name.rss`), as advertised by Mastodon profile pages.
@@ -98,7 +98,7 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
 }
 
 extension Source {
-    /// Display platform of this source (ADR-0003).
+    /// Display platform of this source (ADR-0004).
     public var platform: SourcePlatform {
         SourcePlatform.identify(feedURL: feedURL, provider: provider)
     }

@@ -261,6 +261,28 @@ struct BlueskyTimelineTests {
         #expect(items.allSatisfy { $0.title.isEmpty && !$0.isLikelyPartial })
     }
 
+    @Test func setsRepostAndReplyFlagsFromStructuredData() throws {
+        // app.bsky.feed.post `reply` (#replyRef: root/parent strong refs) is the authoritative reply
+        // signal; the feed view's hydrated `reply` is also honoured.
+        let replyRecord = post("p6", text: "Agreed").replacingOccurrences(
+            of: #""langs":["en"]}"#,
+            with: #""langs":["en"],"reply":{"root":{"uri":"at://did:plc:carol/app.bsky.feed.post/r","cid":"c1"},"parent":{"uri":"at://did:plc:carol/app.bsky.feed.post/r","cid":"c1"}}}"#
+        )
+        let json = """
+        {"cursor":"c1","feed":[
+          {"post":\(post("p5", text: "Plain"))},
+          {"post":\(replyRecord)},
+          {"post":\(post("p7", text: "View only")),"reply":{"parent":{"author":{"did":"did:plc:carol","handle":"carol.example.com"}},"root":{}}},
+          {"post":\(replyRecord),"reason":{"$type":"app.bsky.feed.defs#reasonRepost","by":{"did":"did:plc:bob","handle":"bob.example.com"},"indexedAt":"2026-12-10T09:00:00.000Z"}}
+        ]}
+        """
+        let page = try JSONDecoder().decode(BlueskyTimelineResponse.self, from: Data(json.utf8))
+        let items = page.feed.compactMap { BlueskyMapper.item(from: $0, sourceID: "s", ingestedAt: .now) }
+        #expect(items.map(\.isReply) == [false, true, true, true])
+        #expect(items.map(\.isRepost) == [false, false, false, true])
+        #expect(items[1].attribution == nil, "a record-only reply has no hydrated parent author to name")
+    }
+
     @Test func firstSyncReadsOnePageAndKeepsStartCursor() async throws {
         let page = #"{"cursor":"c2","startCursor":"s1","feed":[{"post":\#(post("p1", text: "One"))}]}"#
         let http = FakeAtproto(timelinePages: [page])

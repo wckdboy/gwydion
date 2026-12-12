@@ -2,7 +2,8 @@ import XCTest
 
 /// Critical-path smoke test: demo onboarding → begin edition → read an item → skip the rest →
 /// completion. Runs against an in-memory store (`--uitesting`) and synthetic demo feeds; no network.
-/// Set `GWYDION_SCREENSHOT_DIR` (via `TEST_RUNNER_GWYDION_SCREENSHOT_DIR`) to save screenshots.
+/// Set `GWYDION_SCREENSHOT_DIR` (via `TEST_RUNNER_GWYDION_SCREENSHOT_DIR`) to save screenshots, and
+/// `GWYDION_APPEARANCE` (`dark`, `light`, `system`) to pick the app appearance (default: the app's, dark).
 final class GwydionSmokeUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -13,7 +14,7 @@ final class GwydionSmokeUITests: XCTestCase {
     @MainActor
     func testDemoEditionCanBeFinished() throws {
         app = XCUIApplication()
-        app.launchArguments = ["--uitesting"]
+        app.launchArguments = launchArguments
         app.launch()
 
         let demo = app.buttons["Explore with demo feeds"]
@@ -64,10 +65,13 @@ final class GwydionSmokeUITests: XCTestCase {
             let row = entries.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
             // Scroll until the whole row sits above the floating tab bar (iPhone) so the swipe
             // gesture lands on the row rather than on bar chrome.
-            let safeBottom = app.windows.firstMatch.frame.maxY - 160
+            let barAllowance: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 160 : 24
+            let safeBottom = app.windows.firstMatch.frame.maxY - barAllowance
             var attempts = 0
             while !(row.exists && row.isHittable && row.frame.maxY < safeBottom) && attempts < 6 {
-                app.swipeUp(velocity: .slow)
+                // Scroll the edition list itself: on iPad the screen's centre is the reader column.
+                let list = app.collectionViews.containing(.any, identifier: "edition-entry").firstMatch
+                (list.exists ? list : app).swipeUp(velocity: .slow)
                 attempts += 1
             }
             XCTAssertTrue(row.isHittable, "Row not reachable: \(title)")
@@ -119,7 +123,7 @@ final class GwydionSmokeUITests: XCTestCase {
     @MainActor
     func testConnectMastodonRejectsPrivateServerLocally() throws {
         app = XCUIApplication()
-        app.launchArguments = ["--uitesting"]
+        app.launchArguments = launchArguments
         app.launch()
 
         let demo = app.buttons["Explore with demo feeds"]
@@ -146,6 +150,15 @@ final class GwydionSmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Systems & Compilers Dispatch (Demo)"].waitForExistence(timeout: 5))
     }
 
+    /// `--uitesting` plus an optional appearance override (UserDefaults argument domain).
+    private var launchArguments: [String] {
+        var arguments = ["--uitesting"]
+        if let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"], !appearance.isEmpty {
+            arguments += ["-app.appearance", appearance]
+        }
+        return arguments
+    }
+
     /// The tab-bar button, not a same-named control elsewhere (the reader's "Saved" state, say).
     @MainActor
     private func tab(_ name: String) -> XCUIElement {
@@ -167,7 +180,8 @@ final class GwydionSmokeUITests: XCTestCase {
         add(attachment)
         if let dir = ProcessInfo.processInfo.environment["GWYDION_SCREENSHOT_DIR"], !dir.isEmpty {
             let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
-            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(name).png")
+            let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"] ?? "default"
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(appearance)-\(name).png")
             try? shot.pngRepresentation.write(to: url)
         }
     }

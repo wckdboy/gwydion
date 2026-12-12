@@ -1,32 +1,39 @@
 /*
  * Gwydion website — shared stylesheet.
- * Editorial-instrument direction (GWYDION.md §5). System fonts only; no third-party requests.
+ * Graphite and glass, matching the app icon (GWYDION.md §5, owner direction 2026-12-12): top-lit graphite
+ * backdrop, frosted surfaces with a lit edge, silver-glass accent. Dark is the default; light follows
+ * prefers-color-scheme. System fonts only; no third-party requests.
  *
- * Contrast (WCAG 2.x, computed):
- *   Light  ink #151719 on canvas #E4E6DD ............ 14.26:1
- *          muted #555E5D on canvas ................... 5.30:1
- *          muted on raised #EEF0E9 ................... 5.81:1
- *          accent #29463C on canvas .................. 8.19:1  (links, focus ring)
- *          canvas on accent (primary button) ......... 8.19:1
- *   Dark   text #E4E6DD on canvas #151719 ........... 14.26:1
- *          text on raised #222829 ................... 11.87:1
- *          muted #A5AEAC on canvas / raised ..... 7.92 / 6.59:1
- *          accent #A1B3A3 on canvas / raised .... 8.12 / 6.76:1
- *          canvas on accent (primary button) ......... 8.12:1
- * Separator lines are decorative and carry no meaning on their own.
+ * Contrast (WCAG 2.x, computed; same values as GwydionPaletteHex, unit-tested in the app):
+ *   Dark   ink #E9EDF2 on canvas #101216 / top #25282E / raised #1C1F25 ... 15.94 / 12.56 / 14.04:1
+ *          muted #9AA3AF on canvas / top / raised ..................... 7.35 / 5.79 / 6.47:1
+ *          accent #B4C2D4 on canvas / top / raised .................... 10.36 / 8.17 / 9.13:1
+ *          canvas on accent (primary button) ........................... 10.36:1
+ *   Light  ink #111317 on canvas #E6E9ED / top #F3F5F7 / raised #F4F6F8 ... 15.27 / 17.01 / 17.16:1
+ *          muted #4D5562 on canvas / top / raised ..................... 6.18 / 6.88 / 6.94:1
+ *          accent #33455B on canvas / top / raised .................... 8.05 / 8.97 / 9.05:1
+ *          canvas on accent (primary button) ........................... 8.05:1
+ * Frosted surfaces blend between raised and the backdrop, so text on them stays within these bounds.
+ * Separator lines and glass edges are decorative and carry no meaning on their own.
  */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark light;
 
-  --canvas: #E4E6DD;
-  --raised: #EEF0E9;
-  --ink: #151719;
-  --muted: #555E5D;
-  --line: #D8DCD7;
-  --line-strong: #555E5D;
-  --accent: #29463C;
-  --on-accent: #E4E6DD;
+  --canvas: #101216;
+  --canvas-top: #25282E;
+  --raised: #1C1F25;
+  --ink: #E9EDF2;
+  --muted: #9AA3AF;
+  --line: #2E333B;
+  --line-strong: #9AA3AF;
+  --accent: #B4C2D4;
+  --on-accent: #101216;
+  --glass-fill: rgba(28, 31, 37, 0.62);
+  --glass-sheen: rgba(44, 48, 56, 0.62);
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-edge-low: rgba(255, 255, 255, 0.03);
+  --glow: rgba(180, 194, 212, 0.12);
 
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-serif: ui-serif, "New York", "Iowan Old Style", "Apple Garamond", Georgia, "Times New Roman", serif;
@@ -41,21 +48,28 @@
   --space-7: 3rem;
   --space-8: 4.5rem;
 
+  --radius-card: 22px;
   --measure: 40rem;
   --wide: 66rem;
   --gutter: clamp(1rem, 4vw, 2rem);
 }
 
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
-    --canvas: #151719;
-    --raised: #222829;
-    --ink: #E4E6DD;
-    --muted: #A5AEAC;
-    --line: #343B3C;
-    --line-strong: #A5AEAC;
-    --accent: #A1B3A3;
-    --on-accent: #151719;
+    --canvas: #E6E9ED;
+    --canvas-top: #F3F5F7;
+    --raised: #F4F6F8;
+    --ink: #111317;
+    --muted: #4D5562;
+    --line: #D2D7DE;
+    --line-strong: #4D5562;
+    --accent: #33455B;
+    --on-accent: #E6E9ED;
+    --glass-fill: rgba(255, 255, 255, 0.55);
+    --glass-sheen: rgba(255, 255, 255, 0.78);
+    --glass-edge: rgba(255, 255, 255, 0.95);
+    --glass-edge-low: rgba(11, 13, 16, 0.08);
+    --glow: rgba(51, 69, 91, 0.10);
   }
 }
 
@@ -702,5 +716,81 @@ main:focus {
   .tag,
   .edition {
     border-color: CanvasText;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Graphite and glass layer
+ * ------------------------------------------------------------------------------------------- */
+
+body {
+  background:
+    radial-gradient(60rem 34rem at 50% -6rem, var(--glow), transparent 70%),
+    linear-gradient(180deg, var(--canvas-top) 0, var(--canvas) 38rem) var(--canvas);
+  background-attachment: fixed;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 1px solid var(--glass-edge-low);
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+
+.edition,
+.card {
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, var(--glass-sheen), var(--glass-fill));
+  border: 1px solid var(--glass-edge-low);
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 18px 40px -24px rgba(0, 0, 0, 0.55);
+}
+
+.button {
+  border-radius: 999px;
+  border: 1px solid var(--glass-edge-low);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+}
+
+.button-secondary {
+  background: linear-gradient(180deg, var(--glass-sheen), var(--glass-fill));
+  color: var(--ink);
+}
+
+.status {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--glass-edge-low);
+  background: linear-gradient(180deg, var(--glass-sheen), var(--glass-fill));
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+  padding-inline: var(--space-4);
+}
+
+.brand img {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--glass-edge-low);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .site-header {
+    background: var(--raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .edition,
+  .card,
+  .status,
+  .button-secondary {
+    background: var(--raised);
+  }
+}
+
+@media (forced-colors: active) {
+  .edition,
+  .card,
+  .status,
+  .button {
+    border: 1px solid CanvasText;
   }
 }

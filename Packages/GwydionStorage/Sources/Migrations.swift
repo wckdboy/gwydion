@@ -182,6 +182,38 @@ public enum GwydionMigrations {
             END;
             """
         ),
+        SchemaMigration(
+            version: 4,
+            name: "attachment_image_metadata",
+            // Issue #16: image attachments carry a preview URL and declared dimensions, and keep
+            // source order (`position`) so the first image is a stable lead image. Existing rows keep
+            // NULL metadata and position 0 (their rowid order is the old insertion order).
+            sql: """
+            ALTER TABLE attachments ADD COLUMN preview_url TEXT;
+            ALTER TABLE attachments ADD COLUMN width INTEGER;
+            ALTER TABLE attachments ADD COLUMN height INTEGER;
+            ALTER TABLE attachments ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+            """
+        ),
+        SchemaMigration(
+            version: 5,
+            name: "item_repost_reply_flags_and_entry_filter_action",
+            // Smart filters (issue #17): structured repost/reply signals from the connectors, and the
+            // action of the rule behind an entry's filter reason (label vs collapse vs Filtered).
+            // Existing rows are backfilled from the connector-written attribution text, the only
+            // signal stored before this version; Mastodon replies are picked up on the next refresh.
+            sql: """
+            ALTER TABLE items ADD COLUMN is_repost INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE items ADD COLUMN is_reply INTEGER NOT NULL DEFAULT 0;
+            UPDATE items SET is_repost = 1
+                WHERE attribution LIKE 'Boosted by %' OR attribution LIKE 'Reposted by %';
+            UPDATE items SET is_reply = 1 WHERE attribution LIKE 'Reply to @%';
+
+            ALTER TABLE edition_entries ADD COLUMN filter_action TEXT;
+            UPDATE edition_entries SET filter_action = 'moveToFiltered'
+                WHERE is_filtered = 1 AND filter_explanation IS NOT NULL;
+            """
+        ),
     ]
 
     public static func apply(to database: SQLiteDatabase, migrations: [SchemaMigration] = all) async throws {

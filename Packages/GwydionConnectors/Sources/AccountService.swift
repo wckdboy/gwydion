@@ -84,7 +84,7 @@ public actor AccountService {
         return account
     }
 
-    /// Starts sign-in to a Mastodon or Mastodon-API-compatible server (ADR-0002, ADR-0003).
+    /// Starts sign-in to a Mastodon or Mastodon-API-compatible server (ADR-0002, ADR-0004).
     public func beginMastodonLogin(serverInput: String) async throws -> PendingMastodonLogin {
         let server = try MastodonClient.serverURL(from: serverInput)
         // NodeInfo is optional: a server that does not publish it is signed in to as Mastodon.

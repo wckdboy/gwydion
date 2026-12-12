@@ -130,7 +130,8 @@ private struct ReadableColumn: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .contentMargins(.horizontal, max(0, (width - GwydionSpacing.readableWidth) / 2), for: .scrollContent)
+            // At least the phone margin, so inset sections keep their rounded glass edges on iPhone.
+            .contentMargins(.horizontal, max(GwydionSpacing.m, (width - GwydionSpacing.readableWidth) / 2), for: .scrollContent)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }

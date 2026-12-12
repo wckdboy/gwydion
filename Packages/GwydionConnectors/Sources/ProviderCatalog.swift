@@ -1,7 +1,7 @@
 import Foundation
 import GwydionCore
 
-/// How a platform's feed is found. Every method uses only what the platform documents (ADR-0003).
+/// How a platform's feed is found. Every method uses only what the platform documents (ADR-0004).
 public enum ProviderMethod: String, Sendable, Codable, Hashable {
     /// The platform documents a feed URL pattern; the feed URL is built offline.
     case documentedFeedURL
@@ -22,7 +22,7 @@ public struct ProviderRecipe: Sendable, Identifiable, Equatable, Hashable {
     public let exampleInputs: [String]
     /// True when an account sign-in is also offered (home timeline through `AccountService`).
     public let supportsSignIn: Bool
-    /// Official documentation the recipe is based on (ADR-0003 records the quotes and dates).
+    /// Official documentation the recipe is based on (ADR-0004 records the quotes and dates).
     public let documentation: [URL]
     /// ISO date the documentation was last checked.
     public let verifiedOn: String
@@ -79,7 +79,7 @@ public enum ProviderCatalog {
         ]),
     ]
 
-    /// Asked for but not offered (ADR-0003). Closed platforms are excluded by charter, not listed here.
+    /// Asked for but not offered (ADR-0004). Closed platforms are excluded by charter, not listed here.
     public static var excluded: [ExcludedProvider] {
         [
             ExcludedProvider(id: "reddit", name: "Reddit", reason: SourcePlatform.reddit.addHint),

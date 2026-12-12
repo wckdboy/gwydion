@@ -354,15 +354,36 @@ struct BlueskyLabel: Decodable { let val: String }
 struct BlueskyFeedViewPost: Decodable {
     struct Post: Decodable {
         struct Record: Decodable {
+            /// `app.bsky.feed.post#replyRef`: strong refs to the thread root and the direct parent.
+            struct ReplyRef: Decodable {
+                struct StrongRef: Decodable { let uri: String? }
+                let root: StrongRef?
+                let parent: StrongRef?
+            }
             let text: String?
             let createdAt: String?
             let langs: [String]?
+            let reply: ReplyRef?
         }
+        /// `app.bsky.embed.images#view`, or `app.bsky.embed.recordWithMedia#view` whose `media` is one.
         struct Embed: Decodable {
-            struct Image: Decodable { let fullsize: String?; let alt: String? }
+            struct AspectRatio: Decodable { let width: Int?; let height: Int? }
+            struct Image: Decodable { let thumb: String?; let fullsize: String?; let alt: String?; let aspectRatio: AspectRatio? }
+            struct Media: Decodable {
+                let type: String?
+                let images: [Image]?
+                enum CodingKeys: String, CodingKey { case type = "$type", images }
+            }
             let type: String?
             let images: [Image]?
-            enum CodingKeys: String, CodingKey { case type = "$type", images }
+            let media: Media?
+            enum CodingKeys: String, CodingKey { case type = "$type", images, media }
+
+            var allImages: [Image] {
+                if let images { return images }
+                if media?.type?.hasPrefix("app.bsky.embed.images") == true { return media?.images ?? [] }
+                return []
+            }
         }
         let uri: String
         let author: BlueskyProfile
@@ -414,17 +435,23 @@ public enum BlueskyMapper {
             attribution = "Reply to @\(parent.handle)"
         }
         let moderation = labels.filter { !$0.hasPrefix("!") }
-        let images = post.embed?.images ?? []
+        let images = post.embed?.allImages ?? []
         let attachments = images.compactMap { image -> Attachment? in
             guard let raw = image.fullsize, let url = URL(string: raw),
                   let safe = try? URLValidator.validateExternalLinkURL(url)
             else { return nil }
+            let thumb = image.thumb.flatMap { URL(string: $0) }.flatMap { ImageReferencePolicy.displayableURL($0) }
+            let alt = image.alt?.trimmingCharacters(in: .whitespacesAndNewlines)
             return Attachment(
                 id: ContentHasher.sha256Hex("\(itemID)::\(safe.absoluteString)"),
                 itemID: itemID,
                 mediaURL: safe,
                 kind: .image,
-                altText: image.alt
+                altText: (alt?.isEmpty ?? true) ? nil : alt,
+                previewURL: thumb == safe ? nil : thumb,
+                // An approximate aspect ratio, not pixels (app.bsky.embed.defs#aspectRatio).
+                width: image.aspectRatio?.width,
+                height: image.aspectRatio?.height
             )
         }
         return FeedItem(
@@ -445,6 +472,9 @@ public enum BlueskyMapper {
             contentWarning: moderation.isEmpty ? (labels.contains("!warn") ? "Content warning" : nil) : "Labeled: \(moderation.joined(separator: ", "))",
             language: post.record.langs?.first,
             attribution: attribution,
+            isRepost: isRepost,
+            // The post record's `reply` ref is authoritative; the feed view's `reply` is a hydrated copy.
+            isReply: post.record.reply != nil || entry.reply != nil,
             attachments: attachments
         )
     }

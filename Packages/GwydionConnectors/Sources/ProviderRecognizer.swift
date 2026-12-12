@@ -36,7 +36,7 @@ public enum ProviderRecognition: Sendable, Equatable {
 }
 
 /// Offline, pure recognition of user input (URL, `@user@server`, `@handle.bsky.social`,
-/// `!community@instance`, `r/name`). Never touches the network (ADR-0003).
+/// `!community@instance`, `r/name`). Never touches the network (ADR-0004).
 public enum ProviderRecognizer {
     static let lemmySort = "Hot"
 
@@ -324,7 +324,7 @@ public enum ProviderRecognizer {
         .unsupported(name: "Reddit", reason: SourcePlatform.reddit.addHint)
     }
 
-    // MARK: Feed URL builders (documented patterns, ADR-0003)
+    // MARK: Feed URL builders (documented patterns, ADR-0004)
 
     /// Documented YouTube channel feed (the push-notification topic URL).
     static func youtubeChannelFeed(_ channelID: String) -> URL? {
