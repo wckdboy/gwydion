@@ -34,9 +34,15 @@ final class GwydionSmokeUITests: XCTestCase {
         )
         snapshot("02-edition")
 
-        // New chrome (#31): the Today badge counts what is left, and the edition strip's Continue opens the
-        // first unread entry (bottom accessory on iPhone, sidebar on iPad).
+        // New chrome (#31): the edition strip's Continue opens the first unread entry (bottom accessory on iPhone,
+        // sidebar on iPad). On iPhone, first open a row directly and come back, so both paths stay covered.
         let strip = app.buttons["edition-accessory"].firstMatch
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            entries.firstMatch.tap()
+            XCTAssertTrue(app.buttons["Mark read"].waitForExistence(timeout: 5), "Tapping a row did not open the reader")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(label("Edition progress: 0 of 6 handled").waitForExistence(timeout: 5))
+        }
         if UIDevice.current.userInterfaceIdiom == .pad {
             toggleSidebar()
             XCTAssertTrue(label("Gwydion").waitForExistence(timeout: 5), "Sidebar header missing")
@@ -123,6 +129,8 @@ final class GwydionSmokeUITests: XCTestCase {
         for _ in 0..<6 where !complete.exists { (editionList.exists ? editionList : app).swipeDown() }
         XCTAssertTrue(complete.waitForExistence(timeout: 10))
         snapshot("04-complete")
+        // A finished edition offers nothing more in the chrome: no strip, no prompt to begin another.
+        XCTAssertFalse(app.buttons["edition-accessory"].exists, "The edition strip must disappear once the edition is complete")
 
         // Saved: the item saved from the reader is listed and opens its notes (split on iPad).
         tab("Saved").tap()

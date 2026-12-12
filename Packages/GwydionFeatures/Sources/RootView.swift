@@ -77,8 +77,9 @@ public struct RootView: View {
                 TodayView(model: model, selectTab: { tab = $0 }, openRequest: $todayOpenRequest)
                     .modifier(TabPlacementProbe(chrome: chrome))
             }
-            // Unhandled items of the frozen edition; no badge without an edition or once it is complete.
-            .badge(model.editionRemaining)
+            // In the iPad sidebar, the unhandled count sits beside Today. No badge on the iPhone tab bar: a red count
+            // reads as a notification, and the edition strip right above it already shows progress (GWYDION.md §4).
+            .badge(chrome.showsSidebar ? model.editionRemaining : 0)
             Tab(LocalizedStringResource("Sources", bundle: .module), systemImage: "dot.radiowaves.up.forward", value: AppTab.sources) {
                 SourcesView(model: model)
                     .modifier(TabPlacementProbe(chrome: chrome))
@@ -102,7 +103,7 @@ public struct RootView: View {
         }
         .tabViewSidebarBottomBar {
             if let state = model.editionChromeState {
-                EditionAccessory(state: state) { continueEdition(state) }
+                EditionAccessory(state: state, inBar: false) { continueEdition(state) }
                     .padding(.vertical, GwydionSpacing.xxs)
                     .glassCard(padding: 0)
                     .padding(.horizontal, GwydionSpacing.s)
@@ -118,15 +119,10 @@ public struct RootView: View {
         #endif
     }
 
-    /// Continue opens the next unread entry in Today; Begin starts an edition and shows it.
+    /// Continue opens the next unread entry in Today.
     private func continueEdition(_ state: EditionChromeState) {
         tab = .today
-        switch state {
-        case .begin:
-            Task { await model.startNewEdition() }
-        case let .progress(_, _, nextItemID):
-            todayOpenRequest = nextItemID
-        }
+        if case let .progress(_, _, nextItemID) = state { todayOpenRequest = nextItemID }
     }
 }
 

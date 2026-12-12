@@ -110,14 +110,18 @@ public struct EditionStripLabel: View {
     private let actionTitle: Text
     private let systemImage: String
     private let compact: Bool
+    private let capsTextSize: Bool
 
+    /// `capsTextSize`: true in a fixed-height bar (the tab bar accessory); false where the strip can grow
+    /// (the iPad sidebar), so text keeps scaling at accessibility sizes.
     public init(
         title: Text,
         detail: Text? = nil,
         progress: (handled: Int, total: Int)? = nil,
         actionTitle: Text,
         systemImage: String,
-        compact: Bool = false
+        compact: Bool = false,
+        capsTextSize: Bool = true
     ) {
         self.title = title
         self.detail = detail
@@ -125,6 +129,7 @@ public struct EditionStripLabel: View {
         self.actionTitle = actionTitle
         self.systemImage = systemImage
         self.compact = compact
+        self.capsTextSize = capsTextSize
     }
 
     public var body: some View {
@@ -151,7 +156,7 @@ public struct EditionStripLabel: View {
         .contentShape(Rectangle())
         // Bars keep a fixed height: text stops growing at the largest non-accessibility size, and the Large
         // Content Viewer (long press) shows the strip enlarged at accessibility sizes instead.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .dynamicTypeSize(capsTextSize ? ...DynamicTypeSize.xxxLarge : ...DynamicTypeSize.accessibility5)
         .accessibilityShowsLargeContentViewer {
             Label { detail ?? title } icon: { Image(systemName: systemImage) }
         }

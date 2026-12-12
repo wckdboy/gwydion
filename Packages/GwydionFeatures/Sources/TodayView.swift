@@ -92,16 +92,12 @@ struct TodayView: View {
             .refreshable { await model.refresh() }
     }
 
-    /// "Saturday 12 December · 9 left": the edition's date (today's before one starts) and what is left in it.
+    /// "Saturday 12 December": the edition's date (today's before one starts), plus "Edition complete" when done.
+    /// The count of what is left lives in the header's progress only, so it is not repeated here.
     private var subtitle: String {
         let date = (model.edition?.edition.createdAt ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
-        guard let edition = model.edition, !model.sources.isEmpty else { return date }
-        let remaining = model.editionRemaining
-        if edition.edition.status == .completed {
-            return date + " · " + String(localized: "Edition complete", bundle: .module)
-        }
-        guard edition.edition.status == .active, remaining > 0 else { return date }
-        return date + " · " + String(localized: "\(remaining) left", bundle: .module)
+        guard let edition = model.edition, !model.sources.isEmpty, edition.edition.status == .completed else { return date }
+        return date + " · " + String(localized: "Edition complete", bundle: .module)
     }
 
     private var usesCards: Bool { model.preferences.editionLayout == .cards }

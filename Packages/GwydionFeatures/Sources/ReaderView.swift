@@ -405,6 +405,9 @@ extension ReaderView {
                         systemImage: "arrow.uturn.backward"
                     )
                 }
+                // Text as well as the glyph: an icon alone cannot say whether the item was read or skipped, and
+                // reads as Back.
+                .labelStyle(.titleAndIcon)
             }
         }
     }

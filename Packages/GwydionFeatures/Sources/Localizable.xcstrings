@@ -3467,18 +3467,6 @@
         }
       }
     },
-    "Begin" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start"
-          }
-        }
-      },
-      "comment" : "Action on the edition strip when no edition is active."
-    },
     "Today's edition" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3515,18 +3503,6 @@
       },
       "comment" : "Accessibility label of the edition strip. Arguments: handled count, total count."
     },
-    "Freezes what has arrived into a finite edition." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Samler det, der er kommet, i en afgrænset udgave."
-          }
-        }
-      },
-      "comment" : "Accessibility hint of the edition strip when no edition is active."
-    },
     "Opens the next unread item." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3550,18 +3526,6 @@
         }
       },
       "comment" : "Today subtitle after the date once every item is handled."
-    },
-    "%lld left" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld tilbage"
-          }
-        }
-      },
-      "comment" : "Today subtitle after the date: unhandled items left in the edition."
     },
     "%lld sources" : {
       "extractionState" : "manual",

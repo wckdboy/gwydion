@@ -5,8 +5,6 @@ import SwiftUI
 /// What the app chrome (tab badge, bottom accessory, sidebar strip) shows for the edition. Derived from the
 /// frozen snapshot only: the chrome never counts items outside the edition, and shows nothing once it is done.
 enum EditionChromeState: Equatable {
-    /// Sources exist but no edition has been started.
-    case begin
     /// An active edition with unhandled items; `nextItemID` is the first unread entry in edition order.
     case progress(handled: Int, total: Int, nextItemID: String)
 }
@@ -20,11 +18,11 @@ extension AppModel {
     }
 
     /// `nil` when there is nothing to offer: still loading, no sources yet (onboarding has its own actions),
-    /// or the edition is complete or empty.
+    /// no active edition, or the edition is complete or empty. Starting an edition is always the user's own move
+    /// on Today, never a prompt in the chrome (GWYDION.md §4: no automatic next feed).
     var editionChromeState: EditionChromeState? {
-        guard phase == .ready, !sources.isEmpty else { return nil }
-        guard let edition else { return .begin }
-        guard edition.edition.status == .active,
+        guard phase == .ready, !sources.isEmpty, let edition,
+              edition.edition.status == .active,
               let next = edition.visibleEntries.first(where: { $0.completionState == .unread }) else { return nil }
         return .progress(handled: edition.handledVisibleCount, total: edition.visibleEntries.count, nextItemID: next.itemID)
     }
@@ -60,9 +58,11 @@ struct TabPlacementProbe: ViewModifier {
 }
 
 /// The edition strip: "Today's edition · 3 of 12" with a thin progress line and Continue, or Begin today's
-/// edition. One button with one VoiceOver label; finite and calm (no streaks, no prompts to keep going).
+/// One button with one VoiceOver label; finite and calm (no streaks, no prompts to keep going).
 struct EditionAccessory: View {
     let state: EditionChromeState
+    /// False in the iPad sidebar, where the strip may grow with Dynamic Type.
+    var inBar = true
     let action: () -> Void
     #if os(iOS)
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
@@ -74,13 +74,6 @@ struct EditionAccessory: View {
     var body: some View {
         Button(action: action) {
             switch state {
-            case .begin:
-                EditionStripLabel(
-                    title: Text("Begin today's edition", bundle: .module),
-                    actionTitle: Text("Begin", bundle: .module),
-                    systemImage: "book.pages",
-                    compact: compact
-                )
             case let .progress(handled, total, _):
                 EditionStripLabel(
                     title: Text("Today's edition", bundle: .module),
@@ -88,7 +81,8 @@ struct EditionAccessory: View {
                     progress: (handled, total),
                     actionTitle: Text("Continue", bundle: .module),
                     systemImage: "book.pages",
-                    compact: compact
+                    compact: compact,
+                    capsTextSize: inBar
                 )
             }
         }
@@ -100,8 +94,6 @@ struct EditionAccessory: View {
 
     private var accessibilityLabel: Text {
         switch state {
-        case .begin:
-            Text("Begin today's edition", bundle: .module)
         case let .progress(handled, total, _):
             Text("Continue today's edition, \(handled) of \(total) handled", bundle: .module)
         }
@@ -109,7 +101,6 @@ struct EditionAccessory: View {
 
     private var accessibilityHint: Text {
         switch state {
-        case .begin: Text("Freezes what has arrived into a finite edition.", bundle: .module)
         case .progress: Text("Opens the next unread item.", bundle: .module)
         }
     }
