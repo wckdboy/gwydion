@@ -3766,13 +3766,13 @@
         }
       }
     },
-    "No source could be reached. Showing what is stored on this device." : {
+    "No source could be refreshed. Showing what is stored on this device." : {
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen kilde kunne nås. Viser det, der er gemt på denne enhed."
+            "value" : "Ingen kilde kunne opdateres. Viser det, der er gemt på denne enhed."
           }
         }
       }

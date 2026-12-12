@@ -28,7 +28,7 @@ struct RefreshFailureNotice: View {
                         .foregroundStyle(GwydionColor.muted)
                 } else {
                     StatusLabel(Text("Could not refresh", bundle: .module), systemImage: "exclamationmark.triangle", tone: .caution)
-                    Text("No source could be reached. Showing what is stored on this device.", bundle: .module)
+                    Text("No source could be refreshed. Showing what is stored on this device.", bundle: .module)
                         .font(.footnote)
                         .foregroundStyle(GwydionColor.muted)
                 }

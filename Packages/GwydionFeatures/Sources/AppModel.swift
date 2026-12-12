@@ -441,7 +441,8 @@ public final class AppModel {
         )
         do {
             try await store.upsertSource(source)
-            _ = await coordinator.refresh(sourceID: id, reason: .initialImport)
+            let result = await coordinator.refresh(sourceID: id, reason: .initialImport)
+            clearRefreshFailureIfReached(result)
             await reload()
         } catch {
             transientError = error.localizedDescription
@@ -524,9 +525,21 @@ public final class AppModel {
 
     private func refreshAccount(_ account: Account) async {
         if let source = try? await store.listSources().first(where: { $0.accountID == account.id }) {
-            _ = await coordinator.refresh(sourceID: source.id, reason: .initialImport)
+            let result = await coordinator.refresh(sourceID: source.id, reason: .initialImport)
+            clearRefreshFailureIfReached(result)
         }
         await reload()
+    }
+
+    /// A single-source fetch that succeeds after an all-failed refresh (adding a feed, reconnecting an account)
+    /// shows that sources can be reached again, so the stored "offline / could not refresh" report no longer holds.
+    /// A failed fetch keeps it.
+    private func clearRefreshFailureIfReached(_ result: SourceRefreshResult?) {
+        guard let result, lastReport?.isTotalFailure == true else { return }
+        switch result.outcome {
+        case .updated, .notModified: lastReport = nil
+        case .failed, .skippedPaused, .deferred, .unsupported: break
+        }
     }
 
     public func setPaused(_ source: Source, paused: Bool) async {
