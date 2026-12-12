@@ -69,6 +69,38 @@ final class GwydionListenSettingsUITests: XCTestCase {
         }
     }
 
+    /// The reader scrolled to its end while Listen plays: the last of the article clears the now-playing strip, and
+    /// the strip clears the bottom toolbar (iPhone and iPad).
+    @MainActor
+    func testListenStripLeavesArticleEndClear() throws {
+        launchDemoEdition()
+        let entries = app.descendants(matching: .any).matching(identifier: "edition-entry")
+        XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 10))
+        entries.firstMatch.tap()
+        hittable("listen-button").tap()
+        let strip = app.descendants(matching: .any)["listen-strip"].firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLabel(app.buttons["listen-play-pause"].firstMatch, "Pause"), "Listen did not start playing")
+
+        // Part way down, the text runs under the strip the way it runs under the toolbar (behind a soft edge).
+        app.swipeUp(velocity: .slow)
+        snapshot("47-listen-strip-mid-article")
+        // Scroll to the very end of the article.
+        let original = app.buttons.matching(NSPredicate(format: "label == %@", "Open original"))
+        for _ in 0..<12 { app.swipeUp(velocity: .fast) }
+        let last = try XCTUnwrap(original.allElementsBoundByIndex.first { $0.exists && $0.isHittable }, "Open original is not reachable above the strip")
+        snapshot("46-listen-strip-article-end")
+
+        XCTAssertLessThanOrEqual(last.frame.maxY, strip.frame.minY + 1, "The end of the article sits under the Listen strip")
+        // The strip sits above the bottom toolbar, never on it.
+        let save = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Save", "Saved"))
+            .allElementsBoundByIndex.first { $0.exists && $0.isHittable && $0.frame.minY > strip.frame.midY }
+        if let save {
+            XCTAssertLessThanOrEqual(strip.frame.maxY, save.frame.minY + 1, "The Listen strip overlaps the bottom toolbar")
+        }
+        app.buttons["listen-stop"].firstMatch.tap()
+    }
+
     /// "Refresh in the background" and "Show saved items in Spotlight" are on by default and can be switched.
     @MainActor
     func testRefreshAndSpotlightToggles() throws {

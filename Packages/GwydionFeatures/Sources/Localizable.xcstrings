@@ -4874,13 +4874,13 @@
         }
       }
     },
-    "Find saved items from Search on your device by their title, source and the start of your note. iOS keeps this index on this device only. Turning it off removes your saved items from the index." : {
+    "Find saved items from Search on your device by their title, source and the start of your note. The index is kept on your device and managed by iOS (Siri and system search may use it). Turning it off removes your saved items from the index." : {
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find gemte indlæg fra Søg på din enhed ud fra deres titel, kilde og starten af din note. iOS gemmer kun dette indeks på denne enhed. Når du slår det fra, fjernes dine gemte indlæg fra indekset."
+            "value" : "Find gemte indlæg fra Søg på din enhed ud fra deres titel, kilde og starten af din note. Indekset gemmes på din enhed og styres af iOS (Siri og systemsøgning kan bruge det). Når du slår det fra, fjernes dine gemte indlæg fra indekset."
           }
         }
       }

@@ -125,7 +125,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Spotlight", bundle: .module)
                     } footer: {
-                        Text("Find saved items from Search on your device by their title, source and the start of your note. iOS keeps this index on this device only. Turning it off removes your saved items from the index.", bundle: .module)
+                        Text("Find saved items from Search on your device by their title, source and the start of your note. The index is kept on your device and managed by iOS (Siri and system search may use it). Turning it off removes your saved items from the index.", bundle: .module)
                     }
                     Section {
                         Toggle(isOn: youTubeBinding) {

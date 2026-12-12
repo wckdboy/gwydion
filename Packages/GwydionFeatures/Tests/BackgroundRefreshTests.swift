@@ -121,6 +121,54 @@ struct BackgroundRefreshModelTests {
         #expect(await on.performBackgroundRefresh(isLowPowerMode: false, path: .init(isAvailable: true, isConstrained: true)) == .skip(.lowDataMode))
         #expect(onHTTP.count == 0)
     }
+
+    @Test("When iOS ends a background run, a hanging fetch stops at once and the last report is kept")
+    func expiryCancelsTheRun() async throws {
+        let preferences = ReadingPreferences(defaults: UserDefaults(suiteName: "gwydion.tests.background.\(UUID().uuidString)")!)
+        preferences.backgroundRefreshEnabled = true
+        let http = HangingHTTP()
+        let model = AppModel(store: try await GwydionStore.openInMemory(), httpClient: http, preferences: preferences)
+        try await model.store.upsertSource(Source(id: "s", feedURL: URL(string: "https://example.com/feed.xml")!, title: "E", groupName: "General", provider: .rss))
+        // A first, failed refresh leaves a report (failures do not count as a recent fetch, so the run below goes ahead).
+        http.failNext()
+        await model.refresh()
+        let before = try #require(model.lastReport)
+        let noticeBefore = model.refreshNotice
+
+        let started = ContinuousClock.now
+        // SwiftUI's `.backgroundTask` cancels its closure's task when iOS expires the run.
+        let run = Task { await model.performBackgroundRefresh(isLowPowerMode: false, path: online) }
+        while http.hanging == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        run.cancel()
+        _ = await run.value
+
+        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(model.lastReport == before)
+        #expect(model.refreshNotice == noticeBefore)
+        #expect(!model.isRefreshing)
+    }
+}
+
+/// Fails the next request with a server error, or hangs for a minute (until the request's task is cancelled,
+/// as URLSession's async API does).
+private final class HangingHTTP: HTTPClient, Sendable {
+    private let state = Mutex((failNext: false, hanging: 0))
+    var hanging: Int { state.withLock { $0.hanging } }
+
+    func failNext() { state.withLock { $0.failNext = true } }
+
+    func perform(_ request: HTTPRequest) async throws -> HTTPResponse {
+        let fail = state.withLock { state in
+            defer { state.failNext = false }
+            if !state.failNext { state.hanging += 1 }
+            return state.failNext
+        }
+        if fail {
+            return HTTPResponse(statusCode: 503, headers: [:], body: Data(), finalURL: request.url)
+        }
+        try await Task.sleep(for: .seconds(60))
+        return HTTPResponse(statusCode: 503, headers: [:], body: Data(), finalURL: request.url)
+    }
 }
 
 private final class CountingHTTP: HTTPClient, Sendable {

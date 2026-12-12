@@ -39,7 +39,10 @@ struct ListenScript: Equatable, Sendable {
             let text = Self.speakable(paragraph)
             // A separator line ("—", "* * *") has nothing to say; it keeps its index so highlighting stays aligned.
             guard text.contains(where: { $0.isLetter || $0.isNumber }) else { continue }
-            segments.append(ListenSegment(text: text, paragraphIndex: index))
+            // A very long paragraph is read in sentence-sized parts, so no single utterance is huge.
+            for part in ListenText.parts(of: text) {
+                segments.append(ListenSegment(text: part, paragraphIndex: index))
+            }
         }
         // A title alone is not an article to listen to.
         guard segments.contains(where: { $0.paragraphIndex != nil }) else { return nil }
@@ -54,6 +57,64 @@ struct ListenScript: Equatable, Sendable {
     /// Whitespace runs (including single line breaks inside a paragraph) become one space.
     static func speakable(_ text: String) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+}
+
+/// Listen's text measures. Offsets are UTF-16 units, the synthesizer's own measure, so a word callback never has
+/// to walk the string.
+enum ListenText {
+    /// Paragraphs longer than this (in UTF-16 units) are split into parts.
+    static let longParagraphLength = 4000
+    /// The most a part holds: whole sentences up to this length (a longer sentence is split between words).
+    static let partLength = 1000
+
+    /// `text` as one segment, or, past `longParagraphLength`, as consecutive sentence-sized parts that together
+    /// say the same words.
+    static func parts(of text: String) -> [String] {
+        guard text.utf16.count > longParagraphLength else { return [text] }
+        var parts: [String] = []
+        var current = ""
+        var currentLength = 0
+        func flush() {
+            let part = current.trimmingCharacters(in: .whitespaces)
+            if !part.isEmpty { parts.append(part) }
+            current = ""
+            currentLength = 0
+        }
+        func add(_ piece: some StringProtocol) {
+            let length = piece.utf16.count
+            if currentLength > 0, currentLength + length > partLength { flush() }
+            current += piece
+            currentLength += length
+        }
+        text.enumerateSubstrings(in: text.startIndex..<text.endIndex, options: [.bySentences, .substringNotRequired]) { _, _, sentence, _ in
+            let sentence = text[sentence]
+            guard sentence.utf16.count > partLength else {
+                add(sentence)
+                return
+            }
+            // One sentence longer than a part: its words, a part at a time (the text's whitespace is single spaces).
+            for word in sentence.split(separator: " ", omittingEmptySubsequences: true) {
+                add(word + " ")
+            }
+        }
+        flush()
+        return parts.isEmpty ? [text] : parts
+    }
+
+    /// What is left to say of `text` from `offset` UTF-16 units on, and where that starts (moved back to the start
+    /// of the character the offset falls in, so an emoji or accented letter is never cut).
+    static func remainder(of text: String, fromUTF16Offset offset: Int) -> (text: String, startOffset: Int) {
+        let utf16 = text.utf16
+        guard offset > 0 else { return (text, 0) }
+        guard let rough = utf16.index(utf16.startIndex, offsetBy: offset, limitedBy: utf16.endIndex) else { return ("", utf16.count) }
+        var index = rough
+        var start = offset
+        while index > utf16.startIndex, index.samePosition(in: text) == nil {
+            index = utf16.index(before: index)
+            start -= 1
+        }
+        return (String(text[index...]), start)
     }
 }
 
@@ -190,9 +251,20 @@ struct SpeechQueue: Equatable, Sendable {
         index = 0
         return .stop(finished: false)
     }
+}
 
-    /// An audio interruption (a call, Siri) paused the synthesizer.
-    mutating func interrupted() {
-        if status == .playing { status = .paused }
+extension AppModel {
+    /// Most scripts kept; the memo starts over past this (each one holds an article's text).
+    static let listenScriptMemoLimit = 64
+
+    /// `ListenScript(item:sourceTitle:)`, built once per item version and source title (the reader asks on every
+    /// render, and building one walks the whole article).
+    func listenScript(for item: FeedItem, sourceTitle: String) -> ListenScript? {
+        let key = item.id + "|" + item.contentHash + "|" + sourceTitle
+        if let cached = listenScriptMemo[key] { return cached }
+        let script = ListenScript(item: item, sourceTitle: sourceTitle)
+        if listenScriptMemo.count >= Self.listenScriptMemoLimit { listenScriptMemo.removeAll(keepingCapacity: true) }
+        listenScriptMemo[key] = script
+        return script
     }
 }

@@ -1,5 +1,8 @@
 import Foundation
 import Testing
+import GwydionCore
+import GwydionNetworking
+import GwydionStorage
 @testable import GwydionFeatures
 
 /// App Shortcuts and Spotlight results (issue #54): where each route lands for the library's current state.
@@ -11,7 +14,7 @@ struct AppRouteTests {
         nextUnread: String? = nil,
         bookmarks: Set<String> = []
     ) -> AppRouteContext {
-        AppRouteContext(hasSources: sources, hasItems: items, nextUnreadItemID: nextUnread, bookmarkIDs: bookmarks)
+        AppRouteContext(hasSources: sources, hasItemsForNewEdition: items, nextUnreadItemID: nextUnread, bookmarkIDs: bookmarks)
     }
 
     private func resolve(_ route: AppRoute, _ context: AppRouteContext) -> AppDestination {
@@ -23,7 +26,7 @@ struct AppRouteTests {
         #expect(resolve(.startEdition, context()) == .today(startsEdition: true, openItemID: nil))
         // An active edition with unread items is never replaced (finite, frozen editions).
         #expect(resolve(.startEdition, context(nextUnread: "i2")) == .today(startsEdition: false, openItemID: nil))
-        // No sources (onboarding) or no items yet: just Today.
+        // No sources (onboarding), no items yet, or nothing new or unread (caught up): just Today.
         #expect(resolve(.startEdition, context(sources: false, items: false)) == .today(startsEdition: false, openItemID: nil))
         #expect(resolve(.startEdition, context(items: false)) == .today(startsEdition: false, openItemID: nil))
     }
@@ -67,5 +70,34 @@ struct AppRouteTests {
         #expect(router.pending != first)
         #expect(router.take() == .continueReading)
         #expect(router.take() == nil)
+    }
+}
+
+@Suite("App routes in the app model", .serialized)
+@MainActor
+struct AppRouteModelTests {
+    private struct NoHTTP: HTTPClient {
+        func perform(_ request: HTTPRequest) async throws -> HTTPResponse { throw GwydionError.offline }
+    }
+
+    @Test("Start today's edition with everything read opens Today without creating an empty edition")
+    func noEmptyEdition() async throws {
+        let preferences = ReadingPreferences(defaults: UserDefaults(suiteName: "gwydion.tests.routes.\(UUID().uuidString)")!)
+        let model = AppModel(store: try await GwydionStore.openInMemory(), httpClient: NoHTTP(), preferences: preferences)
+        await model.loadDemo()
+        // Unread demo items: the shortcut may start an edition.
+        #expect(await model.routeContext().hasItemsForNewEdition)
+
+        await model.startNewEdition()
+        let edition = try #require(model.edition)
+        for entry in edition.visibleEntries {
+            await model.setState(.read, itemID: entry.itemID)
+        }
+        let context = await model.routeContext()
+        #expect(context.nextUnreadItemID == nil)
+        #expect(!context.hasItemsForNewEdition)
+        #expect(AppRouteResolver.destination(for: .startEdition, in: context) == .today(startsEdition: false, openItemID: nil))
+        // The dry run saved nothing: the finished edition is still the latest one.
+        #expect(model.edition?.edition.id == edition.edition.id)
     }
 }

@@ -62,6 +62,8 @@ public final class AppModel {
     @ObservationIgnored private var spotlightWork: Task<Void, Never>?
     /// Reading-time estimates by item id and content hash (a cache, not UI state, so not observed).
     @ObservationIgnored var readingMinutesMemo: [String: Int?] = [:]
+    /// Listen scripts by item id, content hash and source title, so the reader does not rebuild one on every render.
+    @ObservationIgnored var listenScriptMemo: [String: ListenScript?] = [:]
     public var transientError: String?
     /// A short confirmation shown briefly over the current screen (e.g. after muting a source).
     public var transientNotice: String?
@@ -341,7 +343,11 @@ public final class AppModel {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
-        lastReport = await coordinator.refreshAll(reason: reason)
+        let report = await coordinator.refreshAll(reason: reason)
+        // A run cut short (iOS ended a background refresh) says nothing about the sources: keep the previous
+        // report, so no "couldn't refresh" notice comes from it, and return at once.
+        guard !report.wasCancelled, !Task.isCancelled else { return }
+        lastReport = report
         await reload()
     }
 

@@ -5,7 +5,8 @@ import CoreSpotlight
 #endif
 
 /// What Spotlight learns about one saved item (issue #54): its title, its source and the start of the user's note.
-/// Nothing else (no article text, tags or reading history). The index is kept on the device by iOS.
+/// Nothing else (no article text, tags or reading history). The index is kept on the device and managed by iOS
+/// (Siri and system search may use it).
 public struct SpotlightRecord: Equatable, Sendable {
     /// The bookmark's id: Spotlight's unique identifier, and what a tapped result opens.
     public let id: String
@@ -62,12 +63,17 @@ struct NoSavedItemIndex: SavedItemIndexing {
 
 #if os(iOS)
 /// `CSSearchableIndex`, on the device only. Best effort: a failed index update never blocks saving or removing.
+///
+/// A named index with `NSFileProtectionComplete`: the entries are encrypted while the device is locked, so they
+/// are not readable (or searchable) until it is unlocked. An update attempted while locked fails and is retried by
+/// the next launch's full sync.
 struct SpotlightSavedItemIndex: SavedItemIndexing {
+    static let defaultIndexName = "saved"
     /// UI tests use their own named index, so their in-memory library never leaves results in the real one.
     let indexName: String?
 
     private var index: CSSearchableIndex {
-        indexName.map { CSSearchableIndex(name: $0) } ?? CSSearchableIndex.default()
+        CSSearchableIndex(name: indexName ?? Self.defaultIndexName, protectionClass: .complete)
     }
 
     func replaceAll(with records: [SpotlightRecord]) async {

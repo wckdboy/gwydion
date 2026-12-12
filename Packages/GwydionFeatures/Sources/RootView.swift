@@ -22,6 +22,9 @@ public struct RootView: View {
     @State private var addSourceRequest: String?
     @State private var chrome = AppChrome()
     @State private var showingSettings = false
+    /// Where a route asked to go while Settings was open: shown once Settings has finished closing, since a sheet
+    /// presented during the dismissal would be dropped.
+    @State private var destinationAfterSettings: AppDestination?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -128,7 +131,7 @@ public struct RootView: View {
         // A shortcut or Spotlight result, including one that arrived while the library was still opening.
         .onChange(of: router.pending, initial: true) { _, pending in
             guard pending != nil, let route = router.take() else { return }
-            show(AppRouteResolver.destination(for: route, in: model.routeContext))
+            Task { show(AppRouteResolver.destination(for: route, in: await model.routeContext())) }
         }
         .environment(\.appChrome, chrome)
         // Settings is one sheet for the whole window: Sources' toolbar button and ⌘, (GwydionCommands) both open it.
@@ -140,7 +143,7 @@ public struct RootView: View {
             openSettings: { openSettings() },
             selectTab: { tab = $0 }
         ))
-        .sheet(isPresented: $showingSettings) { SettingsView(model: model) }
+        .sheet(isPresented: $showingSettings, onDismiss: showDestinationAfterSettings) { SettingsView(model: model) }
         .tracksModal(showingSettings, in: chrome)
         // Quiet haptics that confirm an action landed (the system setting can turn them off): a tick when an
         // entry is read, skipped or undone, a soft tap when an item is saved or unsaved, and one success when
@@ -196,9 +199,14 @@ public struct RootView: View {
         showingSettings = true
     }
 
-    /// Shows where a route resolved to. Settings closes first, since a sheet cannot be presented over it.
+    /// Shows where a route resolved to. Settings closes first, since a sheet cannot be presented over it; the
+    /// destination is shown when it has gone (`showDestinationAfterSettings`).
     private func show(_ destination: AppDestination) {
-        showingSettings = false
+        if showingSettings {
+            destinationAfterSettings = destination
+            showingSettings = false
+            return
+        }
         switch destination {
         case let .today(startsEdition, openItemID):
             tab = .today
@@ -217,6 +225,12 @@ public struct RootView: View {
             tab = .sources
             addSourceRequest = address
         }
+    }
+
+    private func showDestinationAfterSettings() {
+        guard let destination = destinationAfterSettings else { return }
+        destinationAfterSettings = nil
+        show(destination)
     }
 
     /// Continue opens the next unread entry in Today.

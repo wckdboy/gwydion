@@ -12,7 +12,9 @@ import MediaPlayer
 ///
 /// On iOS it holds the shared audio session as `.playback` / `.spokenAudio` through `MediaAudioSession`, so it
 /// keeps reading in the background and with the silent switch on, pauses when a video starts (and pauses a playing
-/// video when it starts), and shows on the Lock Screen with play/pause and paragraph skip.
+/// video when it starts), and shows on the Lock Screen with play/pause and paragraph skip. It pauses (and stays
+/// paused until the user resumes) when headphones are unplugged, a call or Siri interrupts, or a video takes the
+/// sound; while a video has the sound, the Lock Screen belongs to the video.
 @MainActor
 @Observable
 final class ListenController {
@@ -29,7 +31,8 @@ final class ListenController {
     /// The last few utterances, kept alive so a new one can never reuse a stopped one's identity while its late
     /// callbacks may still arrive.
     @ObservationIgnored private var recentUtterances: [AVSpeechUtterance] = []
-    /// Where the current segment's text started (after a speed change mid-paragraph) and how far it got.
+    /// Where the current utterance's text starts in its segment (after a speed change mid-paragraph) and how far
+    /// it got, both in UTF-16 units (what the synthesizer reports), so each word callback is O(1).
     @ObservationIgnored private var segmentStartOffset = 0
     @ObservationIgnored private var spokenOffset = 0
     #if os(iOS)
@@ -80,6 +83,13 @@ final class ListenController {
     func togglePlayPause() { apply(queue.togglePlayPause()) }
     func play() { apply(queue.play()) }
     func pause() { apply(queue.pause()) }
+    /// Pauses mid-word: the headphones are gone, a call or Siri took over, or a video took the sound. Stays paused
+    /// until the user resumes.
+    private func pauseNow() {
+        guard queue.pause() != nil else { return }
+        synthesizer?.pauseSpeaking(at: .immediate)
+        updateNowPlaying()
+    }
     func skipForward() { apply(queue.skip(by: 1)) }
     func skipBack() { apply(queue.skip(by: -1)) }
 
@@ -127,10 +137,11 @@ final class ListenController {
 
     private func speak(segment index: Int, fromOffset offset: Int) {
         guard let script, script.segments.indices.contains(index) else { return }
-        let text = script.segments[index].text
-        let start = text.index(text.startIndex, offsetBy: min(offset, text.count))
-        let utterance = AVSpeechUtterance(string: String(text[start...]))
+        let remainder = ListenText.remainder(of: script.segments[index].text, fromUTF16Offset: offset)
+        let utterance = AVSpeechUtterance(string: remainder.text)
         utterance.rate = ListenSpeed.utteranceRate(for: speed)
+        // With VoiceOver on, the synthesizer follows the user's VoiceOver voice and rate settings where they apply.
+        utterance.prefersAssistiveTechnologySettings = true
         // The article's language when the device has a voice for it; otherwise the system default voice.
         if let code = script.languageCode {
             utterance.voice = AVSpeechSynthesisVoice(language: code)
@@ -143,7 +154,7 @@ final class ListenController {
         if synthesizer.isSpeaking || synthesizer.isPaused {
             synthesizer.stopSpeaking(at: .immediate)
         }
-        segmentStartOffset = text.distance(from: text.startIndex, to: start)
+        segmentStartOffset = remainder.startOffset
         spokenOffset = segmentStartOffset
         currentUtterance = ObjectIdentifier(utterance)
         recentUtterances = Array((recentUtterances + [utterance]).suffix(4))
@@ -193,14 +204,24 @@ final class ListenController {
         if !holdsAudioSession {
             MediaAudioSession.beginSpeech()
             holdsAudioSession = true
-            registerRemoteCommands()
         }
         guard !ownsSound else { return }
         // Tell a playing video to pause: only one thing speaks at a time. Once per start or resume, not per paragraph.
         MediaAudioSession.announce(.speech)
         ownsSound = true
+        // The Lock Screen controls are Listen's again (the caller then updates Now Playing).
+        registerRemoteCommands()
         #endif
     }
+
+    #if os(iOS)
+    /// A video took the sound (and may be in Picture in Picture): the Lock Screen and the headphone buttons belong to
+    /// it, so Listen's Now Playing entry and command targets go until Listen is resumed.
+    private func yieldSystemControls() {
+        unregisterRemoteCommands()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+    #endif
 
     private func releaseAudio() {
         #if os(iOS)
@@ -215,7 +236,7 @@ final class ListenController {
 
     private func updateNowPlaying() {
         #if os(iOS)
-        guard holdsAudioSession, let script, queue.isActive else { return }
+        guard holdsAudioSession, ownsSound, let script, queue.isActive else { return }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = ListenNowPlaying.info(
             title: script.displayTitle,
             source: script.sourceTitle,
@@ -263,18 +284,29 @@ final class ListenController {
         observers.append(center.addObserver(forName: MediaAudioSession.ownerDidChange, object: nil, queue: .main) { [weak self] note in
             let owner = note.userInfo?[MediaAudioSession.ownerKey] as? String
             MainActor.assumeIsolated {
-                guard owner == MediaAudioSession.Owner.video.rawValue, let self else { return }
+                guard owner == MediaAudioSession.Owner.video.rawValue, let self, self.holdsAudioSession else { return }
+                let hadSound = self.ownsSound
                 self.ownsSound = false
-                self.pause()
+                self.pauseNow()
+                if hadSound { self.yieldSystemControls() }
             }
         })
-        // A call or Siri interrupts: show paused; nothing restarts on its own afterwards.
+        // A call or Siri interrupts: the synthesizer pauses too, so the state matches what is heard; nothing
+        // restarts on its own afterwards.
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let began = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
             MainActor.assumeIsolated {
                 guard began, let self else { return }
-                self.queue.interrupted()
-                self.updateNowPlaying()
+                self.pauseNow()
+            }
+        })
+        // Headphones unplugged (or a Bluetooth route gone): pause rather than read aloud through the speaker. The
+        // user resumes.
+        observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init(rawValue:))
+            MainActor.assumeIsolated {
+                guard reason == .oldDeviceUnavailable, let self else { return }
+                self.pauseNow()
             }
         })
     }
@@ -313,10 +345,8 @@ private final class SpeechDelegate: NSObject, AVSpeechSynthesizerDelegate, Senda
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange, utterance: AVSpeechUtterance) {
-        // NSRange counts UTF-16 units; convert to characters for the restart offset.
-        let string = utterance.speechString
-        let location = Range(characterRange, in: string).map { string.distance(from: string.startIndex, to: $0.lowerBound) } ?? 0
-        send(.willSpeak(ObjectIdentifier(utterance), location: location))
+        // UTF-16 units, kept as they are: converting to characters here would walk the string on every word.
+        send(.willSpeak(ObjectIdentifier(utterance), location: characterRange.location))
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

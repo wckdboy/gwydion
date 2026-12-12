@@ -18,7 +18,7 @@ struct SourcesView: View {
     /// user still finds and confirms the feed; nothing is subscribed silently.
     var addRequest: Binding<String?> = .constant(nil)
     @State private var showingAdd = false
-    @State private var addPrefill = ""
+    @State private var addPrefill = AddressRequest(address: "")
     @State private var connecting: ConnectAccountView.Provider?
     @State private var showingImporter = false
     @Environment(\.openGwydionSettings) private var openSettings
@@ -59,12 +59,14 @@ struct SourcesView: View {
                     }
                 }
                 .refreshable { await model.refresh() }
-                .sheet(isPresented: $showingAdd, onDismiss: { addPrefill = "" }) { AddSourceView(model: model, initialAddress: addPrefill) }
+                .sheet(isPresented: $showingAdd, onDismiss: { addPrefill = AddressRequest(address: "") }) {
+                    AddSourceView(model: model, initialAddress: addPrefill.address, request: addPrefill)
+                }
                 .onChange(of: addRequest.wrappedValue, initial: true) { _, address in
                     guard let address else { return }
                     addRequest.wrappedValue = nil
-                    guard !showingAdd else { return }
-                    addPrefill = address
+                    // Already open: the sheet takes the new address instead of the request being dropped.
+                    addPrefill = AddressRequest(address: address)
                     showingAdd = true
                 }
                 .tracksModal(showingAdd)

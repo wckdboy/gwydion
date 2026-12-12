@@ -29,7 +29,8 @@ public enum AppRoute: Equatable, Sendable {
 /// What the library looks like when a route arrives: the inputs the route decision needs.
 struct AppRouteContext: Equatable, Sendable {
     var hasSources: Bool
-    var hasItems: Bool
+    /// A new edition started now would show something: new arrivals, or unread items not yet read or skipped.
+    var hasItemsForNewEdition: Bool
     /// The active (not completed) edition's next unread item, if any.
     var nextUnreadItemID: String?
     /// An edition exists and is still active with unread items.
@@ -51,8 +52,9 @@ enum AppRouteResolver {
         switch route {
         case .startEdition:
             // Never replaces an edition the user is still reading (a frozen snapshot, AGENTS.md), and never starts
-            // one with nothing to put in it; Today then shows onboarding or "No items yet".
-            let starts = context.hasSources && context.hasItems && !context.hasActiveEditionToRead
+            // an empty one: with nothing new or unread, Today shows its own state (onboarding, "No items yet", or
+            // caught up) instead.
+            let starts = context.hasSources && context.hasItemsForNewEdition && !context.hasActiveEditionToRead
             return .today(startsEdition: starts, openItemID: nil)
         case .continueReading:
             // Nothing left to read: Today, where starting the next edition stays the user's choice.
@@ -98,14 +100,21 @@ public final class AppRouter {
 }
 
 extension AppModel {
-    var routeContext: AppRouteContext {
-        AppRouteContext(
+    /// The library as a route sees it. Asks the edition engine whether a new edition would have anything to show
+    /// (a dry run; nothing is saved), so it is async.
+    func routeContext() async -> AppRouteContext {
+        let nextUnreadItemID: String? = {
+            guard let edition, edition.edition.status == .active else { return nil }
+            return edition.visibleEntries.first { $0.completionState == .unread }?.itemID
+        }()
+        // Only worth asking when the shortcut could start one.
+        let hasItemsForNewEdition = !sources.isEmpty && nextUnreadItemID == nil
+            ? ((try? await engine.newEditionWouldShowEntries(policy: preferences.editionPolicy)) ?? false)
+            : !allItems.isEmpty
+        return AppRouteContext(
             hasSources: !sources.isEmpty,
-            hasItems: !allItems.isEmpty,
-            nextUnreadItemID: {
-                guard let edition, edition.edition.status == .active else { return nil }
-                return edition.visibleEntries.first { $0.completionState == .unread }?.itemID
-            }(),
+            hasItemsForNewEdition: hasItemsForNewEdition,
+            nextUnreadItemID: nextUnreadItemID,
             bookmarkIDs: Set(bookmarks.map(\.id))
         )
     }

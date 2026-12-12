@@ -37,11 +37,19 @@ struct ReaderView: View {
             }
         }
         .gwydionBackdrop()
-        // Listen's now-playing strip (issue #54), above the reader's bottom bar while an article is being read.
-        .safeAreaInset(edge: .bottom) {
+        // Listen's now-playing strip (issue #54), above the reader's bottom bar while an article is being read. As a
+        // safe-area bar the article gets a bottom inset of the strip's height, so its end scrolls clear of the strip
+        // and the toolbar. The pages' own scroll views soften only the toolbar's edge, so the strip brings its own:
+        // a material band that fades in above it and runs down under the toolbar, so text scrolling past never
+        // shows between the strip and the bar.
+        .safeAreaBar(edge: .bottom) {
             ListenStrip(listening: model.listening)
                 .padding(.horizontal, GwydionSpacing.s)
                 .padding(.bottom, GwydionSpacing.xs)
+                .frame(maxWidth: .infinity)
+                .background {
+                    if model.listening.isActive { ListenStripEdge() }
+                }
         }
         .animation(reduceMotion ? nil : .snappy, value: model.listening.isActive)
         .navigationTitle(positionTitle)
@@ -204,6 +212,26 @@ struct ReaderView: View {
     }
 }
 
+/// The soft edge behind the reader's Listen strip: blurred, fading in from above the strip, down under the toolbar.
+/// With Reduce Transparency the material turns opaque by itself.
+private struct ListenStripEdge: View {
+    var body: some View {
+        Rectangle()
+            .fill(.regularMaterial)
+            .mask {
+                LinearGradient(
+                    stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .padding(.top, -GwydionSpacing.l)
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 /// One article page: sanitized text, metadata and the link to the original.
 private struct ReaderPage: View {
     let model: AppModel
@@ -287,7 +315,7 @@ private struct ReaderPage: View {
                 }
 
                 // Listen (issue #54): only once the text itself is on screen.
-                if item.contentWarning == nil || revealed, let script = ListenScript(item: item, sourceTitle: source?.title ?? "") {
+                if item.contentWarning == nil || revealed, let script = model.listenScript(for: item, sourceTitle: source?.title ?? "") {
                     ListenButton(listening: model.listening, script: script)
                 }
 

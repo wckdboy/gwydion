@@ -3,6 +3,12 @@ import GwydionCore
 import GwydionDesignSystem
 import SwiftUI
 
+/// An address handed to Add Source from outside the sheet; each request is new, even for the same address.
+struct AddressRequest: Equatable {
+    let id = UUID()
+    let address: String
+}
+
 /// Add Source: a picker of the documented providers (ADR-0004) above one address field. Picking a
 /// provider focuses the field with that provider's hint; typing recognises the platform live, offline.
 /// Platforms without a public feed say why instead of offering a broken add.
@@ -18,8 +24,12 @@ struct AddSourceView: View {
     @State private var connecting: ConnectAccountView.Provider?
     @FocusState private var addressFocused: Bool
 
-    init(model: AppModel, initialAddress: String = "") {
+    /// A later address from the "Add a source" shortcut while this sheet is already open: replaces the field.
+    private let request: AddressRequest?
+
+    init(model: AppModel, initialAddress: String = "", request: AddressRequest? = nil) {
         self.model = model
+        self.request = request
         _address = State(initialValue: initialAddress)
     }
 
@@ -154,6 +164,10 @@ struct AddSourceView: View {
             .onChange(of: address) {
                 errorMessage = nil
                 candidates = []
+            }
+            .onChange(of: request) { _, request in
+                guard let request, !request.address.isEmpty else { return }
+                address = request.address
             }
             .sheet(item: $connecting) { provider in ConnectAccountView(model: model, provider: provider) }
         }
