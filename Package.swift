@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "GwydionConnectors", targets: ["GwydionConnectors"]),
         .library(name: "GwydionEditions", targets: ["GwydionEditions"]),
         .library(name: "GwydionDesignSystem", targets: ["GwydionDesignSystem"]),
+        .library(name: "GwydionWebSpaces", targets: ["GwydionWebSpaces"]),
         .library(name: "GwydionFeatures", targets: ["GwydionFeatures"]),
     ],
     targets: [
@@ -55,6 +56,14 @@ let package = Package(
             resources: [.process("Localizable.xcstrings")]
         ),
         .target(
+            // Experimental web spaces (ADR-0005): isolated WKWebView surfaces, one persistent website data
+            // store each. The only package allowed to import WebKit.
+            name: "GwydionWebSpaces",
+            dependencies: ["GwydionCore", "GwydionDesignSystem"],
+            path: "Packages/GwydionWebSpaces/Sources",
+            resources: [.process("Localizable.xcstrings")]
+        ),
+        .target(
             name: "GwydionFeatures",
             dependencies: [
                 "GwydionCore",
@@ -63,6 +72,7 @@ let package = Package(
                 "GwydionConnectors",
                 "GwydionEditions",
                 "GwydionDesignSystem",
+                "GwydionWebSpaces",
             ],
             path: "Packages/GwydionFeatures/Sources",
             resources: [.process("Localizable.xcstrings")]
@@ -91,6 +101,11 @@ let package = Package(
             name: "GwydionEditionsTests",
             dependencies: ["GwydionEditions", "GwydionStorage", "GwydionConnectors", "GwydionNetworking", "GwydionCore"],
             path: "Packages/GwydionEditions/Tests"
+        ),
+        .testTarget(
+            name: "GwydionWebSpacesTests",
+            dependencies: ["GwydionWebSpaces", "GwydionCore"],
+            path: "Packages/GwydionWebSpaces/Tests"
         ),
     ],
     swiftLanguageModes: [.v6]

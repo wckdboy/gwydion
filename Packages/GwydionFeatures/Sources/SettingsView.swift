@@ -9,6 +9,8 @@ struct SettingsView: View {
     @State private var imageCacheBytes: Int?
     @State private var imageCacheClearFailed = false
     @State private var confirmingYouTube = false
+    @State private var confirmingWebSpaces = false
+    @State private var confirmingRemoveAllSpaces = false
 
     init(model: AppModel) {
         self.model = model
@@ -107,9 +109,29 @@ struct SettingsView: View {
                     } footer: {
                         Text("Off by default. When on, you can add YouTube channels, and Gwydion fetches each channel’s public feed that Google documents. When off, YouTube sources you added are kept but not refreshed.", bundle: .module)
                     }
+                    Section {
+                        Toggle(isOn: webSpacesBinding) {
+                            Label(LocalizedStringResource("Web spaces", bundle: .module), systemImage: "globe")
+                        }
+                        .accessibilityIdentifier("settings-web-spaces")
+                        if !model.webSpaces.spaces.isEmpty {
+                            Button(LocalizedStringResource("Remove All Spaces", bundle: .module), role: .destructive) {
+                                confirmingRemoveAllSpaces = true
+                            }
+                            .accessibilityIdentifier("settings-remove-all-spaces")
+                        }
+                    } header: {
+                        Text("Experimental", bundle: .module)
+                    } footer: {
+                        Text("Opens websites such as X or Instagram in a Spaces tab, each in its own isolated browser with its own sign-in. Not yet verified on physical devices. Turning it off hides the tab and keeps your spaces until you remove them.", bundle: .module)
+                    }
                     Section(LocalizedStringResource("Privacy", bundle: .module)) {
                         Text("Everything stays on this device. Gwydion has no Gwydion account, analytics or advertising. It only contacts the feed addresses you add and the servers of Mastodon or Bluesky accounts you connect.", bundle: .module)
                             .font(.footnote)
+                        if preferences.webSpacesEnabled {
+                            Text("With web spaces on, each space you open also contacts its website directly, under that website’s own cookies, tracking and privacy policy.", bundle: .module)
+                                .font(.footnote)
+                        }
                     }
                     Section {
                         LabeledContent {
@@ -134,6 +156,27 @@ struct SettingsView: View {
             } message: {
                 Text("Google documents a public feed for every YouTube channel, and Gwydion reads only the feeds of channels you add, like any feed reader. YouTube’s Terms of Service limit automated access to the service, and its robots.txt asks programs not to fetch one of its feed addresses (Gwydion uses the other, documented one). Decide whether you are comfortable with that. Fetching a feed tells YouTube your IP address.", bundle: .module)
             }
+            .alert(
+                Text("Turn on web spaces?", bundle: .module),
+                isPresented: $confirmingWebSpaces
+            ) {
+                Button(LocalizedStringResource("Turn On", bundle: .module)) { preferences.webSpacesEnabled = true }
+                Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
+            } message: {
+                Text("A space is the real website, with its own sign-in. Each space is stored separately on this device. The website’s own tracking and cookies apply inside it. Gwydion never reads its pages or mixes them into your editions. This feature is experimental.", bundle: .module)
+            }
+            .confirmationDialog(
+                Text("Remove every space?", bundle: .module),
+                isPresented: $confirmingRemoveAllSpaces,
+                titleVisibility: .visible
+            ) {
+                Button(LocalizedStringResource("Remove All Spaces", bundle: .module), role: .destructive) {
+                    Task { await model.webSpaces.removeAll() }
+                }
+                Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
+            } message: {
+                Text("Deletes every space and its sign-in, cookies and site data from this device.", bundle: .module)
+            }
             .navigationTitle(Text("Settings", bundle: .module))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -152,6 +195,20 @@ struct SettingsView: View {
                     confirmingYouTube = true
                 } else {
                     preferences.allowYouTube = false
+                }
+            }
+        )
+    }
+
+    /// Turning web spaces on explains them first; turning them off only hides the tab (spaces and data are kept).
+    private var webSpacesBinding: Binding<Bool> {
+        Binding(
+            get: { preferences.webSpacesEnabled },
+            set: { isOn in
+                if isOn {
+                    confirmingWebSpaces = true
+                } else {
+                    preferences.webSpacesEnabled = false
                 }
             }
         )

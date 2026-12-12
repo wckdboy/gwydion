@@ -25,6 +25,7 @@ Phase 1 (native foundation) layout. One root [`Package.swift`](Package.swift) (S
 - `Packages/GwydionConnectors/` — RSS 2.0 / Atom 1.0 / JSON Feed parser (XXE-safe), feed discovery, OPML 2.0, `OpenFeedConnector`, `FeedRefreshCoordinator` actor, synthetic demo fixtures, Mastodon and Bluesky (AT Protocol OAuth, DPoP) connectors and the `AccountService` actor ([ADR-0002](docs/adr/0002-accounts-oauth-and-open-social-connectors.md)), and the provider catalog, offline recognition, `FeedResolver`, display `SourcePlatform` and NodeInfo detection for Mastodon-compatible servers ([ADR-0004](docs/adr/0004-provider-catalog.md)).
 - `Packages/GwydionEditions/` — Deterministic finite-edition builder, smart filter rules (`FilterRuleSet`, JSON format `gwydion-filter-rules/v1`) and their evaluator `SmartFilter`, rule-set editing and legacy-keyword migration (`FilterRuleEditing.swift`), `EditionEngine` actor.
 - `Packages/GwydionDesignSystem/` — SwiftUI colour/spacing/type tokens and shared components (depends on Core for palette hex only); `Chrome.swift` holds the app chrome pieces (vector brand mark, sidebar header, edition strip, scroll-edge style).
+- `Packages/GwydionWebSpaces/` — Experimental web spaces ([ADR-0005](docs/adr/0005-web-spaces.md)): `WebSpace` model, suggested-space catalog, pure `WebSpaceNavigationPolicy`, `WebSpaceLibrary` (one persistent `WKWebsiteDataStore` per space and its deletion lifecycle), the `WKWebView` browser surface and the Spaces screens. The only package that imports WebKit; no scripts, bridges or cookie access (enforced by `scripts/check_architecture.py`).
 - `Packages/GwydionFeatures/` — SwiftUI screens (Today, Reader, Sources with the Add source provider picker, Saved, Search, Settings and Filters) and the `@MainActor` `AppModel` composition root. `ProviderAvailability` (in `ProviderUI.swift`) gates catalog providers: YouTube is a per-user opt-in in Settings, off by default (ADR-0004, issue #29).
 - `Apps/Gwydion/` — Thin iOS/iPadOS app entry point and `PrivacyInfo.xcprivacy`.
 - `project.yml` — XcodeGen spec. `Gwydion.xcodeproj/` is generated and git-ignored; run `xcodegen generate`. `Config/Gwydion.xcconfig` holds app-target signing defaults (release overrides go in the git-ignored `Config/Signing.local.xcconfig`).
@@ -35,7 +36,7 @@ Phase 1 (native foundation) layout. One root [`Package.swift`](Package.swift) (S
 
 - `.github/workflows/agent-verify.yml` — lightweight CI (architecture + security scanners only).
 
-Not yet created (later phases, [`GWYDION.md`](GWYDION.md) §§6, 15): `Extensions/Share/`, `Packages/GwydionIntelligence/`, `Packages/GwydionWebSpaces/`, `Tests/{Fixtures,Integration}/`, `docs/{architecture,platform-policies,design}/`.
+Not yet created (later phases, [`GWYDION.md`](GWYDION.md) §§6, 15): `Extensions/Share/`, `Packages/GwydionIntelligence/`, `Tests/{Fixtures,Integration}/`, `docs/{architecture,platform-policies,design}/`.
 
 Relevant Invincible skills in `.agents/skills/`: `apple-platforms`, `architecture`, `ui-ux`, `contract-guardian`, `security-auditor`, `performance-engineer`, `code-review`, `change-impact`, `regression-guardian`, `release-verifier`, `failure-investigator`, `safe-refactor`, `repo-intelligence`, `parallel-executor`.
 

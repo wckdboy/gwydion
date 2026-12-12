@@ -8,6 +8,9 @@ Enforces module dependency boundaries and static security invariants:
 4. No Swift source may enable XML external entity resolution (XXE).
 5. No Info.plist / project.yml may enable blanket ATS exceptions (NSAllowsArbitraryLoads).
 6. Package.swift must enforce Swift 6 language mode (.v6).
+7. WebKit is imported only by GwydionWebSpaces (ADR-0005), which must not depend on storage, networking,
+   connectors, editions or features, and must not inject scripts, bridge JavaScript, read or export cookies or
+   website data, or spoof the user agent.
 """
 
 from __future__ import annotations
@@ -34,7 +37,24 @@ PACKAGE_FORBIDDEN_IMPORTS: dict[str, set[str]] = {
         "SQLite3",
         "WebKit",
     },
+    "GwydionWebSpaces": {
+        "GwydionStorage",
+        "GwydionNetworking",
+        "GwydionConnectors",
+        "GwydionEditions",
+        "GwydionFeatures",
+        "SQLite3",
+    },
+    "GwydionFeatures": {"WebKit"},
 }
+
+# ADR-0005: web spaces show the real website and nothing else. No user scripts, injected CSS, JavaScript bridge or
+# evaluation, cookie or website-data access (beyond deleting a whole store), and no custom user agent.
+WEB_SPACES_FORBIDDEN_APIS = re.compile(
+    r"\b(WKUserScript|addUserScript|WKScriptMessageHandler|WKScriptMessageHandlerWithReply|evaluateJavaScript"
+    r"|callAsyncJavaScript|WKContentWorld|WKContentRuleList|httpCookieStore|WKHTTPCookieStore|getAllCookies"
+    r"|fetchDataRecords|fetchData\(of|restoreData|customUserAgent|applicationNameForUserAgent)\b"
+)
 
 XXE_FORBIDDEN_RE = re.compile(r"shouldResolveExternalEntities\s*=\s*true")
 ATS_FORBIDDEN_RE = re.compile(r"NSAllowsArbitraryLoads\s*(?::\s*true|</key>\s*<true\s*/>)", re.IGNORECASE)
@@ -59,6 +79,9 @@ def check_swift_packages() -> list[str]:
                     violations.append(f"{rel}: forbidden import '{mod}' in {pkg_name}")
             if XXE_FORBIDDEN_RE.search(text):
                 violations.append(f"{rel}: enables XML external entity resolution (XXE forbidden)")
+            if pkg_name == "GwydionWebSpaces":
+                for api in sorted(set(WEB_SPACES_FORBIDDEN_APIS.findall(text))):
+                    violations.append(f"{rel}: '{api}' is forbidden in web spaces (ADR-0005: no injection or data access)")
 
     apps_dir = ROOT / "Apps"
     if apps_dir.is_dir():

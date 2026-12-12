@@ -54,6 +54,9 @@ public final class ReadingPreferences {
             providerGate.update(providerAvailability)
         }
     }
+    /// Experimental web spaces (ADR-0005, issue #43): off by default. Turning it off only hides the Spaces tab;
+    /// the spaces and their data stay until the user removes them.
+    public var webSpacesEnabled: Bool { didSet { defaults.set(webSpacesEnabled, forKey: Keys.webSpaces) } }
     /// Thread-safe mirror of `providerAvailability` for refresh and network checks off the main actor.
     public let providerGate: ProviderAvailabilityGate
 
@@ -76,6 +79,7 @@ public final class ReadingPreferences {
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceChoice.init(rawValue:)) ?? .dark
         editionLayout = defaults.string(forKey: Keys.layout).flatMap(EditionLayout.init(rawValue:)) ?? .cards
         loadImages = defaults.object(forKey: Keys.images) as? Bool ?? true
+        webSpacesEnabled = defaults.object(forKey: Keys.webSpaces) as? Bool ?? false
         let youTube = defaults.object(forKey: Keys.youTube) as? Bool ?? false
         allowYouTube = youTube
         providerGate = ProviderAvailabilityGate(ProviderAvailability(youTubeEnabled: youTube))
@@ -117,5 +121,6 @@ public final class ReadingPreferences {
         static let layout = "edition.layout"
         static let images = "media.loadImages"
         static let youTube = "providers.youTube.enabled"
+        static let webSpaces = "experimental.webSpaces"
     }
 }
