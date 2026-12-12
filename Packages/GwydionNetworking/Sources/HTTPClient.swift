@@ -207,7 +207,7 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
     /// Test seam only: extra `URLProtocol` classes for the ephemeral session (stub transports).
     private let protocolClasses: [AnyClass]
     /// Caller-owned destination rule, checked before the first request and before every redirect hop. It
-    /// returns a refusal reason for URLs the app must never contact (e.g. platforms awaiting owner sign-off),
+    /// returns a refusal reason for URLs the app must never contact (e.g. platforms the user switched off),
     /// so a redirect cannot reach them either. `nil` allows the URL.
     private let refusesDestination: (@Sendable (URL) -> String?)?
 
