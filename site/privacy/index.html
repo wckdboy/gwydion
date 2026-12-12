@@ -73,6 +73,7 @@
           <li><strong>Your library:</strong> the sources you add, the items fetched from them (titles, authors, dates, links and article text), your editions and what you have read, skipped or saved, your saved items and notes, and the full-text search index. These are kept in a local SQLite database.</li>
           <li><strong>Image cache:</strong> smaller copies of images Gwydion has shown, kept in the app’s cache folder so they are not downloaded again. The cache is limited to 500 MB; the least recently shown images are removed first, and iOS may also clear it when space is low. It is not included in backups.</li>
           <li><strong>Your settings:</strong> reading preferences and filter rules (including muted keywords and the sources and author names you mute) are kept in the app’s local preferences storage (UserDefaults) on your device. Filters run on the device and are never sent anywhere.</li>
+          <li><strong>Web spaces</strong> (only if you turn on the experimental setting and add a space): each space’s name, website address and the websites allowed in it are kept with your settings. What a website stores while you use it in a space (its cookies, sign-in and site data) is kept by the iOS web engine in a separate storage area for that space, on this device only. Gwydion never reads, copies or exports it.</li>
           <li><strong>Sign-in tokens</strong> (only if you connect a Mastodon or Bluesky account): kept in the iOS Keychain on this device only. They are marked so they are not included in backups, not moved to a new device and not synced to iCloud. They are never written to the database, logs or exports.</li>
         </ul>
         <p>Whether this on-device data is included in your own iCloud or computer backups is controlled by your device’s backup settings, not by Gwydion. Gwydion has no sync feature of its own.</p>
@@ -114,6 +115,17 @@
           <li><strong>Bluesky’s app description.</strong> Bluesky servers identify Gwydion by fetching <code>https://gwydion.app/oauth/client-metadata.json</code>, a public file describing the app. Those requests come from Bluesky’s servers, not from your device.</li>
         </ul>
 
+        <h3 id="web-spaces">If you use web spaces (experimental)</h3>
+        <p>Web spaces are off unless you turn them on in Settings → Experimental. A space opens a website, such as X or Instagram, inside Gwydion in its own browser:</p>
+        <ul>
+          <li><strong>It is the real website.</strong> You sign in on the website’s own page, and the website sees what any browser would show it: your IP address, the pages you open, what you do there, and the cookies it sets. Its own privacy policy, tracking and advertising apply inside the space. Gwydion does not control them.</li>
+          <li><strong>Each space is separate.</strong> Each space has its own storage for cookies, sign-in and site data, kept on this device and apart from Safari and your other spaces. Gwydion never reads that data, copies it, exports it or sends it anywhere.</li>
+          <li><strong>Gwydion does not read the pages.</strong> Nothing from a space is added to your editions, search, filters or library, and Gwydion adds no scripts or styles to the website.</li>
+          <li><strong>Leaving a space asks first.</strong> Links to other websites, downloads and links to other apps open outside Gwydion only after you agree. Files are never downloaded into a space.</li>
+          <li><strong>Uploading a file</strong> to a website in a space: Gwydion copies the file you pick into a temporary folder on the device, so the website can read it while it uploads. The copies are deleted when you close the space, when the app starts and when you remove all spaces.</li>
+          <li><strong>Time in a space</strong> is counted by the app while the space is on screen, only to show you “You’ve been here n min”. It is not stored or sent anywhere, and you can turn the note off.</li>
+        </ul>
+
         <h2 id="not-collected">3. What we do not collect</h2>
         <p>Gwydion has:</p>
         <ul>
@@ -133,11 +145,12 @@
           <li><strong>Removing a source</strong> deletes it together with its cached items, their reading state, their place in editions, their search index entries and their cached images.</li>
           <li><strong>Removing a saved item</strong> deletes the bookmark and its note.</li>
           <li><strong>Removing a Mastodon or Bluesky account</strong> asks the server to revoke Gwydion’s access where it supports that, deletes the sign-in token from the Keychain, and deletes the account’s cached posts, their reading state, their place in editions, their search entries and their cached images. Saved items you created from those posts are kept until you remove them.</li>
+          <li><strong>Signing out of a web space</strong> (“Sign Out and Clear Data”) deletes that space’s cookies, sign-in and site data from the device; the space stays in your list. <strong>Removing a space</strong> deletes the space and its data, and <strong>Remove All Spaces</strong> in Settings deletes every space and its data. Turning the Web spaces setting off hides them but keeps them until you remove them. Data a website keeps on its own servers is not affected; ask that website.</li>
           <li><strong>Deleting the app</strong> deletes everything Gwydion has stored on the device, including its database, image cache and settings. Copies inside backups you made earlier, or exports you saved elsewhere, are not affected.</li>
         </ul>
 
         <h2 id="future">6. Future features</h2>
-        <p>Some features are planned but do not exist yet, including “web spaces” that open certain websites in a separate, isolated browser. Before any of these ship, we will describe exactly what data they use, where it is stored and who it is shared with, and update this policy. Each update will be recorded in the dated changelog below.</p>
+        <p>Some features are planned but do not exist yet. Before any of these ship, we will describe exactly what data they use, where it is stored and who it is shared with, and update this policy. Each update will be recorded in the dated changelog below.</p>
 
         <h2 id="website">7. This website</h2>
         <p>gwydion.app is a static website. It sets no cookies, runs no analytics or tracking scripts, loads nothing from third-party servers and contains no forms.</p>
@@ -150,6 +163,7 @@
         <p>If this policy changes, the new version will be published on this page with a new effective date, and a short entry will be added to the changelog below. Changes that affect what data is used will be made before the feature that needs them ships.</p>
         <h3>Changelog</h3>
         <ul>
+          <li><strong>12 December 2026:</strong> added experimental web spaces: off by default; each space is the real website with its own sign-in, stored separately on the device, never read by Gwydion; temporary copies of files you upload in a space; how to sign out and delete a space’s data.</li>
           <li><strong>12 December 2026:</strong> added video and audio: they stream from their host only when you tap play, over <code>https</code> from public servers (checked again after redirects and for every part of a streaming playlist), without cookies and without being saved, and the “Play video” setting. Described the content delivery networks a video may point to and the system player’s per-playback session identifier.</li>
           <li><strong>12 December 2026:</strong> added the settings for services that ask not to be fetched (Flickr, Lobsters, Stack Exchange, Wikipedia, Codeberg): off by default; when on, what is fetched from them.</li>
           <li><strong>12 December 2026:</strong> described the extra pages checked for GitLab links and fediverse handles (GoToSocial).</li>

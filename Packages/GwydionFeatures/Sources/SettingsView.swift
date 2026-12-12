@@ -14,6 +14,8 @@ struct SettingsView: View {
     @State private var confirmingRobots: SourcePlatform?
     @State private var showsRobotsConfirmation = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var confirmingWebSpaces = false
+    @State private var confirmingRemoveAllSpaces = false
 
     init(model: AppModel) {
         self.model = model
@@ -127,9 +129,30 @@ struct SettingsView: View {
                     } footer: {
                         Text("Off by default. These services publish feeds, but their robots.txt files ask automated programs not to fetch them. When one is on, you can add it, and Gwydion fetches only the feeds you add. When off, its sources are kept but not refreshed.", bundle: .module)
                     }
+                    Section {
+                        Toggle(isOn: webSpacesBinding) {
+                            Label(LocalizedStringResource("Web spaces", bundle: .module), systemImage: "globe")
+                        }
+                        .accessibilityIdentifier("settings-web-spaces")
+                        // Also when no space is listed but stores remain (saved spaces unreadable, a failed deletion).
+                        if model.webSpaces.hasStoredData {
+                            Button(LocalizedStringResource("Remove All Spaces", bundle: .module), role: .destructive) {
+                                confirmingRemoveAllSpaces = true
+                            }
+                            .accessibilityIdentifier("settings-remove-all-spaces")
+                        }
+                    } header: {
+                        Text("Experimental", bundle: .module)
+                    } footer: {
+                        Text("Opens websites such as X or Instagram in a Spaces tab, each in its own isolated browser with its own sign-in. Not yet verified on physical devices. Turning it off hides the tab and keeps your spaces until you remove them.", bundle: .module)
+                    }
                     Section(LocalizedStringResource("Privacy", bundle: .module)) {
                         Text("Everything stays on this device. Gwydion has no Gwydion account, analytics or advertising. It only contacts the feed addresses you add and the servers of Mastodon or Bluesky accounts you connect.", bundle: .module)
                             .font(.footnote)
+                        if preferences.webSpacesEnabled {
+                            Text("With web spaces on, each space you open also contacts its website directly, under that website’s own cookies, tracking and privacy policy.", bundle: .module)
+                                .font(.footnote)
+                        }
                     }
                     Section {
                         LabeledContent {
@@ -145,6 +168,7 @@ struct SettingsView: View {
             }
             .gwydionBackdrop()
             .task { imageCacheBytes = await model.imageCacheBytes() }
+            .task { await model.webSpaces.refreshStoreInventory() }
             .alert(
                 Text("Turn on YouTube channels?", bundle: .module),
                 isPresented: $confirmingYouTube
@@ -163,6 +187,27 @@ struct SettingsView: View {
                 Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
             } message: { platform in
                 Text("\(platform.displayName) asks automated programs not to fetch its feed addresses, in its robots.txt file. Gwydion fetches only the feeds you add, like any feed reader, and does not crawl the site. Decide whether you are comfortable with that. Fetching a feed shows the service your IP address.", bundle: .module)
+            }
+            .alert(
+                Text("Turn on web spaces?", bundle: .module),
+                isPresented: $confirmingWebSpaces
+            ) {
+                Button(LocalizedStringResource("Turn On", bundle: .module)) { preferences.webSpacesEnabled = true }
+                Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
+            } message: {
+                Text("A space is the real website, with its own sign-in. Each space is stored separately on this device. The website’s own tracking and cookies apply inside it. Gwydion never reads its pages or mixes them into your editions. This feature is experimental.", bundle: .module)
+            }
+            .confirmationDialog(
+                Text("Remove every space?", bundle: .module),
+                isPresented: $confirmingRemoveAllSpaces,
+                titleVisibility: .visible
+            ) {
+                Button(LocalizedStringResource("Remove All Spaces", bundle: .module), role: .destructive) {
+                    Task { await model.webSpaces.removeAll() }
+                }
+                Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}
+            } message: {
+                Text("Deletes every space and its sign-in, cookies and site data from this device.", bundle: .module)
             }
             .navigationTitle(Text("Settings", bundle: .module))
             .toolbar {
@@ -212,6 +257,20 @@ struct SettingsView: View {
                     showsRobotsConfirmation = true
                 } else {
                     preferences.robotsOptIns.remove(platform)
+                }
+            }
+        )
+    }
+
+    /// Turning web spaces on explains them first; turning them off only hides the tab (spaces and data are kept).
+    private var webSpacesBinding: Binding<Bool> {
+        Binding(
+            get: { preferences.webSpacesEnabled },
+            set: { isOn in
+                if isOn {
+                    confirmingWebSpaces = true
+                } else {
+                    preferences.webSpacesEnabled = false
                 }
             }
         )

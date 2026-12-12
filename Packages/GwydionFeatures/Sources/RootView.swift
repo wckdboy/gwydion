@@ -1,8 +1,11 @@
 import GwydionDesignSystem
+import GwydionWebSpaces
 import SwiftUI
 
 public enum AppTab: Hashable {
     case today, sources, saved, search
+    /// Experimental web spaces (ADR-0006); only while Settings → Experimental → Web spaces is on.
+    case spaces
 }
 
 /// Today / Sources / Saved / Search. Tab bar on iPhone; adapts to a sidebar on iPad and Mac.
@@ -100,12 +103,21 @@ public struct RootView: View {
             // A count beside Saved in the iPad sidebar; not a badge on a tab bar, where it would read as
             // something waiting to be handled.
             .badge(chrome.showsSidebar ? model.bookmarks.count : 0)
+            if model.preferences.webSpacesEnabled {
+                Tab(LocalizedStringResource("Spaces", bundle: .module), systemImage: "globe", value: AppTab.spaces) {
+                    WebSpacesView(library: model.webSpaces)
+                        .modifier(TabPlacementProbe(chrome: chrome))
+                }
+            }
             Tab(LocalizedStringResource("Search", bundle: .module), systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView(model: model)
                     .modifier(TabPlacementProbe(chrome: chrome))
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .onChange(of: model.preferences.webSpacesEnabled) { _, enabled in
+            if !enabled, tab == .spaces { tab = .sources }
+        }
         .environment(\.appChrome, chrome)
         // Settings is one sheet for the whole window: Sources' toolbar button and ⌘, (GwydionCommands) both open it.
         .environment(\.openGwydionSettings, OpenSettingsAction { openSettings() })

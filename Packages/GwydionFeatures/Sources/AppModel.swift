@@ -4,6 +4,7 @@ import GwydionCore
 import GwydionEditions
 import GwydionNetworking
 import GwydionStorage
+import GwydionWebSpaces
 import Observation
 
 /// Main-actor UI state. All I/O, parsing and SQLite work runs on the storage, refresh and edition
@@ -36,6 +37,8 @@ public final class AppModel {
     let mediaPreflight: MediaPreflight
     /// The device's network path (`NWPathMonitor`), which decides when the app says "You're offline".
     let networkPath: (any NetworkPathObserving)?
+    /// Experimental web spaces (ADR-0006): the user's spaces and their isolated website data stores.
+    public let webSpaces: WebSpaceLibrary
 
     // State
     public private(set) var phase: Phase = .loading
@@ -64,6 +67,7 @@ public final class AppModel {
         preferences: ReadingPreferences = ReadingPreferences(),
         images: ImagePipeline = ImagePipeline(),
         networkPath: (any NetworkPathObserving)? = nil,
+        webSpaces: WebSpaceLibrary? = nil,
         clock: any Clock = SystemClock()
     ) {
         let bundle = DemoFeedFixtures.makeBundle(referenceDate: clock.now())
@@ -79,6 +83,7 @@ public final class AppModel {
         self.preferences = preferences
         self.images = images
         self.networkPath = networkPath
+        self.webSpaces = webSpaces ?? WebSpaceLibrary(persistence: UserDefaultsWebSpaceState(), dataStores: WebKitDataStores())
         self.feedResolver = FeedResolver(http: httpClient)
         self.accountService = AccountService(
             accounts: store,
@@ -122,13 +127,17 @@ public final class AppModel {
         // cookies here keeps media servers (AVPlayer uses the shared store) from setting any (ADR-0005).
         HTTPCookieStorage.shared.cookieAcceptPolicy = .never
         let preferences: ReadingPreferences
+        let webSpaces: WebSpaceLibrary
         if inMemory {
             // UI tests start from default preferences each launch, like the in-memory library.
             let suite = "gwydion.uitests"
             UserDefaults.standard.removePersistentDomain(forName: suite)
-            preferences = ReadingPreferences(defaults: UserDefaults(suiteName: suite) ?? .standard)
+            let defaults = UserDefaults(suiteName: suite) ?? .standard
+            preferences = ReadingPreferences(defaults: defaults)
+            webSpaces = WebSpaceLibrary(persistence: UserDefaultsWebSpaceState(defaults: defaults), dataStores: WebKitDataStores())
         } else {
             preferences = ReadingPreferences()
+            webSpaces = WebSpaceLibrary(persistence: UserDefaultsWebSpaceState(), dataStores: WebKitDataStores())
         }
         // Feeds, discovery and sign-in never contact a platform the app does not offer, not even through a
         // redirect (ADR-0004; YouTube only when the user turned it on, Reddit ended RSS).
@@ -141,7 +150,8 @@ public final class AppModel {
                 httpClient: http,
                 preferences: preferences,
                 images: Self.makeImagePipeline(gate: gate, onDisk: false),
-                networkPath: path
+                networkPath: path,
+                webSpaces: webSpaces
             )
         }
         do {
@@ -158,12 +168,13 @@ public final class AppModel {
                 credentials: KeychainCredentialStore(),
                 preferences: preferences,
                 images: Self.makeImagePipeline(gate: gate),
-                networkPath: path
+                networkPath: path,
+                webSpaces: webSpaces
             )
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
             let store = try! await GwydionStore.openInMemory()
-            let model = AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false))
+            let model = AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false), webSpaces: webSpaces)
             model.phase = .failed(error.localizedDescription)
             return model
         }
@@ -253,6 +264,9 @@ public final class AppModel {
         await reload()
         if case .failed = phase { return }
         phase = .ready
+        // Web spaces (ADR-0006), even while the switch is off: delete upload copies and data stores no space owns,
+        // and finish deletions a previous run could not.
+        Task { await webSpaces.cleanUpAtLaunch() }
         if !sources.isEmpty, isStale {
             await refresh(reason: .launch)
         }
