@@ -45,7 +45,7 @@ public enum ImageReferencePolicy {
 
     /// Well-known tracking pixel and beacon URL patterns.
     public static func isTrackingURL(_ url: URL) -> Bool {
-        let host = (url.host ?? "").lowercased()
+        let host = DomainMatching.normalized(url.host ?? "")
         let path = url.path.lowercased()
 
         if DomainMatching.host(host, isWithinAnyOf: trackingHosts) { return true }

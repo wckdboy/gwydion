@@ -548,3 +548,22 @@ struct ProviderRecognitionRound2Tests {
         #expect(resolve("Vimeo has discontinued its RSS feeds.", "da") == "Vimeo er holdt op med at tilbyde RSS-feeds.")
     }
 }
+
+@Suite("Recognition and trailing root dots")
+struct RecognitionTrailingDotTests {
+    @Test("A trailing dot does not hide a platform from recognition (issue #52)")
+    func trailingDot() {
+        for (plain, dotted) in [("https://music.youtube.com/watch?v=1", "https://music.youtube.com./watch?v=1"),
+                                ("https://old.reddit.com/r/swift", "https://old.reddit.com./r/swift"),
+                                ("https://player.vimeo.com/video/1", "https://player.vimeo.com./video/1"),
+                                ("https://staff.tumblr.com/", "https://staff.tumblr.com./")] {
+            let expected = ProviderRecognizer.recognize(plain)
+            let actual = ProviderRecognizer.recognize(dotted)
+            switch (expected, actual) {
+            case (.unsupported(let a, _), .unsupported(let b, _)): #expect(a == b, "\(dotted)")
+            case (.plan(let a), .plan(let b)): #expect(a.platform == b.platform, "\(dotted)")
+            default: Issue.record("\(dotted): \(actual) vs \(expected)")
+            }
+        }
+    }
+}

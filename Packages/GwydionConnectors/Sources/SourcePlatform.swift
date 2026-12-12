@@ -140,7 +140,8 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         case .bluesky: return .bluesky
         case .rss, .atom, .jsonFeed, .demo: break
         }
-        guard let host = feedURL.host?.lowercased() else { return .web }
+        // Without trailing root dots: `music.youtube.com.` names the same host as `music.youtube.com`.
+        guard let host = feedURL.host.map(DomainMatching.normalized) else { return .web }
         let bare = ProviderRecognizer.strippedHost(host)
         let path = feedURL.path
 
