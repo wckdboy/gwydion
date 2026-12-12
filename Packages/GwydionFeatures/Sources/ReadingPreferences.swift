@@ -2,6 +2,23 @@ import Foundation
 import GwydionCore
 import GwydionEditions
 import Observation
+import SwiftUI
+
+/// App appearance. Dark graphite is the default look (GWYDION.md §5); Light and System stay available.
+public enum AppearanceChoice: String, CaseIterable, Identifiable, Sendable {
+    case dark, light, system
+
+    public var id: String { rawValue }
+
+    /// `nil` follows the system setting.
+    public var colorScheme: ColorScheme? {
+        switch self {
+        case .dark: .dark
+        case .light: .light
+        case .system: nil
+        }
+    }
+}
 
 /// Local, user-controlled reading settings persisted in `UserDefaults` (never synced or uploaded).
 @MainActor
@@ -13,6 +30,7 @@ public final class ReadingPreferences {
     public var itemBudget: Int { didSet { defaults.set(itemBudget, forKey: Keys.budget) } }
     public var windowDays: Int { didSet { defaults.set(windowDays, forKey: Keys.window) } }
     public var mutedKeywords: [String] { didSet { defaults.set(mutedKeywords, forKey: Keys.muted) } }
+    public var appearance: AppearanceChoice { didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) } }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -20,6 +38,7 @@ public final class ReadingPreferences {
         itemBudget = defaults.object(forKey: Keys.budget) as? Int ?? 50
         windowDays = defaults.object(forKey: Keys.window) as? Int ?? 7
         mutedKeywords = defaults.stringArray(forKey: Keys.muted) ?? []
+        appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceChoice.init(rawValue:)) ?? .dark
     }
 
     public var editionPolicy: EditionPolicy {
@@ -37,5 +56,6 @@ public final class ReadingPreferences {
         static let budget = "edition.budget"
         static let window = "edition.windowDays"
         static let muted = "filter.mutedKeywords"
+        static let appearance = "app.appearance"
     }
 }

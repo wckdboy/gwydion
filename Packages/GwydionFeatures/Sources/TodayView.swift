@@ -31,7 +31,7 @@ struct TodayView: View {
                             message: Text("Your edition stays in order on the left. Nothing new is added while you read.", bundle: .module),
                             systemImage: "doc.text"
                         )
-                        .background(GwydionColor.canvas)
+                        .gwydionBackdrop()
                     }
                 }
             }
@@ -47,7 +47,7 @@ struct TodayView: View {
 
     private func decorated(_ view: some View) -> some View {
         view
-            .background(GwydionColor.canvas)
+            .gwydionBackdrop()
             .navigationTitle(Text("Today", bundle: .module))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -90,6 +90,7 @@ struct TodayView: View {
                         }
                         .pickerStyle(.segmented)
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
                 }
                 switch segment {
@@ -99,6 +100,7 @@ struct TodayView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .cardRowSpacing()
             .readableColumn()
             .animation(nil, value: segment)
         }
@@ -142,6 +144,7 @@ struct TodayView: View {
             }
         }
         .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
     // MARK: Edition
@@ -161,9 +164,11 @@ struct TodayView: View {
                     }
                     .frame(minHeight: GwydionSpacing.touchTarget)
                 }
+                .glassRows()
             }
             if edition.edition.status == .completed || (edition.isReadyToComplete && !edition.visibleEntries.isEmpty) {
                 Section { CompletionView(model: model, edition: edition, segment: $segment, selectTab: selectTab) }
+                    .glassRows()
             } else if edition.visibleEntries.isEmpty {
                 Section {
                     StateMessage(
@@ -172,6 +177,7 @@ struct TodayView: View {
                         systemImage: "tray"
                     )
                 }
+                .glassRows()
             }
             Section {
                 ForEach(edition.visibleEntries) { entry in
@@ -190,9 +196,10 @@ struct TodayView: View {
                     systemImage: "book.pages"
                 ) {
                     Button(LocalizedStringResource("Begin edition", bundle: .module)) { Task { await model.startNewEdition() } }
-                        .buttonStyle(.borderedProminent)
+                        .gwydionPrimaryButton()
                 }
             }
+            .glassRows()
         }
     }
 
@@ -256,6 +263,7 @@ struct TodayView: View {
                     message: Text("Refresh to fetch your sources.", bundle: .module),
                     systemImage: "tray"
                 )
+                .listRowBackground(GlassRowBackground())
             }
             ForEach(model.allItems) { item in
                 SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
@@ -277,6 +285,7 @@ struct TodayView: View {
                     message: Text("Items matching your muted keywords appear here with the reason. Nothing is deleted.", bundle: .module),
                     systemImage: "line.3.horizontal.decrease.circle"
                 )
+                .listRowBackground(GlassRowBackground())
             }
             ForEach(filtered) { entry in
                 if let item = model.itemsByID[entry.itemID] {
@@ -292,6 +301,7 @@ struct TodayView: View {
                             .font(.footnote)
                             .frame(minHeight: GwydionSpacing.touchTarget)
                     }
+                    .listRowBackground(GlassRowBackground(isSelected: sizeClass == .regular && selection == item.id))
                 }
             }
         }
@@ -337,10 +347,10 @@ struct CompletionView: View {
     @ViewBuilder
     private var actions: some View {
         if !edition.filteredEntries.isEmpty {
-            Button(LocalizedStringResource("Review filtered", bundle: .module)) { segment = .filtered }.buttonStyle(.bordered)
+            Button(LocalizedStringResource("Review filtered", bundle: .module)) { segment = .filtered }.gwydionSecondaryButton()
         }
-        Button(LocalizedStringResource("View saved", bundle: .module)) { selectTab(.saved) }.buttonStyle(.bordered)
-        Button(LocalizedStringResource("Start another edition", bundle: .module)) { Task { await model.startNewEdition() } }.buttonStyle(.bordered)
+        Button(LocalizedStringResource("View saved", bundle: .module)) { selectTab(.saved) }.gwydionSecondaryButton()
+        Button(LocalizedStringResource("Start another edition", bundle: .module)) { Task { await model.startNewEdition() } }.gwydionSecondaryButton()
     }
 }
 
@@ -364,14 +374,14 @@ struct OnboardingView: View {
                         Label(LocalizedStringResource("Add a feed or import OPML", bundle: .module), systemImage: "plus")
                             .frame(maxWidth: .infinity, minHeight: GwydionSpacing.touchTarget)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .gwydionPrimaryButton()
                     Button {
                         Task { await model.loadDemo() }
                     } label: {
                         Label(LocalizedStringResource("Explore with demo feeds", bundle: .module), systemImage: "sparkles.rectangle.stack")
                             .frame(maxWidth: .infinity, minHeight: GwydionSpacing.touchTarget)
                     }
-                    .buttonStyle(.bordered)
+                    .gwydionSecondaryButton()
                     Text("Demo feeds contain synthetic articles and make no network requests.", bundle: .module)
                         .font(.footnote)
                         .foregroundStyle(GwydionColor.muted)
