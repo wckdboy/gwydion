@@ -135,16 +135,31 @@ enum MediaPlayerFactory {
 /// `.moviePlayback`, so its sound plays with the silent switch on; a muted looping clip uses `.ambient` and leaves
 /// other apps' audio alone. When the last player stops the session is deactivated with
 /// `.notifyOthersOnDeactivation`, so interrupted audio can resume. The audio background mode exists only for
-/// Picture in Picture (issue #50): a video the user tapped may continue in PiP; nothing starts on its own.
+/// Picture in Picture (issue #50) and for Listen (issue #54): a video the user tapped may continue in PiP, and an
+/// article the user asked to hear keeps being read; nothing starts on its own.
+///
+/// Video and Listen never talk over each other: each announces itself when it starts making sound
+/// (`ownerDidChange`), and the other pauses.
 @MainActor
 enum MediaAudioSession {
     private static var activePlayers = 0
+
+    /// Who just started making sound.
+    enum Owner: String {
+        case video, speech
+    }
+
+    /// Posted on the main thread with `ownerKey` set to an `Owner` raw value.
+    nonisolated static let ownerDidChange = Notification.Name("app.gwydion.audioOwnerDidChange")
+    nonisolated static let ownerKey = "owner"
 
     static func begin(silent: Bool) {
         let session = AVAudioSession.sharedInstance()
         do {
             if silent {
-                try session.setCategory(.ambient, mode: .default)
+                // A muted loop never downgrades a session that is already playing sound (a tapped video, or Listen
+                // reading in the background); it only sets `.ambient` when nothing else holds the session.
+                if activePlayers == 0 { try session.setCategory(.ambient, mode: .default) }
             } else {
                 try session.setCategory(.playback, mode: .moviePlayback)
             }
@@ -153,6 +168,31 @@ enum MediaAudioSession {
             // Playback still works with the default session; only the silent-switch behaviour differs.
         }
         activePlayers += 1
+        if !silent { announce(.video) }
+    }
+
+    /// Listen (issue #54): spoken audio, so other apps' audio is interrupted rather than mixed, and the system
+    /// treats it as speech (for example when it pauses for navigation prompts).
+    static func beginSpeech() {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .spokenAudio)
+            try session.setActive(true)
+        } catch {
+            // Speech still plays with the default session; only background and silent-switch behaviour differ.
+        }
+        activePlayers += 1
+    }
+
+    /// Tells the other kind of playback to pause. Also used when a paused video or reading resumes.
+    static func announce(_ owner: Owner) {
+        if owner == .speech {
+            // A video's session mode may still be set; reading is spoken audio again.
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        } else {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        }
+        NotificationCenter.default.post(name: ownerDidChange, object: nil, userInfo: [ownerKey: owner.rawValue])
     }
 
     static func end() {

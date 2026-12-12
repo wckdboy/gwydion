@@ -63,11 +63,23 @@ public actor EditionEngine {
     /// are used for source-title keywords and in reasons such as "duplicate of a post from …".
     public func startNewEdition(policy: EditionPolicy = .default) async throws -> EditionSnapshot {
         let now = clock.now()
-        let zone = timeZone()
         if let previous = try await editions.activeEdition() {
             let status: EditionStatus = previous.isReadyToComplete ? .completed : .superseded
             try await editions.setEditionStatus(editionID: previous.edition.id, status: status)
         }
+        let snapshot = try await buildEdition(policy: policy, now: now)
+        try await editions.saveEditionSnapshot(snapshot)
+        return snapshot
+    }
+
+    /// Whether an edition started now would show at least one entry: the same build as `startNewEdition`, but
+    /// nothing is saved and the active edition is left alone. Lets a shortcut avoid starting an empty edition.
+    public func newEditionWouldShowEntries(policy: EditionPolicy = .default) async throws -> Bool {
+        try await !buildEdition(policy: policy, now: clock.now()).visibleEntries.isEmpty
+    }
+
+    private func buildEdition(policy: EditionPolicy, now: Date) async throws -> EditionSnapshot {
+        let zone = timeZone()
         let windowStart = policy.readingWindow.map { now.addingTimeInterval(-$0) }
         let candidates = try await items.listEditionCandidates(
             ingestedAtOrBefore: now,
@@ -77,7 +89,7 @@ public actor EditionEngine {
         for source in try await sources?.listSources() ?? [] {
             sourceTitles[source.id] = source.title
         }
-        let snapshot = EditionBuilder.build(
+        return EditionBuilder.build(
             id: makeID(),
             title: Self.title(for: now, in: zone),
             candidates: candidates,
@@ -87,8 +99,6 @@ public actor EditionEngine {
             timeZone: zone,
             sourceTitles: sourceTitles
         )
-        try await editions.saveEditionSnapshot(snapshot)
-        return snapshot
     }
 
     /// Explicitly marks an entry read, skipped, or (undo) unread, mirroring it into `ItemState`.

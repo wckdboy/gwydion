@@ -22,6 +22,9 @@ struct LocalizationTests {
         "Packages/GwydionFeatures/Sources/Localizable.xcstrings",
         "Packages/GwydionWebSpaces/Sources/Localizable.xcstrings",
         "Apps/Gwydion/Resources/InfoPlist.xcstrings",
+        // App Intents titles and App Shortcut phrases (issue #54).
+        "Apps/Gwydion/Resources/Localizable.xcstrings",
+        "Apps/Gwydion/Resources/AppShortcuts.xcstrings",
     ]
 
     /// Foundation-only packages localize with `String(localized: "…", bundle: .module)`; each literal

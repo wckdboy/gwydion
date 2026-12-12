@@ -255,4 +255,51 @@ struct FeedRefreshCoordinatorTests {
         #expect(report.insertedCount == expected)
         #expect(try await store.search(SearchQuery(text: "FTS5")).isEmpty == false)
     }
+    @Test("Cancelling the caller stops a hanging refresh promptly and leaves source health alone")
+    func cancellationReachesTheSharedRun() async throws {
+        let store = try await makeStore(sources: [makeSource("slow")])
+        // Hangs for a minute unless cancelled (Task.sleep throws on cancellation, as URLSession's async API does).
+        let slow = StubConnector(delayNanoseconds: 60_000_000_000) { request, _ in Self.page(request.source.id, ["1"]) }
+        let sut = coordinator(store: store, clock: FixedClock(date: t0), connectors: ["slow": slow])
+
+        let started = ContinuousClock.now
+        let caller = Task { await sut.refreshAll(reason: .background) }
+        while slow.callCount == 0 { await Task.yield() }
+        caller.cancel()
+        let report = await caller.value
+
+        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(report.wasCancelled)
+        #expect(report.insertedCount == 0)
+        let source = try #require(try await store.source(id: "slow"))
+        #expect(source.health != .failed, "a cancelled run must not mark the source as failing")
+        #expect(source.lastErrorMessage == nil)
+
+        // The next refresh starts a fresh run instead of joining the cancelled one.
+        let fast = StubConnector { request, _ in Self.page(request.source.id, ["1"]) }
+        let next = coordinator(store: store, clock: FixedClock(date: t0), connectors: ["slow": fast])
+        let fresh = await next.refreshAll()
+        #expect(!fresh.wasCancelled)
+        #expect(fresh.insertedCount == 1)
+    }
+
+    @Test("A refresh another caller is still waiting on keeps running when one caller is cancelled")
+    func sharedRunSurvivesOneCancelledCaller() async throws {
+        let store = try await makeStore(sources: [makeSource("a")])
+        let a = StubConnector(delayNanoseconds: 200_000_000) { request, _ in Self.page(request.source.id, ["1"]) }
+        let sut = coordinator(store: store, clock: FixedClock(date: t0), connectors: ["a": a])
+
+        let first = Task { await sut.refreshAll() }
+        while a.callCount == 0 { await Task.yield() }
+        let second = Task { await sut.refreshAll() }
+        // Give the second caller time to join the shared run before the first is cancelled.
+        try await Task.sleep(for: .milliseconds(50))
+        first.cancel()
+        let report = await second.value
+        _ = await first.value
+
+        #expect(!report.wasCancelled)
+        #expect(report.insertedCount == 1)
+        #expect(a.callCount == 1)
+    }
 }
