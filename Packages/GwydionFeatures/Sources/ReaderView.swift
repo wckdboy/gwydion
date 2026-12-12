@@ -398,16 +398,18 @@ extension ReaderView {
                 Button {
                     Task { await model.reopenAfterUndo(itemID: item.id) }
                 } label: {
-                    Label(
-                        entry.completionState == .read
-                            ? LocalizedStringResource("Read · Undo", bundle: .module)
-                            : LocalizedStringResource("Skipped · Undo", bundle: .module),
-                        systemImage: "arrow.uturn.backward"
-                    )
+                    // Text as well as the glyph: an icon alone cannot say whether the item was read or skipped, and
+                    // reads as Back. A plain stack, because toolbars draw a `Label` as its icon only.
+                    let title = entry.completionState == .read
+                        ? LocalizedStringResource("Read · Undo", bundle: .module)
+                        : LocalizedStringResource("Skipped · Undo", bundle: .module)
+                    HStack(spacing: GwydionSpacing.xxs) {
+                        Image(systemName: "arrow.uturn.backward").accessibilityHidden(true)
+                        Text(title)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(title))
                 }
-                // Text as well as the glyph: an icon alone cannot say whether the item was read or skipped, and
-                // reads as Back.
-                .labelStyle(.titleAndIcon)
             }
         }
     }
