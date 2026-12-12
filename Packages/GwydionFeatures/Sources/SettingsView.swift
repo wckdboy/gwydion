@@ -1,3 +1,4 @@
+import GwydionCore
 import GwydionDesignSystem
 import SwiftUI
 
@@ -5,7 +6,6 @@ struct SettingsView: View {
     let model: AppModel
     @Bindable var preferences: ReadingPreferences
     @Environment(\.dismiss) private var dismiss
-    @State private var newKeyword = ""
     @State private var imageCacheBytes: Int?
     @State private var imageCacheClearFailed = false
 
@@ -53,19 +53,18 @@ struct SettingsView: View {
                         Text("Text size follows your system Dynamic Type setting.", bundle: .module)
                     }
                     Section {
-                        ForEach(preferences.mutedKeywords, id: \.self) { keyword in
-                            Text(verbatim: keyword)
+                        NavigationLink {
+                            FiltersView(model: model)
+                        } label: {
+                            LabeledContent {
+                                Text("\(activeFilterCount) on", bundle: .module)
+                            } label: {
+                                Label(LocalizedStringResource("Filters", bundle: .module), systemImage: "line.3.horizontal.decrease.circle")
+                            }
                         }
-                        .onDelete { preferences.mutedKeywords.remove(atOffsets: $0) }
-                        HStack {
-                            TextField(LocalizedStringResource("Add keyword", bundle: .module), text: $newKeyword).onSubmit(addKeyword)
-                            Button(LocalizedStringResource("Add", bundle: .module), action: addKeyword)
-                                .disabled(newKeyword.trimmingCharacters(in: .whitespaces).isEmpty)
-                        }
-                    } header: {
-                        Text("Muted keywords", bundle: .module)
+                        .accessibilityIdentifier("settings-filters")
                     } footer: {
-                        Text("Matching items move to Filtered with the reason shown. Nothing is deleted, and you can move any item back.", bundle: .module)
+                        Text("Label, collapse or move posts to Filtered by keyword, source, author, language and more. Nothing is deleted.", bundle: .module)
                     }
                     Section {
                         Toggle(LocalizedStringResource("Load images", bundle: .module), isOn: $preferences.loadImages)
@@ -132,10 +131,12 @@ struct SettingsView: View {
         return "\(version) (\(build))"
     }
 
-    private func addKeyword() {
-        let trimmed = newKeyword.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !preferences.mutedKeywords.contains(trimmed) else { return }
-        preferences.mutedKeywords.append(trimmed)
-        newKeyword = ""
+    private var activeFilterCount: Int {
+        preferences.filterRules.rules.filter { rule in
+            guard rule.isEnabled, rule.action != FilterAction.none else { return false }
+            // An empty language allow-list matches nothing, so it does not count as an active filter.
+            if case let .languages(allowed, _) = rule.condition, allowed.isEmpty { return false }
+            return true
+        }.count
     }
 }

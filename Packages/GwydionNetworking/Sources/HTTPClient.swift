@@ -206,19 +206,25 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
     private let resolver: any HostResolver
     /// Test seam only: extra `URLProtocol` classes for the ephemeral session (stub transports).
     private let protocolClasses: [AnyClass]
+    /// Caller-owned destination rule, checked before the first request and before every redirect hop. It
+    /// returns a refusal reason for URLs the app must never contact (e.g. platforms awaiting owner sign-off),
+    /// so a redirect cannot reach them either. `nil` allows the URL.
+    private let refusesDestination: (@Sendable (URL) -> String?)?
 
     public init(
         policy: URLSafetyPolicy = .default,
         userAgent: String = "Gwydion/0.1",
         maxRedirects: Int = 5,
         resolver: any HostResolver = SystemHostResolver(),
-        protocolClasses: [AnyClass] = []
+        protocolClasses: [AnyClass] = [],
+        refusesDestination: (@Sendable (URL) -> String?)? = nil
     ) {
         self.policy = policy
         self.userAgent = userAgent
         self.maxRedirects = maxRedirects
         self.resolver = resolver
         self.protocolClasses = protocolClasses
+        self.refusesDestination = refusesDestination
     }
 
     public func perform(_ request: HTTPRequest) async throws -> HTTPResponse {
@@ -230,6 +236,7 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
         while true {
             let remaining = deadline.timeIntervalSinceNow
             guard remaining > 0 else { throw GwydionError.transient(String(localized: "Request timed out.", bundle: .module)) }
+            if let reason = refusesDestination?(url) { throw GwydionError.unsupported(reason) }
             try await AddressGuard.check(url, policy: policy, resolver: resolver)
             let response = try await performSingle(current, url: url, delegate: hops, remaining: deadline.timeIntervalSinceNow)
             if let next = RedirectPlanner.next(after: current.with(url: url), response: response) {

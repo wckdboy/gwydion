@@ -36,7 +36,13 @@ public final class ReadingPreferences {
     public var useSerifBody: Bool { didSet { defaults.set(useSerifBody, forKey: Keys.serif) } }
     public var itemBudget: Int { didSet { defaults.set(itemBudget, forKey: Keys.budget) } }
     public var windowDays: Int { didSet { defaults.set(windowDays, forKey: Keys.window) } }
-    public var mutedKeywords: [String] { didSet { defaults.set(mutedKeywords, forKey: Keys.muted) } }
+    /// Filter rules (`gwydion-filter-rules/v1`, issue #17). Changes apply to the next edition only.
+    public var filterRules: FilterRuleSet {
+        didSet {
+            guard filterRules != oldValue, let data = try? filterRules.jsonData() else { return }
+            defaults.set(data, forKey: Keys.ruleSet)
+        }
+    }
     public var appearance: AppearanceChoice { didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) } }
     public var editionLayout: EditionLayout { didSet { defaults.set(editionLayout.rawValue, forKey: Keys.layout) } }
     /// Show feed images (contacts image hosts; privacy policy "Images"). Off: cached images only.
@@ -47,19 +53,37 @@ public final class ReadingPreferences {
         useSerifBody = defaults.object(forKey: Keys.serif) as? Bool ?? true
         itemBudget = defaults.object(forKey: Keys.budget) as? Int ?? 50
         windowDays = defaults.object(forKey: Keys.window) as? Int ?? 7
-        mutedKeywords = defaults.stringArray(forKey: Keys.muted) ?? []
+        // One-time migration of the legacy muted-keyword list; the old key is not read again.
+        let loaded = FilterRulePersistence.load(
+            stored: defaults.data(forKey: Keys.ruleSet),
+            legacyMutedKeywords: defaults.stringArray(forKey: Keys.legacyMuted)
+        )
+        filterRules = loaded.ruleSet
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceChoice.init(rawValue:)) ?? .dark
         editionLayout = defaults.string(forKey: Keys.layout).flatMap(EditionLayout.init(rawValue:)) ?? .cards
         loadImages = defaults.object(forKey: Keys.images) as? Bool ?? true
+        // Stored rules this version cannot fully read (corrupt, or rule types from a newer version that the
+        // lossy decoder drops) are kept under a backup key before anything can overwrite them.
+        // Each distinct payload is kept (newest first, at most five), so repeated upgrades and downgrades never
+        // lose one.
+        if let raw = defaults.data(forKey: Keys.ruleSet), (try? loaded.ruleSet.jsonData()) != raw {
+            var backups = defaults.array(forKey: Keys.ruleSetBackups) as? [Data] ?? []
+            if !backups.contains(raw) {
+                backups.insert(raw, at: 0)
+                defaults.set(Array(backups.prefix(5)), forKey: Keys.ruleSetBackups)
+            }
+        }
+        if loaded.shouldPersist, let data = try? loaded.ruleSet.jsonData() {
+            defaults.set(data, forKey: Keys.ruleSet)
+            defaults.removeObject(forKey: Keys.legacyMuted)
+        }
     }
 
     public var editionPolicy: EditionPolicy {
         EditionPolicy(
             readingWindow: windowDays > 0 ? TimeInterval(windowDays) * 86_400 : nil,
             itemBudget: itemBudget > 0 ? itemBudget : nil,
-            filterRules: mutedKeywords.enumerated().map { index, keyword in
-                FilterRule(id: "muted-\(index)", keyword: keyword, action: .moveToFiltered)
-            }
+            ruleSet: filterRules
         )
     }
 
@@ -67,7 +91,11 @@ public final class ReadingPreferences {
         static let serif = "reader.serif"
         static let budget = "edition.budget"
         static let window = "edition.windowDays"
-        static let muted = "filter.mutedKeywords"
+        /// Legacy (issue #4) keyword list, migrated once into `ruleSet`.
+        static let legacyMuted = "filter.mutedKeywords"
+        static let ruleSet = "filter.ruleSet"
+        /// Raw stored rule sets that could not be read completely (kept, never read back automatically).
+        static let ruleSetBackups = "filter.ruleSet.unreadableBackups"
         static let appearance = "app.appearance"
         static let layout = "edition.layout"
         static let images = "media.loadImages"

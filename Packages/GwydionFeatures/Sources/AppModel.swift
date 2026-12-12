@@ -25,6 +25,8 @@ public final class AppModel {
     let demoBundle: DemoFeedFixtures.Bundle
     let preferences: ReadingPreferences
     let accountService: AccountService
+    /// Provider recognition and feed resolution for Add Source (ADR-0004).
+    let feedResolver: FeedResolver
     /// Feed images (ADR-0003): its own strict SSRF-safe client, memory + on-disk caches.
     let images: ImagePipeline
 
@@ -40,6 +42,8 @@ public final class AppModel {
     public private(set) var isRefreshing = false
     public private(set) var lastReport: RefreshReport?
     public var transientError: String?
+    /// A short confirmation shown briefly over the current screen (e.g. after muting a source).
+    public var transientNotice: String?
 
     public init(
         store: GwydionStore,
@@ -61,6 +65,7 @@ public final class AppModel {
         self.demoBundle = bundle
         self.preferences = preferences
         self.images = images
+        self.feedResolver = FeedResolver(http: httpClient)
         self.accountService = AccountService(
             accounts: store,
             sources: store,
@@ -74,6 +79,11 @@ public final class AppModel {
             sources: store,
             items: store,
             connectorFor: { source -> (any FeedConnector)? in
+                // One enforcement point for every path (Add Source, OPML import, existing sources): platforms
+                // the app does not offer (YouTube pending owner sign-off, Reddit) are never fetched.
+                guard ProviderAvailability.isAvailable(SourcePlatform.identify(feedURL: source.feedURL, provider: source.provider)) else {
+                    return nil
+                }
                 switch source.provider {
                 case .demo: return demo
                 case .mastodon: return mastodon
@@ -83,15 +93,23 @@ public final class AppModel {
             },
             clock: clock
         )
-        self.engine = EditionEngine(items: store, editions: store, clock: clock)
+        self.engine = EditionEngine(items: store, editions: store, sources: store, clock: clock)
     }
 
     /// Composition root for the shipping app: on-device SQLite in Application Support.
     /// `inMemory` is used by UI tests so they never touch the user's library.
     public static func live(inMemory: Bool = false) async -> AppModel {
-        let http = URLSessionHTTPClient()
+        // Feeds, discovery and sign-in never contact a platform the app does not offer, not even through a
+        // redirect (ADR-0004; YouTube awaits owner sign-off, Reddit ended RSS).
+        let http = URLSessionHTTPClient(refusesDestination: { url in
+            let platform = SourcePlatform.identify(feedURL: url, provider: .rss)
+            return ProviderAvailability.isAvailable(platform) ? nil : ProviderAvailability.unavailableReason(platform)
+        })
         if inMemory, let store = try? await GwydionStore.openInMemory() {
-            return AppModel(store: store, httpClient: http, preferences: ReadingPreferences(defaults: UserDefaults(suiteName: "gwydion.uitests") ?? .standard))
+            // UI tests start from default preferences each launch, like the in-memory library.
+            let suite = "gwydion.uitests"
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            return AppModel(store: store, httpClient: http, preferences: ReadingPreferences(defaults: UserDefaults(suiteName: suite) ?? .standard))
         }
         do {
             let directory = try FileManager.default.url(
@@ -232,6 +250,26 @@ public final class AppModel {
         }
     }
 
+    // MARK: - Muting (applies to the next edition; the active edition is a frozen snapshot)
+
+    public func muteSource(id sourceID: String) {
+        let title = sourcesByID[sourceID]?.title ?? sourceID
+        if preferences.filterRules.muteSource(id: sourceID) {
+            transientNotice = String(localized: "Muted “\(title)”. This applies from your next edition.", bundle: .module)
+        } else {
+            transientNotice = String(localized: "“\(title)” is already muted.", bundle: .module)
+        }
+    }
+
+    public func muteAuthor(of item: FeedItem) {
+        guard let author = item.author, !author.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        if preferences.filterRules.muteAuthor(author, sourceID: item.sourceID) {
+            transientNotice = String(localized: "Muted “\(author)”. This applies from your next edition.", bundle: .module)
+        } else {
+            transientNotice = String(localized: "“\(author)” is already muted.", bundle: .module)
+        }
+    }
+
     /// Undo for the last handled entry of a completed edition: re-opens it as active.
     public func reopenAfterUndo(itemID: String) async {
         guard let snapshot = edition else { return }
@@ -346,33 +384,30 @@ public final class AppModel {
         }
     }
 
-    /// Resolves user input to subscribable feeds: the URL itself if it is a feed, otherwise the
-    /// standard `<link rel="alternate">` feeds advertised by the page. No third-party service is used.
+    /// Offline recognition of what the user typed, for live hints in Add Source. Never touches the network.
+    public func recognizeSource(_ input: String) -> ProviderRecognition {
+        feedResolver.recognize(input)
+    }
+
+    /// Resolves user input to subscribable feeds through `FeedResolver` (ADR-0004): documented feed URL
+    /// patterns and standard `<link rel="alternate">` autodiscovery only; no third-party service is used.
+    /// Platforms the app does not offer yet (`ProviderAvailability`) are refused, never added.
     public func discoverFeeds(from input: String) async throws -> [DiscoveredFeed] {
-        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.contains("://") { text = "https://" + text }
-        guard let url = URL(string: text) else {
-            throw GwydionError.unsafeURL(String(localized: "Not a valid web address.", bundle: .module))
+        switch feedResolver.recognize(input) {
+        case let .plan(plan) where !ProviderAvailability.isAvailable(plan.platform):
+            throw GwydionError.unsupported(ProviderAvailability.unavailableReason(plan.platform))
+        case let .unsupported(name, _) where ProviderAvailability.heldBack(named: name) != nil:
+            // e.g. a YouTube video link: say YouTube is not available, rather than "paste a channel link".
+            throw GwydionError.unsupported(ProviderAvailability.unavailableReason(ProviderAvailability.heldBack(named: name)!))
+        default:
+            break
         }
-        let safe = try URLValidator.validateFetchURL(url)
-        let response = try await httpClient.perform(
-            HTTPRequest(url: safe, headers: ["Accept": "application/feed+json, application/atom+xml, application/rss+xml, text/html;q=0.8, */*;q=0.5"])
-        )
-        if let parsed = try? SyndicationParser.parse(
-            data: response.body,
-            sourceID: "probe",
-            feedURL: response.finalURL,
-            ingestedAt: Date(),
-            maxItems: 1
-        ) {
-            return [DiscoveredFeed(url: response.finalURL, title: parsed.title, provider: parsed.provider)]
+        let feeds = try await feedResolver.resolve(input)
+        let offered = feeds.filter { ProviderAvailability.isAvailable($0.platform) }
+        if offered.isEmpty, let held = feeds.first {
+            throw GwydionError.unsupported(ProviderAvailability.unavailableReason(held.platform))
         }
-        let html = String(decoding: response.body.prefix(512 * 1024), as: UTF8.self)
-        let found = FeedDiscovery.discover(inHTML: html, baseURL: response.finalURL)
-        guard !found.isEmpty else {
-            throw GwydionError.unsupported(String(localized: "No RSS, Atom or JSON Feed was found at that address.", bundle: .module))
-        }
-        return found
+        return offered
     }
 
     public func subscribe(to feed: DiscoveredFeed, group: String = "General") async {
@@ -394,13 +429,29 @@ public final class AppModel {
         }
     }
 
-    public func importOPML(_ data: Data) async -> OPMLImportResult? {
+    /// What an OPML import added and skipped.
+    public struct OPMLImportSummary: Sendable, Equatable {
+        public let imported: Int
+        public let duplicates: Int
+        public let rejected: Int
+        /// Entries for platforms the app does not offer yet (YouTube pending sign-off, Reddit).
+        public let unavailable: Int
+    }
+
+    public func importOPML(_ data: Data) async -> OPMLImportSummary? {
         do {
             let result = try OPMLCodec.parse(data: data)
             let existing = Set(sources.map(\.id))
+            var imported = 0
+            var unavailable = 0
             for entry in result.entries {
+                guard ProviderAvailability.isAvailable(SourcePlatform.identify(feedURL: entry.feedURL, provider: entry.provider)) else {
+                    unavailable += 1
+                    continue
+                }
                 let id = ContentHasher.stableSourceID(feedURL: entry.feedURL)
                 guard !existing.contains(id) else { continue }
+                imported += 1
                 try await store.upsertSource(
                     Source(
                         id: id,
@@ -414,7 +465,12 @@ public final class AppModel {
             }
             await reload()
             await refresh(reason: .initialImport)
-            return result
+            return OPMLImportSummary(
+                imported: imported,
+                duplicates: result.duplicateCount,
+                rejected: result.rejectedCount,
+                unavailable: unavailable
+            )
         } catch {
             transientError = error.localizedDescription
             return nil

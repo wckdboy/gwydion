@@ -2,7 +2,7 @@ import GwydionCore
 import GwydionDesignSystem
 import SwiftUI
 
-/// Offline reader for sanitized, script-free text. Remote media is never loaded automatically.
+/// Offline reader for sanitized, script-free text. Images load through the image pipeline per "Load images"; other remote media never loads.
 ///
 /// With `pageIDs` (a frozen edition, or the current list) the reader pages horizontally between items, never
 /// beyond that list: swipe, the previous/next buttons, or ←/→. Marking an item read or skipped moves on to the
@@ -45,6 +45,15 @@ struct ReaderView: View {
             }
             if isPaging {
                 ToolbarItemGroup(placement: .primaryAction) { pagingButtons }
+            }
+            if let item = model.itemsByID[activeID] {
+                ToolbarItem(placement: .secondaryAction) {
+                    Menu {
+                        MuteMenuItems(model: model, item: item)
+                    } label: {
+                        Label(LocalizedStringResource("More", bundle: .module), systemImage: "ellipsis")
+                    }
+                }
             }
         }
         .onChange(of: itemID) { _, newValue in currentID = newValue }
@@ -204,6 +213,11 @@ private struct ReaderPage: View {
                             .gwydionSecondaryButton()
                             .frame(minHeight: GwydionSpacing.touchTarget)
                     }
+                }
+
+                // A labelled or collapsed entry keeps its filter reason visible while reading.
+                if let reason = model.edition?.entries.first(where: { $0.itemID == item.id })?.filterExplanation {
+                    StatusLabel(ItemRow.reasonText(reason), systemImage: "line.3.horizontal.decrease.circle", tone: .caution)
                 }
 
                 if let lead = shownImages(item).first {

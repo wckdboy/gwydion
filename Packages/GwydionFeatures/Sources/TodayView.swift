@@ -11,6 +11,8 @@ struct TodayView: View {
     @State private var segment: Segment = .edition
     @State private var path: [String] = []
     @State private var selection: String?
+    /// Collapsed entries the reader chose to show in full (this screen only; the edition is unchanged).
+    @State private var expanded: Set<String> = []
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -219,17 +221,31 @@ struct TodayView: View {
     @ViewBuilder
     private func entryRow(_ entry: EditionEntry) -> some View {
         if let item = model.itemsByID[entry.itemID] {
-            SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id, isCard: usesCards) {
-                ItemRow(
-                    item: item,
-                    sourceTitle: model.source(for: item)?.title ?? "",
-                    state: entry.completionState,
-                    isSaved: model.isSaved(item.id),
-                    filterExplanation: entry.filterExplanation,
-                    style: usesCards ? .card : .row
-                )
+            Group {
+                if entry.filterAction == .collapse, !expanded.contains(entry.itemID) {
+                    CollapsedEntryRow(
+                        item: item,
+                        sourceTitle: model.source(for: item)?.title ?? "",
+                        state: entry.completionState,
+                        reason: entry.filterExplanation,
+                        isCard: usesCards
+                    ) {
+                        expanded.insert(entry.itemID)
+                    }
+                } else {
+                    SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id, isCard: usesCards) {
+                        ItemRow(
+                            item: item,
+                            sourceTitle: model.source(for: item)?.title ?? "",
+                            state: entry.completionState,
+                            isSaved: model.isSaved(item.id),
+                            filterExplanation: entry.filterExplanation,
+                            style: usesCards ? .card : .row
+                        )
+                    }
+                    .accessibilityIdentifier("edition-entry")
+                }
             }
-            .accessibilityIdentifier("edition-entry")
             .swipeActions(edge: .leading) {
                 if entry.completionState == .unread {
                     Button { Task { await model.setState(.read, itemID: item.id) } } label: {
@@ -258,6 +274,15 @@ struct TodayView: View {
                 Button(LocalizedStringResource("Skip", bundle: .module), systemImage: "forward") { Task { await model.setState(.skipped, itemID: item.id) } }
                 Button(LocalizedStringResource("Mark unread", bundle: .module), systemImage: "arrow.uturn.backward") { Task { await model.reopenAfterUndo(itemID: item.id) } }
                 Button(saveTitle(isSaved: model.isSaved(item.id)), systemImage: "bookmark") { Task { await model.toggleSaved(item) } }
+                if entry.filterAction == .collapse {
+                    if expanded.contains(entry.itemID) {
+                        Button(LocalizedStringResource("Collapse again", bundle: .module), systemImage: "rectangle.compress.vertical") { expanded.remove(entry.itemID) }
+                    } else {
+                        Button(LocalizedStringResource("Show", bundle: .module), systemImage: "eye") { expanded.insert(entry.itemID) }
+                    }
+                }
+                Divider()
+                MuteMenuItems(model: model, item: item)
             }
         }
     }
@@ -288,6 +313,7 @@ struct TodayView: View {
                         style: usesCards ? .card : .row
                     )
                 }
+                .contextMenu { MuteMenuItems(model: model, item: item) }
             }
         } footer: {
             Text("Every cached item, newest first. Showing up to 500.", bundle: .module)
@@ -301,7 +327,7 @@ struct TodayView: View {
             if filtered.isEmpty {
                 StateMessage(
                     Text("Nothing filtered", bundle: .module),
-                    message: Text("Items matching your muted keywords appear here with the reason. Nothing is deleted.", bundle: .module),
+                    message: Text("Items your filters move to Filtered appear here with the reason. Nothing is deleted.", bundle: .module),
                     systemImage: "line.3.horizontal.decrease.circle"
                 )
                 .listRowBackground(GlassRowBackground())
@@ -409,6 +435,95 @@ struct OnboardingView: View {
             .padding(GwydionSpacing.l)
             .frame(maxWidth: GwydionSpacing.readableWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// "Mute source" and "Mute author" for an item's menus. Muting changes the rules for the next edition;
+/// the active edition stays as it is (frozen snapshot), and a short confirmation says so.
+struct MuteMenuItems: View {
+    let model: AppModel
+    let item: FeedItem
+
+    var body: some View {
+        Button(LocalizedStringResource("Mute source", bundle: .module), systemImage: "speaker.slash") {
+            model.muteSource(id: item.sourceID)
+        }
+        if let author = item.author, !author.trimmingCharacters(in: .whitespaces).isEmpty {
+            Button(LocalizedStringResource("Mute author", bundle: .module), systemImage: "person.crop.circle.badge.xmark") {
+                model.muteAuthor(of: item)
+            }
+        }
+    }
+}
+
+/// A collapsed edition entry (filter action "Collapse"): source, title and reason on a compact row or card,
+/// with Show to expand it in place. It still counts in the edition and can be read or skipped as usual.
+struct CollapsedEntryRow: View {
+    let item: FeedItem
+    let sourceTitle: String
+    let state: EditionEntryState
+    let reason: String?
+    let isCard: Bool
+    let show: () -> Void
+
+    var body: some View {
+        if isCard {
+            content
+                .glassCard(padding: GwydionSpacing.s)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets())
+        } else {
+            content
+                .padding(.vertical, GwydionSpacing.xxs)
+                .listRowBackground(GlassRowBackground())
+        }
+    }
+
+    private var headline: String {
+        item.title.isEmpty ? String(item.summary.prefix(140)) : item.title
+    }
+
+    private var content: some View {
+        HStack(alignment: .center, spacing: GwydionSpacing.s) {
+            VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
+                HStack(spacing: GwydionSpacing.xs) {
+                    SourceGlyph(title: sourceTitle)
+                    Text(verbatim: sourceTitle)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(GwydionColor.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: GwydionSpacing.xs)
+                    Timestamp(date: item.publishedAt, isFallback: item.publishedAtFallback)
+                }
+                if item.contentWarning == nil {
+                    Text(verbatim: headline)
+                        .font(.subheadline)
+                        .foregroundStyle(GwydionColor.muted)
+                        .lineLimit(1)
+                }
+                HStack(spacing: GwydionSpacing.s) {
+                    if let reason {
+                        StatusLabel(ItemRow.reasonText(reason), systemImage: "rectangle.compress.vertical", tone: .caution)
+                    }
+                    switch state {
+                    case .read: StatusLabel(Text("Read", bundle: .module), systemImage: "checkmark.circle", tone: .positive)
+                    case .skipped: StatusLabel(Text("Skipped", bundle: .module), systemImage: "forward")
+                    case .unread: EmptyView()
+                    }
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text("Collapsed by a filter", bundle: .module))
+            .accessibilityIdentifier("edition-entry")
+            Button(action: show) {
+                Text("Show", bundle: .module)
+                    .font(.footnote.weight(.semibold))
+                    .frame(minWidth: GwydionSpacing.touchTarget, minHeight: GwydionSpacing.touchTarget)
+            }
+            .gwydionSecondaryButton()
+            .accessibilityIdentifier("collapsed-show")
         }
     }
 }

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// Group name stored when the user does not choose one (also the OPML and storage default). It is
 /// data, so it is stored in English and only translated for display.
-private let defaultGroupName = "General"
+let defaultGroupName = "General"
 
 private func displayGroupName(_ group: String) -> Text {
     group == defaultGroupName ? Text("General", bundle: .module) : Text(verbatim: group)
@@ -29,7 +29,8 @@ struct SourcesView: View {
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
-                            Button(LocalizedStringResource("Add feed URL", bundle: .module), systemImage: "link.badge.plus") { showingAdd = true }
+                            Button(LocalizedStringResource("Add source", bundle: .module), systemImage: "link.badge.plus") { showingAdd = true }
+                                .accessibilityIdentifier("add-source")
                             Button(LocalizedStringResource("Import OPML", bundle: .module), systemImage: "square.and.arrow.down") { showingImporter = true }
                             Divider()
                             Button(LocalizedStringResource("Connect Mastodon account", bundle: .module), systemImage: "person.crop.circle.badge.plus") { connecting = .mastodon }
@@ -83,7 +84,7 @@ struct SourcesView: View {
                 message: Text("Paste a website or feed address, import an OPML file from another reader, or explore the demo feeds.", bundle: .module),
                 systemImage: "dot.radiowaves.up.forward"
             ) {
-                Button(LocalizedStringResource("Add feed URL", bundle: .module)) { showingAdd = true }.gwydionPrimaryButton()
+                Button(LocalizedStringResource("Add source", bundle: .module)) { showingAdd = true }.gwydionPrimaryButton()
                 Button(LocalizedStringResource("Import OPML", bundle: .module)) { showingImporter = true }.gwydionSecondaryButton()
                 Button(LocalizedStringResource("Load demo feeds", bundle: .module)) { Task { await model.loadDemo() } }.gwydionSecondaryButton()
             }
@@ -137,10 +138,17 @@ struct SourcesView: View {
                 return
             }
             if let summary = await model.importOPML(data) {
-                importMessage = String(
-                    localized: "Imported \(summary.entries.count) feeds. \(summary.duplicateCount) duplicates and \(summary.rejectedCount) unsafe or invalid entries were skipped.",
+                var message = String(
+                    localized: "Imported \(summary.imported) feeds. \(summary.duplicates) duplicates and \(summary.rejected) unsafe or invalid entries were skipped.",
                     bundle: .module
                 )
+                if summary.unavailable > 0 {
+                    message += " " + String(
+                        localized: "\(summary.unavailable) entries from services Gwydion does not offer yet, such as YouTube or Reddit, were skipped.",
+                        bundle: .module
+                    )
+                }
+                importMessage = message
             }
         case let .failure(error):
             importMessage = error.localizedDescription
@@ -158,7 +166,16 @@ struct SourceRow: View {
                 SourceGlyph(title: source.title)
                 Text(verbatim: source.title).font(.body.weight(.medium)).foregroundStyle(GwydionColor.ink)
             }
-            health
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: GwydionSpacing.s) {
+                    PlatformBadge(source: source)
+                    health
+                }
+                VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
+                    PlatformBadge(source: source)
+                    health
+                }
+            }
             if let last = source.lastFetchedAt {
                 Text("Last fetched \(last.formatted(.relative(presentation: .named)))", bundle: .module)
                     .font(.footnote)
@@ -182,6 +199,20 @@ struct SourceRow: View {
 
     @ViewBuilder
     private var health: some View {
+        if !ProviderAvailability.isAvailable(source.platform) {
+            // Kept with its cached items, but no longer refreshed: say why instead of showing "Healthy".
+            StatusLabel(
+                Text(verbatim: ProviderAvailability.unavailableReason(source.platform)),
+                systemImage: "pause.circle",
+                tone: .caution
+            )
+        } else {
+            refreshHealth
+        }
+    }
+
+    @ViewBuilder
+    private var refreshHealth: some View {
         if source.isPaused {
             StatusLabel(Text("Paused", bundle: .module), systemImage: "pause.circle")
         } else {
@@ -234,100 +265,3 @@ extension SourceProvider {
     }
 }
 
-struct AddSourceView: View {
-    let model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var address = ""
-    @State private var group = String(localized: "General", bundle: .module)
-    @State private var isWorking = false
-    @State private var candidates: [DiscoveredFeed] = []
-    @State private var errorMessage: String?
-
-    /// Maps an empty field or the translated default back to the stored default group.
-    private var storedGroupName: String {
-        let trimmed = group.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty || trimmed == String(localized: "General", bundle: .module) ? defaultGroupName : group
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Group {
-                    Section {
-                        TextField(LocalizedStringResource("Website or feed address", bundle: .module), text: $address)
-                            .textContentType(.URL)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                            .onSubmit(find)
-                        TextField(LocalizedStringResource("Group", bundle: .module), text: $group)
-                    } footer: {
-                        Text("Gwydion looks for standard RSS, Atom or JSON Feed links on the page. Only secure (https) public addresses are allowed.", bundle: .module)
-                    }
-                    if isWorking {
-                        Section { ProgressView(LocalizedStringResource("Looking for feeds…", bundle: .module)) }
-                    }
-                    if let errorMessage {
-                        Section {
-                            StatusLabel(Text(verbatim: errorMessage), systemImage: "exclamationmark.triangle", tone: .critical)
-                        }
-                    }
-                    if !candidates.isEmpty {
-                        Section(LocalizedStringResource("Feeds found", bundle: .module)) {
-                            ForEach(candidates, id: \.url) { feed in
-                                Button {
-                                    Task {
-                                        isWorking = true
-                                        await model.subscribe(to: feed, group: storedGroupName)
-                                        isWorking = false
-                                        dismiss()
-                                    }
-                                } label: {
-                                    VStack(alignment: .leading) {
-                                        if let title = feed.title ?? feed.url.host {
-                                            Text(verbatim: title)
-                                        } else {
-                                            Text("Feed", bundle: .module)
-                                        }
-                                        Text(verbatim: "\(feed.provider.localizedDisplayName) · \(feed.url.absoluteString)")
-                                            .font(.caption)
-                                            .foregroundStyle(GwydionColor.muted)
-                                    }
-                                    .frame(minHeight: GwydionSpacing.touchTarget)
-                                }
-                            }
-                        }
-                    }
-                }
-                .glassRows()
-            }
-            .gwydionBackdrop()
-            .navigationTitle(Text("Add source", bundle: .module))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(LocalizedStringResource("Cancel", bundle: .module)) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(LocalizedStringResource("Find", bundle: .module), action: find)
-                        .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || isWorking)
-                }
-            }
-        }
-    }
-
-    private func find() {
-        Task {
-            isWorking = true
-            errorMessage = nil
-            candidates = []
-            do {
-                candidates = try await model.discoverFeeds(from: address)
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-            isWorking = false
-        }
-    }
-}

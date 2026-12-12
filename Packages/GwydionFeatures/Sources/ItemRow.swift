@@ -158,12 +158,10 @@ struct ItemRow: View {
             .foregroundStyle(muted)
     }
 
-    /// Localizes a stored `FilterReason` at display time; unknown or legacy text is shown verbatim.
+    /// Localizes a stored filter reason at display time (every smart filter code, English and Danish);
+    /// unknown or legacy text is shown verbatim.
     static func reasonText(_ storedValue: String) -> Text {
-        switch FilterReason(storedValue: storedValue) {
-        case let .mutedKeyword(keyword): return Text("Matches muted keyword “\(keyword)”", bundle: .module)
-        case let .unrecognized(text): return Text(verbatim: text)
-        }
+        Text(verbatim: SmartFilterReason(storedValue: storedValue).localizedExplanation)
     }
 
     private var headline: some View {
