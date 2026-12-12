@@ -55,13 +55,15 @@ public enum DemoFeedFixtures {
             author: String,
             minutesAgo: Double,
             body: String,
-            isPartial: Bool = false
+            isPartial: Bool = false,
+            media: [DemoMedia] = []
         ) -> FeedItem {
             let published = referenceDate.addingTimeInterval(-minutesAgo * 60)
             let url = URL(string: "https://demo.gwydion.invalid/\(slug)")!
             let sanitized = HTMLSanitizer.sanitize(body)
+            let itemID = ContentHasher.stableItemID(sourceID: source.id, externalID: slug)
             return FeedItem(
-                id: ContentHasher.stableItemID(sourceID: source.id, externalID: slug),
+                id: itemID,
                 sourceID: source.id,
                 externalID: slug,
                 canonicalURL: url,
@@ -74,7 +76,8 @@ public enum DemoFeedFixtures {
                 sanitizedBody: sanitized.plainText,
                 contentHash: ContentHasher.sha256Hex("\(title)\n\(sanitized.plainText)"),
                 hasRemoteMedia: false,
-                isLikelyPartial: isPartial
+                isLikelyPartial: isPartial,
+                attachments: media.map { $0.attachment(itemID: itemID) }
             )
         }
 
@@ -89,7 +92,11 @@ public enum DemoFeedFixtures {
                 <p>Modern mobile hardware can query tens of thousands of cached articles in milliseconds without sending a single search term to a remote server.</p>
                 <p>By pairing WAL-mode SQLite with an FTS5 index synchronized inside the same transaction as item ingestion, deletions cascade cleanly and offline queries stay deterministic.</p>
                 <p>Keep query parsing defensive: quote user tokens before constructing FTS expressions so punctuation such as C++ or hyphenated identifiers never triggers syntax errors.</p>
-                """
+                """,
+                media: [
+                    .image("index-cards-1600x1000", alt: "Synthetic illustration: soft blue shapes over a dark horizon"),
+                    .image("index-shelves-1600x1200", alt: "Synthetic illustration: overlapping pale circles on teal"),
+                ]
             ),
             makeItem(
                 source: source1,
@@ -116,7 +123,8 @@ public enum DemoFeedFixtures {
                 <p>An infinite timeline turns keeping up into an unfinishable chore. Freezing a chronological edition snapshot gives the reader a clear beginning, middle, and end.</p>
                 <p>When new articles arrive during a reading session, they wait patiently behind an explicit refresh banner instead of shifting the list underneath your thumb.</p>
                 <p>When every entry is read or skipped, the interface stops cleanly—no streaks, no guilt, and no automatic autoplay into another queue.</p>
-                """
+                """,
+                media: [.image("edition-paper-1080x1350", alt: "Synthetic illustration: a tall, calm gradient like folded paper")]
             ),
             makeItem(
                 source: source2,
@@ -141,7 +149,8 @@ public enum DemoFeedFixtures {
                 body: """
                 <p>A new open-data release from polar oceanographers combines acoustic sonar profiles with satellite altimetry to track multi-year ice drift in real time.</p>
                 <p>Researchers published the complete calibration tables and reproducible notebooks under permissive open-science licenses for independent verification.</p>
-                """
+                """,
+                media: [.video("drift-buoy", poster: "drift-buoy-poster-1280x720", seconds: 94, alt: "Synthetic demo video poster: a buoy drifting at dusk")]
             ),
             makeItem(
                 source: source3,
@@ -162,5 +171,35 @@ public enum DemoFeedFixtures {
                 source3.id: items3,
             ]
         )
+    }
+}
+
+/// Synthetic demo media. Images are drawn locally by `DemoMediaHTTPClient`; the video has a poster only and
+/// never streams (its host is the reserved `demo.gwydion.invalid`).
+enum DemoMedia {
+    case image(String, alt: String)
+    case video(String, poster: String, seconds: Double, alt: String)
+
+    func attachment(itemID: String) -> Attachment {
+        let base = "https://\(DemoMediaHTTPClient.host)/media/"
+        switch self {
+        case let .image(name, alt):
+            let url = URL(string: base + name + ".png")!
+            let size = name.split(separator: "-").last?.split(separator: "x").compactMap { Int($0) } ?? []
+            return Attachment(
+                id: ContentHasher.sha256Hex("\(itemID)::\(url.absoluteString)"),
+                itemID: itemID, mediaURL: url, kind: .image, altText: alt,
+                width: size.first, height: size.last, mimeType: "image/png"
+            )
+        case let .video(name, poster, seconds, alt):
+            let url = URL(string: base + name + ".mp4")!
+            let size = poster.split(separator: "-").last?.split(separator: "x").compactMap { Int($0) } ?? []
+            return Attachment(
+                id: ContentHasher.sha256Hex("\(itemID)::\(url.absoluteString)"),
+                itemID: itemID, mediaURL: url, kind: .video, altText: alt,
+                previewURL: URL(string: base + poster + ".png"),
+                width: size.first, height: size.last, mimeType: "video/mp4", durationSeconds: seconds
+            )
+        }
     }
 }

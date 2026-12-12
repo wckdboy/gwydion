@@ -103,10 +103,12 @@ final class GwydionSmokeUITests: XCTestCase {
             let safeTop = app.windows.firstMatch.frame.minY + 140
             var attempts = 0
             while attempts < 12 {
-                let frame = row.frame
-                if row.exists, row.isHittable, frame.maxY < safeBottom, frame.minY > safeTop { break }
+                // Cards with images (demo media, #44) are tall enough that a later row may not exist yet.
+                let exists = row.exists
+                let frame = exists ? row.frame : .zero
+                if exists, row.isHittable, frame.maxY < safeBottom, frame.minY > safeTop { break }
                 let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-                let towardTop = !row.exists || frame.minY > safeTop
+                let towardTop = !exists || frame.minY > safeTop
                 let end = start.withOffset(CGVector(dx: 0, dy: towardTop ? -180 : 180))
                 start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 attempts += 1

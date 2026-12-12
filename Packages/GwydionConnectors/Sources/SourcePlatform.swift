@@ -145,7 +145,7 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         let path = feedURL.path
 
         if bare == "youtube.com" || bare == "youtu.be" || host.hasSuffix(".youtube.com") { return .youtube }
-        if bare == "reddit.com" || host.hasSuffix(".reddit.com") || bare == "redd.it" { return .reddit }
+        if bare == "reddit.com" || host.hasSuffix(".reddit.com") || bare == "redd.it" || host.hasSuffix(".redd.it") { return .reddit }
         if host.hasSuffix(".tumblr.com") || bare == "tumblr.com" { return .tumblr }
         if bare == "medium.com" || host.hasSuffix(".medium.com") { return .medium }
         if host.hasSuffix(".substack.com") || bare == "substack.com" { return .substack }

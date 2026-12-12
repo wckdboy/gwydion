@@ -149,6 +149,62 @@
           }
         }
       }
+    },
+    "The server answered HTTP %lld." : {
+      "comment" : "Argument: HTTP status code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren svarede HTTP %lld."
+          }
+        }
+      }
+    },
+    "The stream is not offered over a secure connection from a public server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streamen tilbydes ikke via en sikker forbindelse fra en offentlig server."
+          }
+        }
+      }
+    },
+    "The streaming playlist could not be checked." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streamingplaylisten kunne ikke kontrolleres."
+          }
+        }
+      }
+    },
+    "The streaming playlist nests playlists too deeply to be checked." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streamingplaylisten indlejrer playlister for dybt til at kunne kontrolleres."
+          }
+        }
+      }
+    },
+    "The streaming playlist references too many playlists to be checked." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streamingplaylisten henviser til for mange playlister til at kunne kontrolleres."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

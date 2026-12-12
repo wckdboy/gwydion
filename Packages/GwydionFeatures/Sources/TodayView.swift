@@ -15,6 +15,8 @@ struct TodayView: View {
     @State private var selection: String?
     /// Collapsed entries the reader chose to show in full (this screen only; the edition is unchanged).
     @State private var expanded: Set<String> = []
+    /// Immersive full-screen mode over the frozen edition (issue #44).
+    @State private var immersive: ImmersiveSession?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -29,6 +31,7 @@ struct TodayView: View {
                 }
                 openRequest = nil
             }
+            .immersiveEdition($immersive, model: model)
     }
 
     @ViewBuilder
@@ -70,6 +73,9 @@ struct TodayView: View {
             .navigationTitle(Text("Today", bundle: .module))
             .navigationSubtitle(Text(verbatim: subtitle))
             .toolbar {
+                if segment == .edition, model.edition != nil {
+                    ToolbarItem(placement: .primaryAction) { ImmersiveButton(model: model, session: $immersive) }
+                }
                 // Layout and Refresh share one glass capsule.
                 ToolbarItemGroup(placement: .primaryAction) {
                     @Bindable var preferences = model.preferences

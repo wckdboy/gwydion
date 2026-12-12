@@ -2,7 +2,8 @@ import GwydionCore
 import GwydionDesignSystem
 import SwiftUI
 
-/// Offline reader for sanitized, script-free text. Images load through the image pipeline per "Load images"; other remote media never loads.
+/// Offline reader for sanitized, script-free text. Images load through the image pipeline per "Load images"; video
+/// and audio stream only when tapped, per "Play video" (issue #44); other remote media never loads.
 ///
 /// With `pageIDs` (a frozen edition, or the current list) the reader pages horizontally between items, never
 /// beyond that list: swipe, the previous/next buttons, or ←/→. Marking an item read or skipped moves on to the
@@ -202,6 +203,7 @@ private struct ReaderPage: View {
     let itemID: String
     @Environment(\.openURL) private var openURL
     @State private var revealed = false
+    @State private var viewer: MediaViewerRequest?
 
     var body: some View {
         if let item = model.itemsByID[itemID] {
@@ -266,8 +268,8 @@ private struct ReaderPage: View {
                     StatusLabel(ItemRow.reasonText(reason), systemImage: "line.3.horizontal.decrease.circle", tone: .caution)
                 }
 
-                if let lead = shownImages(item).first {
-                    readerImage(lead)
+                if let lead = shownMedia(item).first {
+                    readerMedia(lead, in: item)
                 }
 
                 Divider().overlay(GwydionColor.line)
@@ -286,10 +288,10 @@ private struct ReaderPage: View {
                         systemImage: "text.badge.minus"
                     )
                 }
-                ForEach(shownImages(item).dropFirst(), id: \.id) { attachment in
-                    readerImage(attachment)
+                ForEach(shownMedia(item).dropFirst(), id: \.id) { attachment in
+                    readerMedia(attachment, in: item)
                 }
-                if item.hasRemoteMedia && item.imageAttachments.isEmpty {
+                if item.hasRemoteMedia && shownMedia(item).isEmpty && (item.contentWarning == nil || revealed) {
                     StatusLabel(
                         Text("Embedded media from this article was not loaded, to block tracking.", bundle: .module),
                         systemImage: "photo.badge.exclamationmark"
@@ -303,11 +305,38 @@ private struct ReaderPage: View {
             .frame(maxWidth: .infinity)
         }
         .glassScrollEdges()
+        .mediaViewer($viewer)
     }
 
-    /// Images stay hidden behind a content warning until the reader reveals it.
-    private func shownImages(_ item: FeedItem) -> [Attachment] {
-        item.contentWarning == nil || revealed ? item.imageAttachments : []
+    /// Images, video and audio in source order (the lead visual first); hidden behind a content warning until
+    /// the reader reveals it.
+    private func shownMedia(_ item: FeedItem) -> [Attachment] {
+        guard item.contentWarning == nil || revealed else { return [] }
+        let media = item.attachments.filter { [.image, .video, .audio].contains($0.kind) }
+        guard let lead = item.leadVisual, let index = media.firstIndex(of: lead) else { return media }
+        var ordered = media
+        ordered.remove(at: index)
+        return [lead] + ordered
+    }
+
+    @ViewBuilder
+    private func readerMedia(_ attachment: Attachment, in item: FeedItem) -> some View {
+        switch attachment.kind {
+        case .video, .audio:
+            PlayableMedia(attachment: attachment, originalURL: item.canonicalURL)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        default:
+            // Tap opens the full-screen viewer (zoom, gallery, alt text).
+            Button {
+                let images = item.imageAttachments
+                viewer = MediaViewerRequest(images: images, index: images.firstIndex(of: attachment) ?? 0)
+            } label: {
+                readerImage(attachment)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Opens the image full screen", bundle: .module))
+            .accessibilityIdentifier("reader-image")
+        }
     }
 
     /// A full-width article image at its own aspect ratio (tall images capped), with alt text for VoiceOver.

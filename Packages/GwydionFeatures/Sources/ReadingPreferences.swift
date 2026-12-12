@@ -48,6 +48,9 @@ public final class ReadingPreferences {
     public var editionLayout: EditionLayout { didSet { defaults.set(editionLayout.rawValue, forKey: Keys.layout) } }
     /// Show feed images (contacts image hosts; privacy policy "Images"). Off: cached images only.
     public var loadImages: Bool { didSet { defaults.set(loadImages, forKey: Keys.images) } }
+    /// "Play video" (issue #44): video only starts on a tap; this decides whether that tap streams at once.
+    /// Default Wi-Fi only: on cellular or in Low Data Mode a tap first says why it waited.
+    public var videoPlayback: VideoPlaybackSetting { didSet { defaults.set(videoPlayback.rawValue, forKey: Keys.videoPlayback) } }
     /// YouTube channel feeds, off unless the user turns them on after reading why (ADR-0004, issue #29).
     public var allowYouTube: Bool {
         didSet {
@@ -85,6 +88,7 @@ public final class ReadingPreferences {
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceChoice.init(rawValue:)) ?? .dark
         editionLayout = defaults.string(forKey: Keys.layout).flatMap(EditionLayout.init(rawValue:)) ?? .cards
         loadImages = defaults.object(forKey: Keys.images) as? Bool ?? true
+        videoPlayback = defaults.string(forKey: Keys.videoPlayback).flatMap(VideoPlaybackSetting.init(rawValue:)) ?? .wifiOnly
         let youTube = defaults.object(forKey: Keys.youTube) as? Bool ?? false
         allowYouTube = youTube
         // Unknown or non-opt-in identifiers (a newer or older version's) are ignored, never turned into an opt-in.
@@ -130,6 +134,7 @@ public final class ReadingPreferences {
         static let appearance = "app.appearance"
         static let layout = "edition.layout"
         static let images = "media.loadImages"
+        static let videoPlayback = "media.videoPlayback"
         static let youTube = "providers.youTube.enabled"
         static let robotsOptIns = "providers.robotsOptIns.enabled"
     }

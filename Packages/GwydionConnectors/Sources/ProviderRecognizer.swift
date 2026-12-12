@@ -88,7 +88,7 @@ public enum ProviderRecognizer {
                 reason: String(localized: "\(closed) does not offer a public feed. Closed platforms cannot be added as sources.", bundle: .module)
             )
         }
-        if bare == "reddit.com" || host.hasSuffix(".reddit.com") || bare == "redd.it" { return redditUnsupported() }
+        if bare == "reddit.com" || host.hasSuffix(".reddit.com") || bare == "redd.it" || host.hasSuffix(".redd.it") { return redditUnsupported() }
         if host == "podcasts.apple.com" || host == "itunes.apple.com" {
             return .unsupported(
                 name: "Apple Podcasts",

@@ -213,7 +213,7 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
 
     public init(
         policy: URLSafetyPolicy = .default,
-        userAgent: String = "Gwydion/0.1",
+        userAgent: String = GwydionUserAgent.value,
         maxRedirects: Int = 5,
         resolver: any HostResolver = SystemHostResolver(),
         protocolClasses: [AnyClass] = [],
