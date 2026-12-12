@@ -112,11 +112,7 @@ public final class AppModel {
         // Feeds, discovery and sign-in never contact a platform the app does not offer, not even through a
         // redirect (ADR-0004; YouTube only when the user turned it on, Reddit ended RSS).
         let gate = preferences.providerGate
-        let http = URLSessionHTTPClient(refusesDestination: { url in
-            let availability = gate.current
-            let platform = SourcePlatform.identify(feedURL: url, provider: .rss)
-            return availability.isAvailable(platform) ? nil : availability.unavailableReason(platform)
-        })
+        let http = URLSessionHTTPClient(refusesDestination: { url in gate.current.refusal(for: url) })
         if inMemory, let store = try? await GwydionStore.openInMemory() {
             return AppModel(store: store, httpClient: http, preferences: preferences)
         }
@@ -133,7 +129,7 @@ public final class AppModel {
                 httpClient: http,
                 credentials: KeychainCredentialStore(),
                 preferences: preferences,
-                images: Self.makeImagePipeline()
+                images: Self.makeImagePipeline(gate: gate)
             )
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
@@ -145,9 +141,11 @@ public final class AppModel {
     }
 
     /// Images cache in Library/Caches/Images (purgeable by the system, excluded from backups).
-    private static func makeImagePipeline() -> ImagePipeline {
+    private static func makeImagePipeline(gate: ProviderAvailabilityGate) -> ImagePipeline {
         let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        return ImagePipeline(configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true)))
+        // Its own strict client (no local-sources policy), refusing platforms the user switched off, such as YouTube.
+        let http = URLSessionHTTPClient(policy: .default, refusesDestination: { url in gate.current.refusal(for: url) })
+        return ImagePipeline(http: http, configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true)))
     }
 
     /// Providers offered right now (YouTube follows the user's Settings choice). Observable through `preferences`.

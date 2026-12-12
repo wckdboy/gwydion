@@ -125,10 +125,9 @@ struct SettingsView: View {
             }
             .gwydionBackdrop()
             .task { imageCacheBytes = await model.imageCacheBytes() }
-            .confirmationDialog(
+            .alert(
                 Text("Turn on YouTube channels?", bundle: .module),
-                isPresented: $confirmingYouTube,
-                titleVisibility: .visible
+                isPresented: $confirmingYouTube
             ) {
                 Button(LocalizedStringResource("Turn On", bundle: .module)) { preferences.allowYouTube = true }
                 Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {}

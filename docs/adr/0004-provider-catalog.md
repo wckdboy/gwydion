@@ -98,7 +98,9 @@ Further constraints:
 **Enforcing availability (added with PR #26; per-user since issue #29).** Platforms the app does not offer (YouTube
 while the user has it switched off, Reddit always) are refused at three points. All three read the current setting
 through `ProviderAvailabilityGate`, a lock-protected value owned by `ReadingPreferences`, so switching YouTube off in
-Settings takes effect for the next request, not the next launch:
+Settings takes effect for the next request, not the next launch. The image pipeline gets its own client with the same
+rule (`ProviderAvailability.refusal(for:)`), which while YouTube is off also refuses YouTube's image and embed hosts
+(`ytimg.com`, `ggpht.com`, `youtube-nocookie.com`, `googlevideo.com`):
 1. The feed `URLSessionHTTPClient` gets a caller-owned `refusesDestination` rule. It runs before the first request
    and before every redirect hop, so a redirect cannot reach those hosts.
 2. The refresh coordinator gets no connector for such sources.

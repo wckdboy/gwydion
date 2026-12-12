@@ -37,6 +37,22 @@ public struct ProviderAvailability: Sendable, Equatable {
         return nil
     }
 
+    /// Why the app must not contact `url`, or `nil` if it may. Used by the feed and image HTTP clients, before the
+    /// first request and every redirect hop. While YouTube is off this also covers YouTube's image and embed hosts,
+    /// so thumbnails of kept YouTube items (or YouTube images embedded in other feeds) do not reach YouTube either.
+    public func refusal(for url: URL) -> String? {
+        let platform = SourcePlatform.identify(feedURL: url, provider: .rss)
+        if !isAvailable(platform) { return unavailableReason(platform) }
+        if !youTubeEnabled, let host = url.host?.lowercased(),
+           Self.youTubeMediaDomains.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+            return unavailableReason(.youtube)
+        }
+        return nil
+    }
+
+    /// YouTube's thumbnail, avatar, privacy-embed and video hosts.
+    static let youTubeMediaDomains = ["ytimg.com", "ggpht.com", "youtube-nocookie.com", "googlevideo.com"]
+
     /// Why a recognised platform cannot be added.
     public func unavailableReason(_ platform: SourcePlatform) -> String {
         switch platform {
