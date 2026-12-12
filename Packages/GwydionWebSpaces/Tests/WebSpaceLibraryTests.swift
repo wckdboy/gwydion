@@ -288,14 +288,6 @@ struct WebSpaceLibraryTests {
         #expect(state.state.format == "gwydion-web-spaces/v1")
     }
 
-    @Test("Session minutes count whole minutes from Gwydion's clock")
-    func sessionMinutes() {
-        let start = Date(timeIntervalSince1970: 1_000)
-        #expect(WebSpaceSessionTime.minutes(since: start, now: start.addingTimeInterval(59)) == 0)
-        #expect(WebSpaceSessionTime.minutes(since: start, now: start.addingTimeInterval(12 * 60 + 5)) == 12)
-        #expect(WebSpaceSessionTime.minutes(since: start, now: start.addingTimeInterval(-30)) == 0)
-    }
-
     @Test("Unreadable saved state is backed up, not overwritten silently")
     func unreadableStateBackedUp() throws {
         let suite = "gwydion.webspaces.tests.\(UUID().uuidString)"

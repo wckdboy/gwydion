@@ -107,7 +107,7 @@ public enum URLValidator {
     /// (`localhost.`) is ignored. Note: this is a syntactic check; DNS names that *resolve* to
     /// private addresses are not detected here (documented residual risk, ADR-0001).
     public static func isLocalOrPrivateHost(_ rawHost: String) -> Bool {
-        var host = rawHost.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
+        var host = DomainMatching.mappingDotVariants(rawHost).trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
         while host.hasSuffix(".") { host.removeLast() }
         if host.isEmpty { return true }
         if let zone = host.firstIndex(of: "%") { host = String(host[..<zone]) }

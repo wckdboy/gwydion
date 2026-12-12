@@ -45,12 +45,12 @@ public enum ImageReferencePolicy {
 
     /// Well-known tracking pixel and beacon URL patterns.
     public static func isTrackingURL(_ url: URL) -> Bool {
-        let host = (url.host ?? "").lowercased()
+        let host = DomainMatching.normalized(url.host ?? "")
         let path = url.path.lowercased()
 
-        if trackingHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) { return true }
+        if DomainMatching.host(host, isWithinAnyOf: trackingHosts) { return true }
         // Mailchimp open tracking: *.list-manage.com/track/...
-        if host == "list-manage.com" || host.hasSuffix(".list-manage.com"), path.hasPrefix("/track") { return true }
+        if DomainMatching.host(host, isWithin: "list-manage.com"), path.hasPrefix("/track") { return true }
         // Facebook pixel endpoint.
         if host.hasSuffix("facebook.com"), path == "/tr" || path.hasPrefix("/tr/") { return true }
         // FeedBurner click/flare trackers: feeds.feedburner.com/~r/... and /~ff/...

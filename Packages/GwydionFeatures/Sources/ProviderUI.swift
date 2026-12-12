@@ -54,7 +54,7 @@ public struct ProviderAvailability: Sendable, Equatable {
         let platform = SourcePlatform.identify(feedURL: url, provider: .rss)
         if !isAvailable(platform) { return unavailableReason(platform) }
         if !youTubeEnabled, let host = url.host?.lowercased(),
-           Self.youTubeMediaDomains.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+           DomainMatching.host(host, isWithinAnyOf: Self.youTubeMediaDomains) {
             return unavailableReason(.youtube)
         }
         return nil

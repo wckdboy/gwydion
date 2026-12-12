@@ -172,7 +172,10 @@ public final class AppModel {
                 webSpaces: webSpaces
             )
         } catch {
-            // Fall back to an in-memory store so the app can explain the failure instead of crashing.
+            // Fall back to an in-memory store so the app can explain the failure instead of crashing. Opening an
+            // in-memory database reads no file and no input; it fails only if SQLite cannot allocate memory or the
+            // migrations themselves are broken (which every test run would catch), and then there is no store left to
+            // run the app on, so `try!` is deliberate (reviewed in issue #52).
             let store = try! await GwydionStore.openInMemory()
             let model = AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false), webSpaces: webSpaces)
             model.phase = .failed(error.localizedDescription)

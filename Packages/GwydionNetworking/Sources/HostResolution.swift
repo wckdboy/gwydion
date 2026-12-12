@@ -1,5 +1,6 @@
 import Foundation
 import GwydionCore
+import Synchronization
 #if canImport(Darwin)
 import Darwin
 #endif
@@ -83,36 +84,40 @@ public struct SystemHostResolver: HostResolver {
 
 /// Resumes a continuation at most once, whichever of completion, deadline or cancellation comes
 /// first. A resume that arrives before the continuation is installed is kept and delivered then.
-final class ResumeOnce<Value: Sendable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Value, Error>?
-    private var pending: Result<Value, Error>?
-    private var finished = false
+final class ResumeOnce<Value: Sendable>: Sendable {
+    private struct State {
+        var continuation: CheckedContinuation<Value, Error>?
+        var pending: Result<Value, Error>?
+        var finished = false
+    }
+
+    private let state = Mutex(State())
 
     func install(_ continuation: CheckedContinuation<Value, Error>) {
-        lock.lock()
-        if let pending {
-            finished = true
-            lock.unlock()
-            continuation.resume(with: pending)
-            return
+        let early: Result<Value, Error>? = state.withLock { state in
+            if let pending = state.pending {
+                state.finished = true
+                return pending
+            }
+            state.continuation = continuation
+            return nil
         }
-        self.continuation = continuation
-        lock.unlock()
+        // Resumed outside the lock, like `resume`.
+        if let early { continuation.resume(with: early) }
     }
 
     func resume(_ result: Result<Value, Error>) {
-        lock.lock()
-        guard !finished else { lock.unlock(); return }
-        guard let continuation else {
-            pending = pending ?? result
-            lock.unlock()
-            return
+        let waiting: CheckedContinuation<Value, Error>? = state.withLock { state in
+            guard !state.finished else { return nil }
+            guard let continuation = state.continuation else {
+                state.pending = state.pending ?? result
+                return nil
+            }
+            state.finished = true
+            state.continuation = nil
+            return continuation
         }
-        finished = true
-        self.continuation = nil
-        lock.unlock()
-        continuation.resume(with: result)
+        waiting?.resume(with: result)
     }
 }
 

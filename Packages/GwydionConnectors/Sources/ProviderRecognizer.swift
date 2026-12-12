@@ -62,7 +62,8 @@ public enum ProviderRecognizer {
 
         var text = input
         if !text.contains("://") { text = "https://" + text }
-        guard let parsed = URL(string: text), let host = parsed.host?.lowercased(), host.contains(".") || host.contains(":")
+        // Without trailing root dots, so `music.youtube.com.` is recognised as YouTube (issue #52).
+        guard let parsed = URL(string: text), let host = parsed.host.map(DomainMatching.normalized), host.contains(".") || host.contains(":")
         else { return invalid() }
         let url: URL
         do {
