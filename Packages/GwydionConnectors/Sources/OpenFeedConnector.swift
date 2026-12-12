@@ -14,7 +14,8 @@ public final class OpenFeedConnector: FeedConnector, Sendable {
     }
 
     public func fetch(_ request: FetchRequest) async throws -> FetchPage {
-        var headers: [String: String] = [:]
+        // The source's own format first: some feeds are served from page URLs by content negotiation.
+        var headers: [String: String] = ["Accept": FeedAccept.header(preferring: request.source.provider)]
         if let etag = request.cursor?.etag, !etag.isEmpty {
             headers["If-None-Match"] = etag
         }
