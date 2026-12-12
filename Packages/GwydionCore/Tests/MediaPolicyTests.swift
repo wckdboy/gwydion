@@ -76,7 +76,9 @@ struct MediaPlaybackPolicyTests {
         #expect(abs((MediaDurationParser.seconds(raw) ?? -1) - seconds) < 0.0001)
     }
 
-    @Test("Malformed durations are ignored", arguments: ["", "abc", "1:2:3:4", "-5", "0", "1:75", "1.5:00"])
+    @Test("Malformed or out-of-range durations are ignored", arguments: [
+        "", "abc", "1:2:3:4", "-5", "0", "1:75", "1.5:00", "1e20", "1e19", "inf", "nan", "604801", "168:00:01",
+    ])
     func badDurations(raw: String) {
         #expect(MediaDurationParser.seconds(raw) == nil)
     }
@@ -91,5 +93,28 @@ struct MediaPlaybackPolicyTests {
         #expect(video.durationSeconds == nil)
         let image = Attachment(id: "a", itemID: "i", mediaURL: URL(string: "https://img.example.com/a.jpg")!, kind: .image)
         #expect(image.posterImage == nil)
+    }
+
+    @Test("Attachment keeps durations up to seven days and drops anything larger (formatting 1e19 seconds trapped)")
+    func durationRange() throws {
+        func duration(_ value: Double) -> Double? {
+            Attachment(id: "v", itemID: "i", mediaURL: clip, kind: .video, durationSeconds: value).durationSeconds
+        }
+        #expect(duration(604_800) == 604_800)
+        #expect(duration(604_800.5) == nil)
+        #expect(duration(1e19) == nil)
+        #expect(duration(.infinity) == nil)
+        #expect(duration(.nan) == nil)
+        #expect(duration(0) == nil)
+        #expect(MediaDurationParser.seconds("604800") == 604_800)
+        #expect(MediaDurationParser.seconds("168:00:00") == 604_800)
+
+        // Decoding goes through the same rules, and `loops` is optional and video-only.
+        let json = #"{"id":"v","itemID":"i","mediaURL":"https://cdn.video.example.com/clip.mp4","kind":"image","durationSeconds":1e20,"loops":true}"#
+        let decoded = try JSONDecoder().decode(Attachment.self, from: Data(json.utf8))
+        #expect(decoded.durationSeconds == nil)
+        #expect(!decoded.loops)
+        let roundTrip = Attachment(id: "g", itemID: "i", mediaURL: clip, kind: .video, durationSeconds: 3, loops: true)
+        #expect(try JSONDecoder().decode(Attachment.self, from: JSONEncoder().encode(roundTrip)) == roundTrip)
     }
 }

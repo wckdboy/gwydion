@@ -371,12 +371,14 @@ struct BlueskyFeedViewPost: Decodable {
             struct AspectRatio: Decodable { let width: Int?; let height: Int? }
             struct Image: Decodable { let thumb: String?; let fullsize: String?; let alt: String?; let aspectRatio: AspectRatio? }
             /// `app.bsky.embed.video#view`: `playlist` (an HLS playlist URI, required), `thumbnail`, `alt`,
-            /// `aspectRatio`. The lexicon declares no duration or MIME type.
+            /// `aspectRatio`, and `presentation` (known values `default` and `gif`). The lexicon declares no
+            /// duration or MIME type.
             struct Video: Decodable {
                 let playlist: String?
                 let thumbnail: String?
                 let alt: String?
                 let aspectRatio: AspectRatio?
+                let presentation: String?
             }
             struct Media: Decodable {
                 let type: String?
@@ -385,7 +387,8 @@ struct BlueskyFeedViewPost: Decodable {
                 let thumbnail: String?
                 let alt: String?
                 let aspectRatio: AspectRatio?
-                enum CodingKeys: String, CodingKey { case type = "$type", images, playlist, thumbnail, alt, aspectRatio }
+                let presentation: String?
+                enum CodingKeys: String, CodingKey { case type = "$type", images, playlist, thumbnail, alt, aspectRatio, presentation }
             }
             let type: String?
             let images: [Image]?
@@ -394,7 +397,8 @@ struct BlueskyFeedViewPost: Decodable {
             let thumbnail: String?
             let alt: String?
             let aspectRatio: AspectRatio?
-            enum CodingKeys: String, CodingKey { case type = "$type", images, media, playlist, thumbnail, alt, aspectRatio }
+            let presentation: String?
+            enum CodingKeys: String, CodingKey { case type = "$type", images, media, playlist, thumbnail, alt, aspectRatio, presentation }
 
             var allImages: [Image] {
                 if let images { return images }
@@ -404,10 +408,13 @@ struct BlueskyFeedViewPost: Decodable {
 
             var video: Video? {
                 if type?.hasPrefix("app.bsky.embed.video") == true {
-                    return Video(playlist: playlist, thumbnail: thumbnail, alt: alt, aspectRatio: aspectRatio)
+                    return Video(playlist: playlist, thumbnail: thumbnail, alt: alt, aspectRatio: aspectRatio, presentation: presentation)
                 }
                 if let media, media.type?.hasPrefix("app.bsky.embed.video") == true {
-                    return Video(playlist: media.playlist, thumbnail: media.thumbnail, alt: media.alt, aspectRatio: media.aspectRatio)
+                    return Video(
+                        playlist: media.playlist, thumbnail: media.thumbnail, alt: media.alt,
+                        aspectRatio: media.aspectRatio, presentation: media.presentation
+                    )
                 }
                 return nil
             }
@@ -493,7 +500,8 @@ public enum BlueskyMapper {
                 altText: (alt?.isEmpty ?? true) ? nil : alt,
                 previewURL: video.thumbnail.flatMap { URL(string: $0) }.flatMap { ImageReferencePolicy.displayableURL($0) },
                 width: video.aspectRatio?.width,
-                height: video.aspectRatio?.height
+                height: video.aspectRatio?.height,
+                loops: video.presentation == "gif"
             ))
         }
         return FeedItem(

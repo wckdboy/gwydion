@@ -444,7 +444,9 @@ public enum MastodonMapper {
                 previewURL: preview == safe ? nil : preview,
                 width: media.meta?.original?.width,
                 height: media.meta?.original?.height,
-                durationSeconds: isTimed ? (media.meta?.original?.duration ?? media.meta?.duration) : nil
+                durationSeconds: isTimed ? (media.meta?.original?.duration ?? media.meta?.duration) : nil,
+                // `gifv`: a silent looping clip (converted GIF), shown like an animated image once tapped.
+                loops: kind == .video && media.type == "gifv"
             )
         }
         return FeedItem(

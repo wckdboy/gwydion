@@ -137,7 +137,21 @@ public struct Attachment: Sendable, Codable, Identifiable, Equatable, Hashable {
     public let mimeType: String?
     /// Running time in seconds as the source declares it (Media RSS `duration`, JSON Feed
     /// `duration_in_seconds`, `itunes:duration`, Mastodon `meta.original.duration`). Display only.
+    /// Always within `Attachment.durationRange`; anything else (zero, negative, infinite, a week or more) is `nil`.
     public let durationSeconds: Double?
+    /// A short silent clip the source presents like an animated GIF (Mastodon `gifv`, Bluesky video with
+    /// `presentation: "gif"`): once tapped it loops, muted, without the full player controls. Video only.
+    public let loops: Bool
+
+    /// Declared durations the app accepts: more than zero and at most seven days. Feeds have declared absurd values
+    /// (`1e20`), which would overflow `Duration` when formatted.
+    public static let durationRange: ClosedRange<Double> = Double.leastNonzeroMagnitude...(7 * 24 * 60 * 60)
+
+    /// The duration when it is finite and within `durationRange`, otherwise `nil`.
+    public static func validDuration(_ seconds: Double?) -> Double? {
+        guard let seconds, seconds.isFinite, durationRange.contains(seconds) else { return nil }
+        return seconds
+    }
 
     public init(
         id: String,
@@ -149,7 +163,8 @@ public struct Attachment: Sendable, Codable, Identifiable, Equatable, Hashable {
         width: Int? = nil,
         height: Int? = nil,
         mimeType: String? = nil,
-        durationSeconds: Double? = nil
+        durationSeconds: Double? = nil,
+        loops: Bool = false
     ) {
         self.id = id
         self.itemID = itemID
@@ -160,7 +175,31 @@ public struct Attachment: Sendable, Codable, Identifiable, Equatable, Hashable {
         self.width = width
         self.height = height
         self.mimeType = mimeType
-        self.durationSeconds = durationSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        self.durationSeconds = Self.validDuration(durationSeconds)
+        self.loops = kind == .video && loops
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, itemID, mediaURL, kind, altText, previewURL, width, height, mimeType, durationSeconds, loops
+    }
+
+    /// Decodes through `init` so the same rules apply (duration range, `loops` only on video); fields added later
+    /// are optional.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            id: container.decode(String.self, forKey: .id),
+            itemID: container.decode(String.self, forKey: .itemID),
+            mediaURL: container.decode(URL.self, forKey: .mediaURL),
+            kind: container.decode(AttachmentKind.self, forKey: .kind),
+            altText: container.decodeIfPresent(String.self, forKey: .altText),
+            previewURL: container.decodeIfPresent(URL.self, forKey: .previewURL),
+            width: container.decodeIfPresent(Int.self, forKey: .width),
+            height: container.decodeIfPresent(Int.self, forKey: .height),
+            mimeType: container.decodeIfPresent(String.self, forKey: .mimeType),
+            durationSeconds: container.decodeIfPresent(Double.self, forKey: .durationSeconds),
+            loops: container.decodeIfPresent(Bool.self, forKey: .loops) ?? false
+        )
     }
 
     /// The URL a small thumbnail should be loaded from: the declared preview when there is one.

@@ -3,7 +3,7 @@ import Testing
 import GwydionCore
 @testable import GwydionStorage
 
-// Issue #44: video and audio metadata on attachments (migration v7).
+// Issue #44: video and audio metadata on attachments (migrations v7 and v8).
 
 @Suite("Media attachment storage")
 struct MediaAttachmentStorageTests {
@@ -26,16 +26,34 @@ struct MediaAttachmentStorageTests {
             """)
 
         try await GwydionMigrations.apply(to: db)
-        #expect(try await GwydionMigrations.currentVersion(of: db) == 7)
+        #expect(try await GwydionMigrations.currentVersion(of: db) == GwydionMigrations.all.map(\.version).max())
         let columns = try await db.query("PRAGMA table_info(attachments);").compactMap { $0.string("name") }
-        #expect(columns.contains("mime_type") && columns.contains("duration_seconds"))
+        #expect(columns.contains("mime_type") && columns.contains("duration_seconds") && columns.contains("loops"))
 
         let item = try #require(try await GwydionStore(database: db).item(id: "i"))
         let video = try #require(item.attachments.first)
         #expect(video.kind == .video)
         #expect(video.previewURL?.absoluteString == "https://media.example.com/poster.jpg")
         #expect(video.mimeType == nil && video.durationSeconds == nil)
+        #expect(!video.loops)
         #expect(item.leadVisual?.id == "v")
+    }
+
+    @Test("A looping GIF-style clip round-trips its loops flag")
+    func loopsRoundTrip() async throws {
+        let store = try await makeStore(sources: [makeSource("s")])
+        let itemID = ContentHasher.stableItemID(sourceID: "s", externalID: "e")
+        let item = FeedItem(
+            id: itemID, sourceID: "s", externalID: "e", publishedAt: t0, ingestedAt: t0,
+            title: "T", summary: "", sanitizedBody: "", contentHash: "h",
+            attachments: [
+                Attachment(id: "g", itemID: itemID, mediaURL: URL(string: "https://media.example.com/g.mp4")!, kind: .video, loops: true),
+                Attachment(id: "v", itemID: itemID, mediaURL: URL(string: "https://media.example.com/v.mp4")!, kind: .video),
+            ]
+        )
+        _ = try await store.ingest(items: [item], cursor: nil, sourceID: "s", fetchedAt: t0)
+        let loaded = try #require(try await store.item(id: itemID))
+        #expect(loaded.attachments.map(\.loops) == [true, false])
     }
 
     @Test("Video MIME type, duration, poster and dimensions round-trip; a refresh updates them")

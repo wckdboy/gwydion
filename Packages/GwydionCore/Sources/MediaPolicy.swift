@@ -113,7 +113,8 @@ public enum MediaPlaybackPolicy {
 }
 
 /// Parses declared media durations: plain seconds (`"88"`, `"88.65"`) or clock time (`"1:28"`, `"0:01:28.65"`),
-/// as used by Media RSS, `itunes:duration` and Mastodon's `meta.length`.
+/// as used by Media RSS, `itunes:duration` and Mastodon's `meta.length`. Values outside `Attachment.durationRange`
+/// (zero, or more than seven days, such as `1e20`) are `nil`.
 public enum MediaDurationParser {
     public static func seconds(_ raw: String?) -> Double? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
@@ -128,6 +129,6 @@ public enum MediaDurationParser {
             else { return nil }
             total = total * 60 + value
         }
-        return total > 0 ? total : nil
+        return Attachment.validDuration(total)
     }
 }

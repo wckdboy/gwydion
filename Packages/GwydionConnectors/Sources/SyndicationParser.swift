@@ -115,6 +115,24 @@ public enum SyndicationParser {
         let mime_type: String?
         let title: String?
         let duration_in_seconds: Double?
+
+        private enum CodingKeys: String, CodingKey { case url, mime_type, title, duration_in_seconds }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            url = try container.decode(String.self, forKey: .url)
+            mime_type = try container.decodeIfPresent(String.self, forKey: .mime_type)
+            title = try container.decodeIfPresent(String.self, forKey: .title)
+            // Display-only metadata must never fail the feed: a number, or a string such as "88" or "1:28".
+            // Out-of-range values are dropped by `Attachment` and `MediaDurationParser`.
+            if let seconds = try? container.decodeIfPresent(Double.self, forKey: .duration_in_seconds) {
+                duration_in_seconds = seconds
+            } else if let text = try? container.decodeIfPresent(String.self, forKey: .duration_in_seconds) {
+                duration_in_seconds = MediaDurationParser.seconds(text)
+            } else {
+                duration_in_seconds = nil
+            }
+        }
     }
 
     /// JSON Feed requires `id` to be a string, but some publishers emit numbers; accept both and

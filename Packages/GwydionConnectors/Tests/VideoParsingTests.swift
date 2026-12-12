@@ -210,3 +210,112 @@ struct SocialVideoMappingTests {
         #expect(items[2].attachments.isEmpty, "an http playlist is never streamed")
     }
 }
+
+// Review of PR #46: absurd declared durations are dropped (formatting `1e20` seconds trapped), and a JSON Feed that
+// declares `duration_in_seconds` as a string still parses.
+@Suite("Declared media durations")
+struct DeclaredDurationTests {
+    @Test("1e20 seconds is dropped from media:content duration and itunes:duration")
+    func hugeRSSDurations() throws {
+        let media = try #require(try parse(rssItem("""
+        <media:content url="https://cdn.video.example.com/a.mp4" type="video/mp4" medium="video" duration="1e20"/>
+        """)).items.first)
+        #expect(media.videoAttachments.first?.durationSeconds == nil)
+        let itunes = try #require(try parse(rssItem("""
+        <enclosure url="https://cdn.audio.example.com/ep.mp3" type="audio/mpeg" length="1"/>
+        <itunes:duration>1e20</itunes:duration>
+        """)).items.first)
+        #expect(itunes.audioAttachments.first != nil)
+        #expect(itunes.audioAttachments.first?.durationSeconds == nil)
+        let tooLong = try #require(try parse(rssItem("""
+        <enclosure url="https://cdn.audio.example.com/ep.mp3" type="audio/mpeg" length="1"/>
+        <itunes:duration>200:00:00</itunes:duration>
+        """)).items.first)
+        #expect(tooLong.audioAttachments.first?.durationSeconds == nil, "more than seven days")
+    }
+
+    @Test("JSON Feed duration_in_seconds: 1e20 is dropped, a string is parsed, a bad value loses only the duration")
+    func jsonFeedDurations() throws {
+        func feed(_ duration: String) throws -> FeedItem? {
+            try parse("""
+            {"version":"https://jsonfeed.org/version/1.1","title":"V","items":[
+              {"id":"1","url":"https://video.example.com/1","title":"Clip",
+               "attachments":[{"url":"https://cdn.video.example.com/clip.mp4","mime_type":"video/mp4","duration_in_seconds":\(duration)}]}
+            ]}
+            """, feedURL: "https://video.example.com/feed.json").items.first
+        }
+        #expect(try feed("1e20")?.videoAttachments.first?.durationSeconds == nil)
+        #expect(try feed(#""88""#)?.videoAttachments.first?.durationSeconds == 88, "a string no longer fails the whole feed")
+        #expect(try feed(#""1:28""#)?.videoAttachments.first?.durationSeconds == 88)
+        #expect(try feed(#""1e20""#)?.videoAttachments.first?.durationSeconds == nil)
+        let odd = try #require(try feed(#"{"seconds":1}"#))
+        #expect(odd.videoAttachments.count == 1)
+        #expect(odd.videoAttachments.first?.durationSeconds == nil)
+    }
+
+    @Test("Mastodon meta duration 1e20 is dropped")
+    func hugeMastodonDuration() throws {
+        let json = """
+        {"id":"1","uri":"https://social.example/users/a/statuses/1","url":"https://social.example/@a/1",
+         "created_at":"2026-12-10T09:00:00.000Z","account":{"id":"1","username":"a","acct":"a","display_name":"A","url":null},
+         "content":"<p>Hi</p>","spoiler_text":"","sensitive":false,"visibility":"public","language":"en","reblog":null,
+         "media_attachments":[
+           {"id":"m1","type":"video","url":"https://files.social.example/m1.mp4","preview_url":null,"description":null,
+            "meta":{"duration":1e20,"original":{"width":1280,"height":720,"duration":1e20}}}
+         ],"filtered":[]}
+        """
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let status = try decoder.decode(MastodonStatus.self, from: Data(json.utf8))
+        let item = try #require(MastodonMapper.item(from: status, sourceID: "s", ingestedAt: .now))
+        let video = try #require(item.videoAttachments.first)
+        #expect(video.durationSeconds == nil)
+    }
+}
+
+@Suite("GIF-style video")
+struct LoopingVideoTests {
+    @Test("Mastodon gifv loops; video does not")
+    func mastodonGifv() throws {
+        let json = """
+        {"id":"1","uri":"https://social.example/users/a/statuses/1","url":"https://social.example/@a/1",
+         "created_at":"2026-12-10T09:00:00.000Z","account":{"id":"1","username":"a","acct":"a","display_name":"A","url":null},
+         "content":"<p>Hi</p>","spoiler_text":"","sensitive":false,"visibility":"public","language":"en","reblog":null,
+         "media_attachments":[
+           {"id":"m1","type":"video","url":"https://files.social.example/m1.mp4","preview_url":null,"description":null},
+           {"id":"m2","type":"gifv","url":"https://files.social.example/m2.mp4","preview_url":null,"description":null}
+         ],"filtered":[]}
+        """
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let status = try decoder.decode(MastodonStatus.self, from: Data(json.utf8))
+        let item = try #require(MastodonMapper.item(from: status, sourceID: "s", ingestedAt: .now))
+        #expect(item.videoAttachments.map(\.loops) == [false, true])
+    }
+
+    @Test("Bluesky video with presentation gif loops, also inside recordWithMedia")
+    func blueskyGif() throws {
+        let author = #"{"did":"did:plc:alice","handle":"alice.example.com","displayName":"Alice"}"#
+        func post(_ id: String, embed: String) -> String {
+            """
+            {"post":{"uri":"at://did:plc:alice/app.bsky.feed.post/\(id)","author":\(author),
+             "record":{"text":"Look","createdAt":"2026-12-10T09:00:00.000Z"},"indexedAt":"2026-12-10T09:00:00.000Z",
+             "embed":\(embed)}}
+            """
+        }
+        let gif = #"""
+        {"$type":"app.bsky.embed.video#view","cid":"g","playlist":"https://video.bsky.example/watch/did/g/playlist.m3u8","presentation":"gif"}
+        """#
+        let plain = #"""
+        {"$type":"app.bsky.embed.video#view","cid":"v","playlist":"https://video.bsky.example/watch/did/v/playlist.m3u8","presentation":"default"}
+        """#
+        let nested = #"""
+        {"$type":"app.bsky.embed.recordWithMedia#view","record":{},"media":{"$type":"app.bsky.embed.video#view","cid":"n",
+         "playlist":"https://video.bsky.example/watch/did/n/playlist.m3u8","presentation":"gif"}}
+        """#
+        let json = #"{"feed":["# + [post("p1", embed: gif), post("p2", embed: plain), post("p3", embed: nested)].joined(separator: ",") + "]}"
+        let page = try JSONDecoder().decode(BlueskyTimelineResponse.self, from: Data(json.utf8))
+        let items = page.feed.compactMap { BlueskyMapper.item(from: $0, sourceID: "s", ingestedAt: .now) }
+        #expect(items.map { $0.videoAttachments.first?.loops } == [true, false, true])
+    }
+}
