@@ -794,3 +794,39 @@ body {
     border: 1px solid CanvasText;
   }
 }
+
+/* Screenshot strip: scrolls sideways on narrow screens, four across on wide ones. */
+.screens {
+  list-style: none;
+  margin: var(--space-6) 0 0;
+  padding: 0 0 var(--space-3);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(12rem, 1fr);
+  gap: var(--space-5);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.screens li {
+  scroll-snap-align: start;
+}
+
+.screens figure {
+  margin: 0;
+}
+
+.screens img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--glass-edge);
+  background: var(--raised);
+}
+
+.screens figcaption {
+  margin-top: var(--space-3);
+  color: var(--muted);
+  font-size: 0.95rem;
+}

@@ -9,6 +9,7 @@ The public website for Gwydion, served at <https://gwydion.app>. Plain static HT
 | `support/index.html` | FAQ and contact |
 | `404.html` | Not-found page (served by `not_found_handling: "404-page"`) |
 | `assets/style.css` | Shared stylesheet, light and dark themes, contrast notes at the top |
+| `assets/screens/` | App screenshots for the landing page (600 px JPEG, demo content only; regenerate from the UI tests with `TEST_RUNNER_GWYDION_SCREENSHOT_DIR`) |
 | `favicon.png`, `apple-touch-icon.png`, `icon-512.png` | App icon at web sizes (generated from `assets/icon.png`; also the header logo and the Bluesky client `logo_uri`) |
 | `robots.txt` | Allows all crawlers |
 | `_headers` | Security headers (CSP, HSTS, nosniff, no-referrer, Permissions-Policy, frame-ancestors) |
