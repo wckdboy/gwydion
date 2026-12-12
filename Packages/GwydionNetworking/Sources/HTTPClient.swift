@@ -1,6 +1,24 @@
 import Foundation
 import GwydionCore
 
+/// Which kinds of network path a request may use. Maps to `URLRequest.allowsConstrainedNetworkAccess`
+/// (Low Data Mode) and `allowsExpensiveNetworkAccess` (cellular, personal hotspot). A refusal by
+/// the system surfaces as `GwydionError.networkRestricted`, not `.offline`.
+public struct NetworkAccessPolicy: Sendable, Equatable, Hashable {
+    public var allowsConstrainedNetworkAccess: Bool
+    public var allowsExpensiveNetworkAccess: Bool
+
+    public init(allowsConstrainedNetworkAccess: Bool = true, allowsExpensiveNetworkAccess: Bool = true) {
+        self.allowsConstrainedNetworkAccess = allowsConstrainedNetworkAccess
+        self.allowsExpensiveNetworkAccess = allowsExpensiveNetworkAccess
+    }
+
+    /// Any path (feeds, sign-in): the user asked for this content.
+    public static let unrestricted = NetworkAccessPolicy()
+    /// Optional media: stays off constrained (Low Data Mode) paths, allowed on cellular.
+    public static let respectsLowDataMode = NetworkAccessPolicy(allowsConstrainedNetworkAccess: false)
+}
+
 public struct HTTPRequest: Sendable, Equatable {
     public let url: URL
     public let method: String
@@ -11,6 +29,10 @@ public struct HTTPRequest: Sendable, Equatable {
     /// When false, non-2xx responses are returned (not thrown) so protocols that carry state in error
     /// responses (e.g. DPoP nonces on 400/401) can read headers and bodies.
     public let validatesStatus: Bool
+    public let networkAccess: NetworkAccessPolicy
+    /// When set (lower-case, e.g. `"image/"`), a final 2xx response whose `Content-Type` does not
+    /// start with it fails with `GwydionError.unsupported` before its body is read.
+    public let requiredContentTypePrefix: String?
 
     public init(
         url: URL,
@@ -19,7 +41,9 @@ public struct HTTPRequest: Sendable, Equatable {
         body: Data? = nil,
         timeoutInterval: TimeInterval = 20,
         maxResponseBytes: Int = 5 * 1024 * 1024,
-        validatesStatus: Bool = true
+        validatesStatus: Bool = true,
+        networkAccess: NetworkAccessPolicy = .unrestricted,
+        requiredContentTypePrefix: String? = nil
     ) {
         self.url = url
         self.method = method
@@ -28,6 +52,23 @@ public struct HTTPRequest: Sendable, Equatable {
         self.timeoutInterval = timeoutInterval
         self.maxResponseBytes = maxResponseBytes
         self.validatesStatus = validatesStatus
+        self.networkAccess = networkAccess
+        self.requiredContentTypePrefix = requiredContentTypePrefix?.lowercased()
+    }
+
+    /// A copy aimed at another URL (redirect hops), keeping every other setting.
+    func with(url: URL) -> HTTPRequest {
+        HTTPRequest(
+            url: url,
+            method: method,
+            headers: headers,
+            body: body,
+            timeoutInterval: timeoutInterval,
+            maxResponseBytes: maxResponseBytes,
+            validatesStatus: validatesStatus,
+            networkAccess: networkAccess,
+            requiredContentTypePrefix: requiredContentTypePrefix
+        )
     }
 }
 
@@ -191,15 +232,7 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
             guard remaining > 0 else { throw GwydionError.transient(String(localized: "Request timed out.", bundle: .module)) }
             try await AddressGuard.check(url, policy: policy, resolver: resolver)
             let response = try await performSingle(current, url: url, delegate: hops, remaining: deadline.timeIntervalSinceNow)
-            if let next = RedirectPlanner.next(after: HTTPRequest(
-                url: url,
-                method: current.method,
-                headers: current.headers,
-                body: current.body,
-                timeoutInterval: current.timeoutInterval,
-                maxResponseBytes: current.maxResponseBytes,
-                validatesStatus: current.validatesStatus
-            ), response: response) {
+            if let next = RedirectPlanner.next(after: current.with(url: url), response: response) {
                 switch hops.validateRedirectTarget(next.url) {
                 case let .failure(error): throw error
                 case let .success(safe):
@@ -228,6 +261,8 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
         for (key, value) in request.headers {
             urlRequest.setValue(value, forHTTPHeaderField: key)
         }
+        urlRequest.allowsConstrainedNetworkAccess = request.networkAccess.allowsConstrainedNetworkAccess
+        urlRequest.allowsExpensiveNetworkAccess = request.networkAccess.allowsExpensiveNetworkAccess
 
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieAcceptPolicy = .never
@@ -235,6 +270,8 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = hopTimeout
         configuration.timeoutIntervalForResource = remaining
+        configuration.allowsConstrainedNetworkAccess = request.networkAccess.allowsConstrainedNetworkAccess
+        configuration.allowsExpensiveNetworkAccess = request.networkAccess.allowsExpensiveNetworkAccess
         if !protocolClasses.isEmpty {
             configuration.protocolClasses = protocolClasses + (configuration.protocolClasses ?? [])
         }
@@ -257,7 +294,16 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
                 bytes.task.cancel()
                 return HTTPResponse(statusCode: httpResponse.statusCode, headers: headers, body: Data(), finalURL: httpResponse.url ?? url)
             }
+            if let prefix = request.requiredContentTypePrefix, (200...299).contains(httpResponse.statusCode) {
+                let contentType = (httpResponse.value(forHTTPHeaderField: "Content-Type") ?? "")
+                    .trimmingCharacters(in: .whitespaces).lowercased()
+                guard contentType.hasPrefix(prefix) else {
+                    bytes.task.cancel()
+                    throw GwydionError.unsupported(String(localized: "Unexpected content type '\(contentType)'.", bundle: .module))
+                }
+            }
             if httpResponse.expectedContentLength > Int64(request.maxResponseBytes) {
+                bytes.task.cancel()
                 throw GwydionError.responseTooLarge(request.maxResponseBytes)
             }
             var buffer = Data()
@@ -279,6 +325,9 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {  // i
         } catch let err as GwydionError {
             throw err
         } catch let urlError as URLError {
+            if let reason = urlError.networkUnavailableReason, reason == .constrained || reason == .expensive {
+                throw GwydionError.networkRestricted
+            }
             switch urlError.code {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .cannotFindHost:
                 throw GwydionError.offline
