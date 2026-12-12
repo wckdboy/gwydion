@@ -24,6 +24,15 @@ targets:
     dependencies:
       - package: GwydionKit
         product: GwydionFeatures
+    # Merged with the generated Info.plist. Background audio is only for Picture in Picture and for sound that keeps
+    # playing after a tapped video goes to PiP (owner decision 2026-12-12, issue #50); nothing plays on its own.
+    info:
+      path: Apps/Gwydion/Info.plist
+      properties:
+        UIBackgroundModes: [audio]
+        # Keep the version keys on the build settings (release.sh sets CURRENT_PROJECT_VERSION per build).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
     settings:
       base:
         # Confirmed: reverse of the owner's gwydion.app domain (AGENTS.md: Public compatibility).

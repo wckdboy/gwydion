@@ -51,8 +51,11 @@ GWYDION.md §§1, 4, 5, 11, 12:
    audio session becomes `.playback` / `.moviePlayback` (sound with the silent switch on) and is deactivated with
    `.notifyOthersOnDeactivation` on stop. GIF-style clips (`Attachment.loops`: Mastodon `gifv`, Bluesky
    `presentation: "gif"`, migration v8) loop muted with `AVPlayerLooper`, without controls, in an `.ambient`
-   session, still only after a tap. Picture in Picture stays off: it needs the background-audio capability,
-   which is not declared. `HTTPCookieStorage.shared` refuses all cookies (nothing in the app uses it).
+   session, still only after a tap. Picture in Picture (owner decision 2026-12-12, issue #50): videos with
+   controls allow PiP, started by the user or automatically when the user leaves the app while a tapped video
+   plays. The app declares the `audio` background mode for this only; nothing starts playing on its own. A player
+   in PiP outlives its inline view (`PictureInPictureKeeper`) and stops, releasing the audio session, when PiP
+   closes. Muted looping clips have no controls and no PiP. `HTTPCookieStorage.shared` refuses all cookies (nothing in the app uses it).
 6. **Immersive mode.** Today's toolbar offers "Full screen" for the current edition: a vertically paged
    (`scrollTargetBehavior(.paging)`) view of the edition's visible entries, frozen when it opens, ending on a
    completion page. Paging never changes state; Mark read / Skip advance to the next unread entry like the
