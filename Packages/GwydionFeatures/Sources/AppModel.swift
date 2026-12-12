@@ -25,6 +25,8 @@ public final class AppModel {
     let demoBundle: DemoFeedFixtures.Bundle
     let preferences: ReadingPreferences
     let accountService: AccountService
+    /// Feed images (ADR-0003): its own strict SSRF-safe client, memory + on-disk caches.
+    let images: ImagePipeline
 
     // State
     public private(set) var phase: Phase = .loading
@@ -44,6 +46,7 @@ public final class AppModel {
         httpClient: any HTTPClient,
         credentials: any CredentialStore = InMemoryCredentialStore(),
         preferences: ReadingPreferences = ReadingPreferences(),
+        images: ImagePipeline = ImagePipeline(),
         clock: any Clock = SystemClock()
     ) {
         let bundle = DemoFeedFixtures.makeBundle(referenceDate: clock.now())
@@ -57,6 +60,7 @@ public final class AppModel {
         self.httpClient = httpClient
         self.demoBundle = bundle
         self.preferences = preferences
+        self.images = images
         self.accountService = AccountService(
             accounts: store,
             sources: store,
@@ -97,7 +101,7 @@ public final class AppModel {
                 create: true
             ).appendingPathComponent("Gwydion", isDirectory: true)
             let store = try await GwydionStore.open(path: directory.appendingPathComponent("gwydion.sqlite").path)
-            return AppModel(store: store, httpClient: http, credentials: KeychainCredentialStore())
+            return AppModel(store: store, httpClient: http, credentials: KeychainCredentialStore(), images: Self.makeImagePipeline())
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
             let store = try! await GwydionStore.openInMemory()
@@ -105,6 +109,26 @@ public final class AppModel {
             model.phase = .failed(error.localizedDescription)
             return model
         }
+    }
+
+    /// Images cache in Library/Caches/Images (purgeable by the system, excluded from backups).
+    private static func makeImagePipeline() -> ImagePipeline {
+        let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        return ImagePipeline(configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true)))
+    }
+
+    /// "Load images" off: only what is cached is shown and no image host is contacted.
+    public var imagePolicy: ImageNetworkPolicy {
+        preferences.loadImages ? .respectsLowDataMode : .cacheOnly
+    }
+
+    /// Deletes every cached image (Settings → Clear image cache).
+    public func clearImageCache() async {
+        await images.purgeAll()
+    }
+
+    public func imageCacheBytes() async -> Int {
+        await images.diskUsage()
     }
 
     // MARK: - Derived
@@ -441,11 +465,17 @@ public final class AppModel {
     /// An account's timeline is removed with its account: token revoked, Keychain entry deleted.
     public func remove(_ source: Source) async {
         do {
+            // Read the cached image URLs before the rows go (charter: removal cascades to caches). URLs that
+            // another source still uses are left out by the store.
+            let mediaURLs: [URL]
             if let accountID = source.accountID {
+                mediaURLs = try await store.cachedMediaURLs(forAccountID: accountID)
                 try await accountService.removeAccount(id: accountID)
             } else {
+                mediaURLs = try await store.cachedMediaURLs(forSourceID: source.id)
                 try await store.removeSource(id: source.id)
             }
+            await images.purge(urls: mediaURLs)
             await reload()
         } catch {
             transientError = error.localizedDescription

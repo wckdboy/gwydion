@@ -39,6 +39,8 @@ public final class ReadingPreferences {
     public var mutedKeywords: [String] { didSet { defaults.set(mutedKeywords, forKey: Keys.muted) } }
     public var appearance: AppearanceChoice { didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) } }
     public var editionLayout: EditionLayout { didSet { defaults.set(editionLayout.rawValue, forKey: Keys.layout) } }
+    /// Show feed images (contacts image hosts; privacy policy "Images"). Off: cached images only.
+    public var loadImages: Bool { didSet { defaults.set(loadImages, forKey: Keys.images) } }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -48,6 +50,7 @@ public final class ReadingPreferences {
         mutedKeywords = defaults.stringArray(forKey: Keys.muted) ?? []
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceChoice.init(rawValue:)) ?? .dark
         editionLayout = defaults.string(forKey: Keys.layout).flatMap(EditionLayout.init(rawValue:)) ?? .cards
+        loadImages = defaults.object(forKey: Keys.images) as? Bool ?? true
     }
 
     public var editionPolicy: EditionPolicy {
@@ -67,5 +70,6 @@ public final class ReadingPreferences {
         static let muted = "filter.mutedKeywords"
         static let appearance = "app.appearance"
         static let layout = "edition.layout"
+        static let images = "media.loadImages"
     }
 }

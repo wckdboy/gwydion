@@ -2,9 +2,16 @@ import GwydionDesignSystem
 import SwiftUI
 
 struct SettingsView: View {
+    let model: AppModel
     @Bindable var preferences: ReadingPreferences
     @Environment(\.dismiss) private var dismiss
     @State private var newKeyword = ""
+    @State private var imageCacheBytes: Int?
+
+    init(model: AppModel) {
+        self.model = model
+        self.preferences = model.preferences
+    }
 
     var body: some View {
         NavigationStack {
@@ -59,6 +66,28 @@ struct SettingsView: View {
                     } footer: {
                         Text("Matching items move to Filtered with the reason shown. Nothing is deleted, and you can move any item back.", bundle: .module)
                     }
+                    Section {
+                        Toggle(LocalizedStringResource("Load images", bundle: .module), isOn: $preferences.loadImages)
+                        Button(role: .destructive) {
+                            Task {
+                                await model.clearImageCache()
+                                imageCacheBytes = await model.imageCacheBytes()
+                            }
+                        } label: {
+                            LabeledContent {
+                                if let imageCacheBytes {
+                                    Text(Int64(imageCacheBytes), format: .byteCount(style: .file))
+                                }
+                            } label: {
+                                Text("Clear image cache", bundle: .module)
+                            }
+                        }
+                        .disabled(imageCacheBytes == 0)
+                    } header: {
+                        Text("Images", bundle: .module)
+                    } footer: {
+                        Text("Showing an image contacts the server that hosts it, which can see your IP address and when the image was loaded. Tracking pixels are never loaded, and Low Data Mode is respected. When off, only images already cached are shown.", bundle: .module)
+                    }
                     Section(LocalizedStringResource("Privacy", bundle: .module)) {
                         Text("Everything stays on this device. Gwydion has no Gwydion account, analytics or advertising. It only contacts the feed addresses you add and the servers of Mastodon or Bluesky accounts you connect.", bundle: .module)
                             .font(.footnote)
@@ -76,6 +105,7 @@ struct SettingsView: View {
                 .glassRows()
             }
             .gwydionBackdrop()
+            .task { imageCacheBytes = await model.imageCacheBytes() }
             .navigationTitle(Text("Settings", bundle: .module))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

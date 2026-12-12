@@ -1,5 +1,6 @@
 import GwydionCore
 import GwydionDesignSystem
+import GwydionNetworking
 import SwiftUI
 
 /// Chronological item: source, author, timestamp, title, summary. No popularity scores.
@@ -15,6 +16,14 @@ struct ItemRow: View {
     var filterExplanation: String?
     var style: Style = .row
     @Environment(\.gwydionCardSelected) private var cardSelected
+    @Environment(\.gwydionImagePolicy) private var imagePolicy
+
+    /// The lead image, unless the post sits behind a content warning or images are off (lists never offer
+    /// one-off loads; the reader does).
+    private var leadImage: Attachment? {
+        guard item.contentWarning == nil, imagePolicy != .cacheOnly else { return nil }
+        return item.primaryImage
+    }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.gwydionOnAccent) private var onAccent
 
@@ -24,11 +33,26 @@ struct ItemRow: View {
     var body: some View {
         switch style {
         case .row:
-            content
+            HStack(alignment: .top, spacing: GwydionSpacing.s) {
+                content
+                if let leadImage, !dynamicTypeSize.isAccessibilitySize {
+                    RemoteImage(attachment: leadImage, maxPointSize: Self.thumbnailSize)
+                        .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.top, GwydionSpacing.xs)
+                }
+            }
         case .card:
-            content
-                .padding(.horizontal, GwydionSpacing.xxs)
-                .glassCard()
+            VStack(alignment: .leading, spacing: GwydionSpacing.s) {
+                if let leadImage {
+                    RemoteImage(attachment: leadImage, maxPointSize: GwydionSpacing.readableWidth)
+                        .aspectRatio(Self.heroRatio(leadImage), contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: GwydionSpacing.cardRadius - GwydionSpacing.xs, style: .continuous))
+                }
+                content
+                    .padding(.horizontal, GwydionSpacing.xxs)
+            }
+            .glassCard(padding: GwydionSpacing.s)
                 .overlay {
                     if cardSelected {
                         RoundedRectangle(cornerRadius: GwydionSpacing.cardRadius, style: .continuous)
@@ -37,6 +61,14 @@ struct ItemRow: View {
                 }
                 .accessibilityAddTraits(cardSelected ? .isSelected : [])
         }
+    }
+
+    private static let thumbnailSize: CGFloat = 72
+
+    /// Width / height for a card's hero: the image's own ratio, kept between 4:3 and 2:1 so very tall
+    /// or very wide images don't dominate the stream; 16:9 when the source declares no size.
+    private static func heroRatio(_ attachment: Attachment) -> CGFloat {
+        CGFloat(min(max(attachment.aspectRatio ?? 16.0 / 9.0, 4.0 / 3.0), 2.0))
     }
 
     private var content: some View {

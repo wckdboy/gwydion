@@ -193,6 +193,10 @@ private struct ReaderPage: View {
                     }
                 }
 
+                if let lead = shownImages(item).first {
+                    readerImage(lead)
+                }
+
                 Divider().overlay(GwydionColor.line)
 
                 ForEach(Array((item.contentWarning == nil || revealed ? paragraphs(item) : []).enumerated()), id: \.offset) { _, paragraph in
@@ -209,9 +213,12 @@ private struct ReaderPage: View {
                         systemImage: "text.badge.minus"
                     )
                 }
-                if item.hasRemoteMedia {
+                ForEach(shownImages(item).dropFirst(), id: \.id) { attachment in
+                    readerImage(attachment)
+                }
+                if item.hasRemoteMedia && item.imageAttachments.isEmpty {
                     StatusLabel(
-                        Text("Images and media from this article were not loaded, to block tracking.", bundle: .module),
+                        Text("Embedded media from this article was not loaded, to block tracking.", bundle: .module),
                         systemImage: "photo.badge.exclamationmark"
                     )
                 }
@@ -222,6 +229,20 @@ private struct ReaderPage: View {
             .frame(maxWidth: GwydionSpacing.readableWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// Images stay hidden behind a content warning until the reader reveals it.
+    private func shownImages(_ item: FeedItem) -> [Attachment] {
+        item.contentWarning == nil || revealed ? item.imageAttachments : []
+    }
+
+    /// A full-width article image at its own aspect ratio (tall images capped), with alt text for VoiceOver.
+    private func readerImage(_ attachment: Attachment) -> some View {
+        let ratio = CGFloat(max(attachment.aspectRatio ?? 16.0 / 9.0, 0.75))
+        return RemoteImage(attachment: attachment, maxPointSize: GwydionSpacing.readableWidth, usesPreview: false)
+            .aspectRatio(ratio, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func paragraphs(_ item: FeedItem) -> [String] {
