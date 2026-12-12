@@ -26,8 +26,12 @@ struct SourcesView: View {
             list
                 .gwydionBackdrop()
                 .navigationTitle(Text("Sources", bundle: .module))
+                .navigationSubtitle(Text(verbatim: subtitle))
                 .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
+                    // Settings and Add share one glass capsule.
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button(LocalizedStringResource("Settings", bundle: .module), systemImage: "gearshape") { showingSettings = true }
+                            .keyboardShortcut(",", modifiers: .command)
                         Menu {
                             Button(LocalizedStringResource("Add source", bundle: .module), systemImage: "link.badge.plus") { showingAdd = true }
                                 .accessibilityIdentifier("add-source")
@@ -47,9 +51,6 @@ struct SourcesView: View {
                         } label: {
                             Label(LocalizedStringResource("Add", bundle: .module), systemImage: "plus")
                         }
-                    }
-                    ToolbarItem(placement: .secondaryAction) {
-                        Button(LocalizedStringResource("Settings", bundle: .module), systemImage: "gearshape") { showingSettings = true }
                     }
                 }
                 .refreshable { await model.refresh() }
@@ -74,6 +75,18 @@ struct SourcesView: View {
                     Text(verbatim: importMessage ?? "")
                 }
         }
+    }
+
+    /// "6 sources · Updated 5 minutes ago" (or "Refreshing…"). Nothing before the first source.
+    private var subtitle: String {
+        guard !model.sources.isEmpty else { return "" }
+        var parts = [String(localized: "\(model.sources.count) sources", bundle: .module)]
+        if model.isRefreshing {
+            parts.append(String(localized: "Refreshing…", bundle: .module))
+        } else if let last = model.lastSuccessfulRefresh {
+            parts.append(String(localized: "Updated \(last.formatted(.relative(presentation: .named)))", bundle: .module))
+        }
+        return parts.joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -115,6 +128,7 @@ struct SourcesView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .glassScrollEdges()
             .readableColumn()
         }
     }

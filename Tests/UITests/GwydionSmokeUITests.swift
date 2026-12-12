@@ -34,7 +34,29 @@ final class GwydionSmokeUITests: XCTestCase {
         )
         snapshot("02-edition")
 
-        entries.element(boundBy: 0).tap()
+        // New chrome (#31): the edition strip's Continue opens the first unread entry (bottom accessory on iPhone,
+        // sidebar on iPad). On iPhone, first open a row directly and come back, so both paths stay covered.
+        let strip = app.buttons["edition-accessory"].firstMatch
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            entries.firstMatch.tap()
+            XCTAssertTrue(app.buttons["Mark read"].waitForExistence(timeout: 5), "Tapping a row did not open the reader")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(label("Edition progress: 0 of 6 handled").waitForExistence(timeout: 5))
+        }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            toggleSidebar()
+            XCTAssertTrue(label("Gwydion").waitForExistence(timeout: 5), "Sidebar header missing")
+            XCTAssertTrue(strip.waitForExistence(timeout: 5), "Edition strip missing from the sidebar")
+            snapshot("02a-sidebar")
+            strip.tap()
+            // Continue selects the first unread entry; in portrait the sidebar is an overlay, which it closes.
+            let sidebarHeader = label("Gwydion")
+            if sidebarHeader.exists, sidebarHeader.isHittable { toggleSidebar() }
+        } else {
+            XCTAssertTrue(strip.waitForExistence(timeout: 5), "Edition accessory missing above the tab bar")
+            strip.tap()
+        }
+        // Continue opened the first entry in the reader.
         let markRead = app.buttons["Mark read"]
         XCTAssertTrue(markRead.waitForExistence(timeout: 5))
         snapshot("03-reader")
@@ -107,6 +129,8 @@ final class GwydionSmokeUITests: XCTestCase {
         for _ in 0..<6 where !complete.exists { (editionList.exists ? editionList : app).swipeDown() }
         XCTAssertTrue(complete.waitForExistence(timeout: 10))
         snapshot("04-complete")
+        // A finished edition offers nothing more in the chrome: no strip, no prompt to begin another.
+        XCTAssertFalse(app.buttons["edition-accessory"].exists, "The edition strip must disappear once the edition is complete")
 
         // Saved: the item saved from the reader is listed and opens its notes (split on iPad).
         tab("Saved").tap()
@@ -176,10 +200,27 @@ final class GwydionSmokeUITests: XCTestCase {
         return arguments
     }
 
+    /// iPad: shows or hides the tab view's sidebar.
+    @MainActor
+    private func toggleSidebar() {
+        // "ToggleSideBar" in the top tab bar when hidden; "ToggleSidebar" in the sidebar's own bar when shown.
+        let toggle = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["ToggleSideBar", "ToggleSidebar"])).firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "No sidebar toggle")
+        toggle.tap()
+    }
+
     /// The tab-bar button, not a same-named control elsewhere (the reader's "Saved" state, say).
     @MainActor
     private func tab(_ name: String) -> XCUIElement {
         let inTabBar = app.tabBars.buttons[name]
+        if !inTabBar.exists, UIDevice.current.userInterfaceIdiom == .phone {
+            // The iPhone tab bar minimizes while scrolling down (iOS 26): tapping its collapsed tab expands it.
+            let collapsed = app.tabBars.buttons.firstMatch
+            if collapsed.exists {
+                collapsed.tap()
+                _ = inTabBar.waitForExistence(timeout: 3)
+            }
+        }
         return inTabBar.exists ? inTabBar : app.buttons[name].firstMatch
     }
 

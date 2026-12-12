@@ -9,7 +9,11 @@ public enum AppTab: Hashable {
 public struct RootView: View {
     @Bindable var model: AppModel
     @State private var tab: AppTab = .today
+    /// An item for Today to open (set by the edition strip's Continue; Today clears it once shown).
+    @State private var todayOpenRequest: String?
+    @State private var chrome = AppChrome()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     public init(model: AppModel) {
         self.model = model
@@ -70,21 +74,78 @@ public struct RootView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             Tab(LocalizedStringResource("Today", bundle: .module), systemImage: "newspaper", value: AppTab.today) {
-                TodayView(model: model, selectTab: { tab = $0 })
+                TodayView(model: model, selectTab: { tab = $0 }, openRequest: $todayOpenRequest)
+                    .modifier(TabPlacementProbe(chrome: chrome))
             }
+            // In the iPad sidebar, the unhandled count sits beside Today. No badge on the iPhone tab bar: a red count
+            // reads as a notification, and the edition strip right above it already shows progress (GWYDION.md §4).
+            .badge(chrome.showsSidebar ? model.editionRemaining : 0)
             Tab(LocalizedStringResource("Sources", bundle: .module), systemImage: "dot.radiowaves.up.forward", value: AppTab.sources) {
                 SourcesView(model: model)
+                    .modifier(TabPlacementProbe(chrome: chrome))
             }
             Tab(LocalizedStringResource("Saved", bundle: .module), systemImage: "bookmark", value: AppTab.saved) {
                 SavedView(model: model)
+                    .modifier(TabPlacementProbe(chrome: chrome))
             }
+            // A count beside Saved in the iPad sidebar; not a badge on a tab bar, where it would read as
+            // something waiting to be handled.
+            .badge(chrome.showsSidebar ? model.bookmarks.count : 0)
             Tab(LocalizedStringResource("Search", bundle: .module), systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView(model: model)
+                    .modifier(TabPlacementProbe(chrome: chrome))
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .environment(\.appChrome, chrome)
+        .tabViewSidebarHeader {
+            GwydionBrandHeader()
+        }
+        .tabViewSidebarBottomBar {
+            if let state = model.editionChromeState {
+                EditionAccessory(state: state, inBar: false) { continueEdition(state) }
+                    .padding(.vertical, GwydionSpacing.xxs)
+                    .glassCard(padding: 0)
+                    .padding(.horizontal, GwydionSpacing.s)
+                    .padding(.bottom, GwydionSpacing.xs)
+            }
+        }
+        #if os(iOS)
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .modifier(EditionBottomAccessory(
+            state: sizeClass == .compact && chrome.openReaders == 0 ? model.editionChromeState : nil,
+            action: continueEdition
+        ))
+        #endif
+    }
+
+    /// Continue opens the next unread entry in Today.
+    private func continueEdition(_ state: EditionChromeState) {
+        tab = .today
+        if case let .progress(_, _, nextItemID) = state { todayOpenRequest = nextItemID }
     }
 }
+
+#if os(iOS)
+/// The edition strip in the tab bar's bottom accessory (iPhone). Shown only when there is something to do;
+/// `isEnabled` needs iOS 26.1, so iOS 26.0 keeps the progress in Today's header only.
+private struct EditionBottomAccessory: ViewModifier {
+    let state: EditionChromeState?
+    let action: (EditionChromeState) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: state != nil) {
+                if let state {
+                    EditionAccessory(state: state) { action(state) }
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+#endif
 
 /// A brief confirmation floating over the screen (Liquid Glass control layer); tap to dismiss.
 private struct NoticeBanner: View {

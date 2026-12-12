@@ -245,6 +245,14 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
     @MainActor
     private func tab(_ name: String) -> XCUIElement {
         let inTabBar = app.tabBars.buttons[name]
+        if !inTabBar.exists, UIDevice.current.userInterfaceIdiom == .phone {
+            // The iPhone tab bar minimizes while scrolling down (iOS 26): tapping its collapsed tab expands it.
+            let collapsed = app.tabBars.buttons.firstMatch
+            if collapsed.exists {
+                collapsed.tap()
+                _ = inTabBar.waitForExistence(timeout: 3)
+            }
+        }
         return inTabBar.exists ? inTabBar : app.buttons[name].firstMatch
     }
 
