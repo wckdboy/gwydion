@@ -795,14 +795,14 @@ body {
   }
 }
 
-/* Screenshot strip: scrolls sideways on narrow screens, four across on wide ones. */
+/* Screenshot strip: scrolls sideways on narrow screens, all across on wide ones. */
 .screens {
   list-style: none;
   margin: var(--space-6) 0 0;
   padding: 0 0 var(--space-3);
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(12rem, 1fr);
+  grid-auto-columns: minmax(10rem, 1fr);
   gap: var(--space-5);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
