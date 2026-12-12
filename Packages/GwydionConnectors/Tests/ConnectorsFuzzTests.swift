@@ -362,3 +362,26 @@ struct SocialDecodingFuzzTests {
         #expect((try? JSONDecoder().decode(BlueskyTimelineResponse.self, from: Data(deep))) == nil)
     }
 }
+
+// Review of PR #55: an external entity in a UTF-16/UTF-32 document is not reported to the parser delegate, so the
+// byte check must catch every multi-byte form; and OPML prefers the spec's exact attribute spelling.
+@Suite("XML safety and OPML attribute spelling")
+struct XMLSafetyEncodingTests {
+    private let doc = #"<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/hosts">]><r>&x;</r>"#
+
+    @Test(arguments: [String.Encoding.utf8, .utf16LittleEndian, .utf16BigEndian, .utf32LittleEndian, .utf32BigEndian])
+    func entityDeclarationsAreSeenInEveryEncoding(encoding: String.Encoding) throws {
+        let data = try #require(doc.data(using: encoding))
+        #expect(XMLSafety.declaresEntities(data))
+    }
+
+    @Test func plainFeedsAreNotFlagged() {
+        #expect(!XMLSafety.declaresEntities(Data(#"<?xml version="1.0"?><rss><channel><title>T</title></channel></rss>"#.utf8)))
+    }
+
+    @Test func opmlPrefersTheExactXmlUrlSpelling() throws {
+        let opml = #"<opml version="2.0"><body><outline text="A" XMLURL="https://c.example/feed" xmlurl="https://b.example/feed" xmlUrl="https://a.example/feed"/></body></opml>"#
+        let result = try OPMLCodec.parse(data: Data(opml.utf8))
+        #expect(result.entries.map(\.feedURL.absoluteString) == ["https://a.example/feed"])
+    }
+}

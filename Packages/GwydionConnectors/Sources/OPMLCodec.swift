@@ -138,12 +138,16 @@ private final class OPMLParserDelegate: EntityRefusingParserDelegate {
         }
         guard lower == "outline" else { return }
 
-        // XML attribute names are case-sensitive, so `xmlUrl` and `xmlurl` can both appear; keep one of them,
-        // chosen by name order so the result never depends on dictionary order (and never traps on the duplicate).
-        let loweredAttrs = Dictionary(
+        // XML attribute names are case-sensitive, so `xmlUrl` and `xmlurl` can both appear. The spec's exact
+        // spelling wins; otherwise the first in name order, so the result never depends on dictionary order (and
+        // never traps on the duplicate).
+        var loweredAttrs = Dictionary(
             attributeDict.sorted { $0.key < $1.key }.map { ($0.key.lowercased(), $0.value) },
             uniquingKeysWith: { first, _ in first }
         )
+        for exact in ["xmlUrl", "htmlUrl", "text", "title", "type"] {
+            if let value = attributeDict[exact] { loweredAttrs[exact.lowercased()] = value }
+        }
         if let rawXMLURL = loweredAttrs["xmlurl"], !rawXMLURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             guard let url = URL(string: rawXMLURL.trimmingCharacters(in: .whitespacesAndNewlines)),
                   let validated = try? URLValidator.validateFetchURL(url, policy: policy)

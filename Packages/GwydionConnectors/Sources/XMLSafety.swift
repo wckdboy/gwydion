@@ -5,12 +5,24 @@ import Foundation
 /// declares one anywhere (not just in a prefix) is rejected before parsing. This blocks external
 /// entity (XXE) and internal entity-expansion ("billion laughs") payloads.
 enum XMLSafety {
-    private static let entityMarker = Data("<!ENTITY".utf8)
+    /// `<!ENTITY` in UTF-8 (and every ASCII-compatible encoding), UTF-16 LE/BE and UTF-32 LE/BE. The parser does
+    /// not report every declaration to its delegate in every encoding (an external `SYSTEM` entity in a UTF-16
+    /// document is not), so the byte check covers the multi-byte forms too (review of PR #55).
+    private static let entityMarkers: [Data] = {
+        let marker = "<!ENTITY"
+        return [
+            Data(marker.utf8),
+            marker.data(using: .utf16LittleEndian)!,
+            marker.data(using: .utf16BigEndian)!,
+            marker.data(using: .utf32LittleEndian)!,
+            marker.data(using: .utf32BigEndian)!,
+        ]
+    }()
 
-    /// The fast byte check, before parsing. It sees only UTF-8 (and ASCII-compatible) documents; a UTF-16 or
-    /// UTF-32 document is caught by `EntityRefusingParserDelegate` while it is parsed.
+    /// The byte check, before parsing, in every encoding a feed or OPML file can use. The parser delegates
+    /// (`EntityRefusingParserDelegate`) are a second line for declarations the parser does report.
     static func declaresEntities(_ data: Data) -> Bool {
-        data.range(of: entityMarker) != nil
+        entityMarkers.contains { data.range(of: $0) != nil }
     }
 }
 
