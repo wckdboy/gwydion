@@ -5,6 +5,8 @@ import GwydionCore
 /// Feed text is treated strictly as data: it is only compared against user-entered keywords.
 /// The first matching enabled rule wins, so results do not depend on dictionary ordering.
 /// The explanation is a language-neutral `FilterReason`; the UI localizes it when displayed.
+/// Legacy single-item API for `FilterRule` keyword lists. Editions use `SmartFilter`, which runs
+/// these rules with the same matching alongside the smart filter rules (issue #17).
 public enum DeterministicFilter {
     public static let policyVersion = "deterministic-v1"
 
