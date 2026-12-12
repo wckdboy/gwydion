@@ -19,6 +19,8 @@ struct ConnectAccountView: View {
     @State private var input = ""
     @State private var isWorking = false
     @State private var errorMessage: String?
+    /// Server software found through NodeInfo when sign-in starts (Mastodon-compatible servers only).
+    @State private var detectedSoftware: ServerSoftware?
 
     var body: some View {
         NavigationStack {
@@ -33,6 +35,7 @@ struct ConnectAccountView: View {
                             .textInputAutocapitalization(.never)
                             #endif
                             .onSubmit(connect)
+                            .onChange(of: input) { detectedSoftware = nil }
                     } footer: {
                         Text(verbatim: footer)
                     }
@@ -40,6 +43,18 @@ struct ConnectAccountView: View {
                         Label { Text(verbatim: permissionSummary) } icon: { Image(systemName: "lock.shield") }
                             .font(.footnote)
                             .foregroundStyle(GwydionColor.muted)
+                    }
+                    if let detectedSoftware {
+                        Section {
+                            Label {
+                                Text("Server software: \(detectedSoftware.displayName)", bundle: .module)
+                            } icon: {
+                                Image(systemName: "server.rack")
+                            }
+                            .font(.footnote)
+                            .foregroundStyle(GwydionColor.ink)
+                            .accessibilityIdentifier("server-software")
+                        }
                     }
                     if isWorking {
                         Section {
@@ -78,7 +93,7 @@ struct ConnectAccountView: View {
 
     private var footer: String {
         provider == .mastodon
-            ? String(localized: "You will sign in on your server’s own page. Gwydion registers itself there as an app called Gwydion.", bundle: .module)
+            ? String(localized: "Works with Mastodon and Mastodon-compatible servers such as GoToSocial, Pixelfed, Akkoma and Pleroma. You will sign in on your server’s own page. Gwydion registers itself there as an app called Gwydion.", bundle: .module)
             : String(localized: "You will sign in on Bluesky’s own page. Gwydion never sees your password.", bundle: .module)
     }
 
@@ -92,11 +107,13 @@ struct ConnectAccountView: View {
         Task {
             isWorking = true
             errorMessage = nil
+            detectedSoftware = nil
             defer { isWorking = false }
             do {
                 switch provider {
                 case .mastodon:
                     let pending = try await model.beginMastodonLogin(server: input)
+                    detectedSoftware = pending.software
                     let callback = try await authenticate(pending.authorizationURL)
                     try await model.completeMastodonLogin(pending, callbackURL: callback)
                 case .bluesky:

@@ -43,6 +43,15 @@ struct ReaderView: View {
             if isPaging {
                 ToolbarItemGroup(placement: .primaryAction) { pagingButtons }
             }
+            if let item = model.itemsByID[activeID] {
+                ToolbarItem(placement: .secondaryAction) {
+                    Menu {
+                        MuteMenuItems(model: model, item: item)
+                    } label: {
+                        Label(LocalizedStringResource("More", bundle: .module), systemImage: "ellipsis")
+                    }
+                }
+            }
         }
         .onChange(of: itemID) { _, newValue in currentID = newValue }
         #if os(iOS)

@@ -9,6 +9,7 @@ public enum AppTab: Hashable {
 public struct RootView: View {
     @Bindable var model: AppModel
     @State private var tab: AppTab = .today
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(model: AppModel) {
         self.model = model
@@ -36,6 +37,22 @@ public struct RootView: View {
         .environment(\.gwydionImages, model.images)
         .environment(\.gwydionImagePolicy, model.imagePolicy)
         .task { await model.bootstrap() }
+        .overlay(alignment: .top) {
+            if let notice = model.transientNotice {
+                NoticeBanner(text: notice)
+                    .padding(.top, GwydionSpacing.xs)
+                    .padding(.horizontal, GwydionSpacing.m)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                    .onTapGesture { model.transientNotice = nil }
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy, value: model.transientNotice)
+        .task(id: model.transientNotice) {
+            guard let notice = model.transientNotice else { return }
+            AccessibilityNotification.Announcement(notice).post()
+            try? await Task.sleep(for: .seconds(4))
+            if model.transientNotice == notice { model.transientNotice = nil }
+        }
         .alert(
             Text("Something went wrong", bundle: .module),
             isPresented: Binding(
@@ -66,5 +83,21 @@ public struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+    }
+}
+
+/// A brief confirmation floating over the screen (Liquid Glass control layer); tap to dismiss.
+private struct NoticeBanner: View {
+    let text: String
+
+    var body: some View {
+        Label { Text(verbatim: text) } icon: { Image(systemName: "checkmark.circle") }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(GwydionColor.ink)
+            .padding(.horizontal, GwydionSpacing.m)
+            .padding(.vertical, GwydionSpacing.s)
+            .frame(maxWidth: GwydionSpacing.readableWidth)
+            .glassEffect(.regular, in: .capsule)
+            .accessibilityIdentifier("transient-notice")
     }
 }

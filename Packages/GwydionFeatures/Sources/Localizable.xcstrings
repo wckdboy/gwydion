@@ -2336,6 +2336,1095 @@
           }
         }
       }
+    },
+    "Address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse"
+          }
+        }
+      }
+    },
+    "Gwydion uses only feeds each service documents, or the standard feed links on a page. Only secure (https) public addresses are allowed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gwydion bruger kun feeds, som tjenesten selv dokumenterer, eller de almindelige feed-links på en side. Kun sikre (https) offentlige adresser er tilladt."
+          }
+        }
+      }
+    },
+    "Pick a service to see what to paste, or just paste an address: Gwydion recognises the service by itself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vælg en tjeneste for at se, hvad du skal indsætte, eller indsæt bare en adresse: Gwydion genkender selv tjenesten."
+          }
+        }
+      }
+    },
+    "Recognised: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genkendt: %@"
+          }
+        }
+      }
+    },
+    "Services" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tjenester"
+          }
+        }
+      }
+    },
+    "Sign in to read your Bluesky home timeline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ind for at læse din Bluesky-tidslinje"
+          }
+        }
+      }
+    },
+    "Sign in to read your Mastodon home timeline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ind for at læse din Mastodon-tidslinje"
+          }
+        }
+      }
+    },
+    "Website or feed: Gwydion will look for its feed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Websted eller feed: Gwydion leder efter dets feed"
+          }
+        }
+      }
+    },
+    "Why some services are missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvorfor nogle tjenester mangler"
+          }
+        }
+      }
+    },
+    "e.g. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "f.eks. %@"
+          }
+        }
+      }
+    },
+    "Muted “%@”. This applies from your next edition." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” er slået fra. Det gælder fra din næste udgave."
+          }
+        }
+      }
+    },
+    "“%@” is already muted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” er allerede slået fra."
+          }
+        }
+      }
+    },
+    "Server software: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serversoftware: %@"
+          }
+        }
+      }
+    },
+    "Works with Mastodon and Mastodon-compatible servers such as GoToSocial, Pixelfed, Akkoma and Pleroma. You will sign in on your server’s own page. Gwydion registers itself there as an app called Gwydion." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virker med Mastodon og Mastodon-kompatible servere som GoToSocial, Pixelfed, Akkoma og Pleroma. Du logger ind på din servers egen side. Gwydion registrerer sig der som en app med navnet Gwydion."
+          }
+        }
+      }
+    },
+    "Accents are ignored." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accenter ignoreres."
+          }
+        }
+      }
+    },
+    "Accents must match." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accenter skal passe."
+          }
+        }
+      }
+    },
+    "Also inside longer words." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Også inde i længere ord."
+          }
+        }
+      }
+    },
+    "Also inside words" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Også inde i ord"
+          }
+        }
+      }
+    },
+    "Anywhere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overalt"
+          }
+        }
+      }
+    },
+    "Author names" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forfatternavne"
+          }
+        }
+      }
+    },
+    "Choose the languages you read. Until then this rule matches nothing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vælg de sprog, du læser. Indtil da rammer reglen ingenting."
+          }
+        }
+      }
+    },
+    "Collapse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fold sammen"
+          }
+        }
+      }
+    },
+    "Content warnings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indholdsadvarsler"
+          }
+        }
+      }
+    },
+    "Duplicates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dubletter"
+          }
+        }
+      }
+    },
+    "Every item from “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle indlæg fra “%@”."
+          }
+        }
+      }
+    },
+    "Every post by “%@” in “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle indlæg af “%@” i “%@”."
+          }
+        }
+      }
+    },
+    "Every post by “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle indlæg af “%@”."
+          }
+        }
+      }
+    },
+    "Label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mærk"
+          }
+        }
+      }
+    },
+    "Languages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprog"
+          }
+        }
+      }
+    },
+    "Link-only posts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæg med kun et link"
+          }
+        }
+      }
+    },
+    "Matches %@ in author names." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer %@ i forfatternavne."
+          }
+        }
+      }
+    },
+    "Matches %@ in post text." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer %@ i indlæggets tekst."
+          }
+        }
+      }
+    },
+    "Matches %@ in source names." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer %@ i kildenavne."
+          }
+        }
+      }
+    },
+    "Matches %@ in titles, text, authors or source names." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer %@ i titler, tekst, forfattere eller kildenavne."
+          }
+        }
+      }
+    },
+    "Matches %@ in titles." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer %@ i titler."
+          }
+        }
+      }
+    },
+    "Matches boosts and reposts of other people’s posts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer boosts og reposts af andres indlæg."
+          }
+        }
+      }
+    },
+    "Matches later copies of a link already in the edition. The earliest copy stays." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer senere kopier af et link, der allerede er i udgaven. Den tidligste kopi bliver."
+          }
+        }
+      }
+    },
+    "Matches later copies of a link, or a near-identical title from another source. The earliest copy stays." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer senere kopier af et link eller en næsten ens titel fra en anden kilde. Den tidligste kopi bliver."
+          }
+        }
+      }
+    },
+    "Matches posts not in %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer indlæg, der ikke er på %@."
+          }
+        }
+      }
+    },
+    "Matches posts shorter than %lld characters." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer indlæg, der er kortere end %lld tegn."
+          }
+        }
+      }
+    },
+    "Matches posts that are nothing but a link." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer indlæg, der ikke er andet end et link."
+          }
+        }
+      }
+    },
+    "Matches posts with a content warning or marked sensitive." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer indlæg med en indholdsadvarsel eller markeret som følsomme."
+          }
+        }
+      }
+    },
+    "Matches replies to other posts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rammer svar på andre indlæg."
+          }
+        }
+      }
+    },
+    "Move to Filtered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flyt til Filtreret"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fra"
+          }
+        }
+      }
+    },
+    "Post text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæggets tekst"
+          }
+        }
+      }
+    },
+    "Posts with images or other media are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæg med billeder eller andre medier beholdes."
+          }
+        }
+      }
+    },
+    "Posts with no stated language are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæg uden angivet sprog beholdes."
+          }
+        }
+      }
+    },
+    "Posts with no stated language are matched too." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæg uden angivet sprog rammes også."
+          }
+        }
+      }
+    },
+    "Replies" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svar"
+          }
+        }
+      }
+    },
+    "Reposts and boosts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reposts og boosts"
+          }
+        }
+      }
+    },
+    "Short posts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korte indlæg"
+          }
+        }
+      }
+    },
+    "Source names" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kildenavne"
+          }
+        }
+      }
+    },
+    "They move to Filtered, where you can review them and move any back." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De flyttes til Filtreret, hvor du kan gennemse dem og flytte dem tilbage."
+          }
+        }
+      }
+    },
+    "They stay in the edition with a label saying why." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bliver i udgaven med en mærkat, der siger hvorfor."
+          }
+        }
+      }
+    },
+    "They stay in the edition, collapsed to one line with the reason." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bliver i udgaven, foldet sammen til én linje med årsagen."
+          }
+        }
+      }
+    },
+    "This rule is off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reglen er slået fra."
+          }
+        }
+      }
+    },
+    "Titles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titler"
+          }
+        }
+      }
+    },
+    "Whole words" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hele ord"
+          }
+        }
+      }
+    },
+    "Whole words only." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun hele ord."
+          }
+        }
+      }
+    },
+    "Action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handling"
+          }
+        }
+      }
+    },
+    "Add keyword rule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj søgeordsregel"
+          }
+        }
+      }
+    },
+    "Also match posts with no stated language" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ram også indlæg uden angivet sprog"
+          }
+        }
+      }
+    },
+    "Also match titles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammenlign også titler"
+          }
+        }
+      }
+    },
+    "Delete rule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slet regel"
+          }
+        }
+      }
+    },
+    "Fewer than %lld characters" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Færre end %lld tegn"
+          }
+        }
+      }
+    },
+    "Filters" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtre"
+          }
+        }
+      }
+    },
+    "Filters label, collapse or move items to Filtered. They never delete anything, and changes apply to the next edition you start." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtre mærker, folder sammen eller flytter indlæg til Filtreret. De sletter aldrig noget, og ændringer gælder fra den næste udgave, du starter."
+          }
+        }
+      }
+    },
+    "Ignore accents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorer accenter"
+          }
+        }
+      }
+    },
+    "Ignoring accents makes “cafe” match “café”, and also “får” match “far”. Æ and ø are never changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når accenter ignoreres, rammer “cafe” også “café”, og “får” rammer også “far”. Æ og ø ændres aldrig."
+          }
+        }
+      }
+    },
+    "Keep posts with media" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behold indlæg med medier"
+          }
+        }
+      }
+    },
+    "Keyword rule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søgeordsregel"
+          }
+        }
+      }
+    },
+    "Keywords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søgeord"
+          }
+        }
+      }
+    },
+    "Keywords, separated by commas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søgeord adskilt af kommaer"
+          }
+        }
+      }
+    },
+    "Languages I read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprog, jeg læser"
+          }
+        }
+      }
+    },
+    "Look in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søg i"
+          }
+        }
+      }
+    },
+    "Match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Match"
+          }
+        }
+      }
+    },
+    "Matching ignores upper and lower case. Swipe a rule to remove it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Store og små bogstaver er ligegyldige. Stryg på en regel for at fjerne den."
+          }
+        }
+      }
+    },
+    "Muted items move to Filtered. Nothing is deleted, and unmuting applies to the next edition." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæg, der er slået fra, flyttes til Filtreret. Intet slettes, og ophævelse gælder fra næste udgave."
+          }
+        }
+      }
+    },
+    "Muted sources and authors" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilder og forfattere, der er slået fra"
+          }
+        }
+      }
+    },
+    "New keyword rule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ny søgeordsregel"
+          }
+        }
+      }
+    },
+    "None chosen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen valgt"
+          }
+        }
+      }
+    },
+    "Nothing muted. Use Mute source or Mute author on an item in Today." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intet er slået fra. Brug Slå kilde fra eller Slå forfatter fra på et indlæg i I dag."
+          }
+        }
+      }
+    },
+    "Posts in other languages are matched. Languages are compared by their main code, so English includes British and American English." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæg på andre sprog rammes. Sprog sammenlignes på deres hovedkode, så engelsk omfatter både britisk og amerikansk engelsk."
+          }
+        }
+      }
+    },
+    "Removed source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjernet kilde"
+          }
+        }
+      }
+    },
+    "Rule is on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reglen er slået til"
+          }
+        }
+      }
+    },
+    "Smart rules" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smarte regler"
+          }
+        }
+      }
+    },
+    "Unmute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå til igen"
+          }
+        }
+      }
+    },
+    "Platform: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platform: %@"
+          }
+        }
+      }
+    },
+    "YouTube is not available in Gwydion yet. It is waiting for a review of YouTube’s terms." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube er ikke tilgængelig i Gwydion endnu. Det afventer en gennemgang af YouTubes vilkår."
+          }
+        }
+      }
+    },
+    "More" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mere"
+          }
+        }
+      }
+    },
+    "Label, collapse or move posts to Filtered by keyword, source, author, language and more. Nothing is deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mærk, fold sammen eller flyt indlæg til Filtreret efter søgeord, kilde, forfatter, sprog og mere. Intet slettes."
+          }
+        }
+      }
+    },
+    "%lld on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld slået til"
+          }
+        }
+      }
+    },
+    "Collapse again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fold sammen igen"
+          }
+        }
+      }
+    },
+    "Collapsed by a filter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foldet sammen af et filter"
+          }
+        }
+      }
+    },
+    "Items your filters move to Filtered appear here with the reason. Nothing is deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæg, som dine filtre flytter til Filtreret, vises her med årsagen. Intet slettes."
+          }
+        }
+      }
+    },
+    "Mute author" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå forfatter fra"
+          }
+        }
+      }
+    },
+    "Mute source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå kilde fra"
+          }
+        }
+      }
+    },
+    "Show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -72,7 +72,7 @@
         <ul>
           <li><strong>Your library:</strong> the sources you add, the items fetched from them (titles, authors, dates, links and article text), your editions and what you have read, skipped or saved, your saved items and notes, and the full-text search index. These are kept in a local SQLite database.</li>
           <li><strong>Image cache:</strong> smaller copies of images Gwydion has shown, kept in the app’s cache folder so they are not downloaded again. The cache is limited to 500 MB; the least recently shown images are removed first, and iOS may also clear it when space is low. It is not included in backups.</li>
-          <li><strong>Your settings:</strong> reading preferences and muted keywords are kept in the app’s local preferences storage (UserDefaults) on your device.</li>
+          <li><strong>Your settings:</strong> reading preferences and filter rules (including muted keywords and the sources and author names you mute) are kept in the app’s local preferences storage (UserDefaults) on your device. Filters run on the device and are never sent anywhere.</li>
           <li><strong>Sign-in tokens</strong> (only if you connect a Mastodon or Bluesky account): kept in the iOS Keychain on this device only. They are marked so they are not included in backups, not moved to a new device and not synced to iCloud. They are never written to the database, logs or exports.</li>
         </ul>
         <p>Whether this on-device data is included in your own iCloud or computer backups is controlled by your device’s backup settings, not by Gwydion. Gwydion has no sync feature of its own.</p>
@@ -143,6 +143,7 @@
         <p>If this policy changes, the new version will be published on this page with a new effective date, and a short entry will be added to the changelog below. Changes that affect what data is used will be made before the feature that needs them ships.</p>
         <h3>Changelog</h3>
         <ul>
+          <li><strong>12 December 2026:</strong> filter rules: muted sources and author names are stored on the device with your other settings.</li>
           <li><strong>12 December 2026:</strong> described how links to well-known services are turned into feed addresses, the NodeInfo check before Mastodon-compatible sign-in, and the read permission asked of Pixelfed servers.</li>
           <li><strong>12 December 2026:</strong> added images: what is contacted when an image is shown, the on-device image cache, the “Load images” setting, Low Data Mode and tracking-pixel blocking.</li>
           <li><strong>11 December 2026:</strong> added optional Mastodon and Bluesky sign-in (what is requested, contacted, stored and deleted).</li>
