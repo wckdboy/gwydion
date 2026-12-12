@@ -113,6 +113,18 @@ public struct StateMessage<Actions: View>: View {
     }
 
     public var body: some View {
+        // At large accessibility text sizes a long message can be taller than the screen; it then scrolls
+        // instead of running under the tab bar with its actions out of reach.
+        ViewThatFits(in: .vertical) {
+            unavailable
+            ScrollView {
+                unavailable
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var unavailable: some View {
         ContentUnavailableView {
             Label { title } icon: { Image(systemName: systemImage) }
         } description: {

@@ -17,5 +17,6 @@ struct GwydionApp: App {
                     }
             }
         }
+        .commands { GwydionCommands() }
     }
 }

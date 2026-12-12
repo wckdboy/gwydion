@@ -174,15 +174,20 @@ private struct SmartRuleSection: View {
     @Binding var rule: SmartFilterRule
     let isFirst: Bool
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Section {
             Toggle(isOn: $rule.isEnabled) {
                 HStack(alignment: .firstTextBaseline, spacing: GwydionSpacing.s) {
-                    Image(systemName: FilterRuleText.symbol(kind))
-                        .foregroundStyle(GwydionColor.ink)
-                        .frame(width: iconWidth)
-                        .accessibilityHidden(true)
+                    // The glyph is decorative: at accessibility sizes it gives its width to the title, which
+                    // would otherwise break mid-word ("Dupli-cates") beside the switch.
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: FilterRuleText.symbol(kind))
+                            .foregroundStyle(GwydionColor.ink)
+                            .frame(width: iconWidth)
+                            .accessibilityHidden(true)
+                    }
                     VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
                         Text(verbatim: FilterRuleText.title(kind))
                             .font(.body.weight(.medium))

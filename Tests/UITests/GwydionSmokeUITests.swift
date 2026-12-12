@@ -3,7 +3,9 @@ import XCTest
 /// Critical-path smoke test: demo onboarding → begin edition → read an item → skip the rest →
 /// completion. Runs against an in-memory store (`--uitesting`) and synthetic demo feeds; no network.
 /// Set `GWYDION_SCREENSHOT_DIR` (via `TEST_RUNNER_GWYDION_SCREENSHOT_DIR`) to save screenshots, and
-/// `GWYDION_APPEARANCE` (`dark`, `light`, `system`) to pick the app appearance (default: the app's, dark).
+/// `GWYDION_APPEARANCE` (`dark`, `light`, `system`) to pick the app appearance (default: the app's, dark), and
+/// `GWYDION_TEXT_SIZE` (a content size category such as `UICTContentSizeCategoryAccessibilityXXXL`) to audit
+/// Dynamic Type.
 final class GwydionSmokeUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -199,6 +201,9 @@ final class GwydionSmokeUITests: XCTestCase {
         if let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"], !appearance.isEmpty {
             arguments += ["-app.appearance", appearance]
         }
+        if let size = ProcessInfo.processInfo.environment["GWYDION_TEXT_SIZE"], !size.isEmpty {
+            arguments += ["-UIPreferredContentSizeCategoryName", size]
+        }
         return arguments
     }
 
@@ -241,7 +246,8 @@ final class GwydionSmokeUITests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["GWYDION_SCREENSHOT_DIR"], !dir.isEmpty {
             let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
             let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"] ?? "default"
-            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(appearance)-\(name).png")
+            let size = ProcessInfo.processInfo.environment["GWYDION_TEXT_SIZE"].map { $0.isEmpty ? "" : "-ax" } ?? ""
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(appearance)\(size)-\(name).png")
             try? shot.pngRepresentation.write(to: url)
         }
     }

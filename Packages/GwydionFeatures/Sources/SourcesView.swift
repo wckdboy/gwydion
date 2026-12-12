@@ -17,7 +17,7 @@ struct SourcesView: View {
     @State private var showingAdd = false
     @State private var connecting: ConnectAccountView.Provider?
     @State private var showingImporter = false
-    @State private var showingSettings = false
+    @Environment(\.openGwydionSettings) private var openSettings
     @State private var export: ExportDocument?
     @State private var importMessage: String?
 
@@ -30,8 +30,9 @@ struct SourcesView: View {
                 .toolbar {
                     // Settings and Add share one glass capsule.
                     ToolbarItemGroup(placement: .primaryAction) {
-                        Button(LocalizedStringResource("Settings", bundle: .module), systemImage: "gearshape") { showingSettings = true }
-                            .keyboardShortcut(",", modifiers: .command)
+                        // ⌘, is an app-level command (GwydionCommands) on iPad, so it works from every tab there.
+                        Button(LocalizedStringResource("Settings", bundle: .module), systemImage: "gearshape") { openSettings?() }
+                            .phoneKeyboardShortcut(",")
                         Menu {
                             Button(LocalizedStringResource("Add source", bundle: .module), systemImage: "link.badge.plus") { showingAdd = true }
                                 .accessibilityIdentifier("add-source")
@@ -55,17 +56,20 @@ struct SourcesView: View {
                 }
                 .refreshable { await model.refresh() }
                 .sheet(isPresented: $showingAdd) { AddSourceView(model: model) }
+                .tracksModal(showingAdd)
                 .sheet(item: $connecting) { provider in ConnectAccountView(model: model, provider: provider) }
-                .sheet(isPresented: $showingSettings) { SettingsView(model: model) }
+                .tracksModal(connecting != nil)
                 .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.opml, .xml]) { result in
                     Task { await handleImport(result) }
                 }
+                .tracksModal(showingImporter)
                 .fileExporter(
                     isPresented: Binding(get: { export != nil }, set: { if !$0 { export = nil } }),
                     document: export,
                     contentType: export?.contentType ?? .xml,
                     defaultFilename: String(localized: "Gwydion Subscriptions", bundle: .module) + ".opml"
                 ) { _ in export = nil }
+                .tracksModal(export != nil)
                 .alert(
                     Text("OPML import", bundle: .module),
                     isPresented: Binding(get: { importMessage != nil }, set: { if !$0 { importMessage = nil } })
@@ -74,6 +78,7 @@ struct SourcesView: View {
                 } message: {
                     Text(verbatim: importMessage ?? "")
                 }
+                .tracksModal(importMessage != nil)
         }
     }
 
@@ -103,6 +108,14 @@ struct SourcesView: View {
             }
         } else {
             List {
+                // Refresh trouble first: offline or every source failing, otherwise the unhealthy sources.
+                if model.refreshNotice != nil {
+                    Section { RefreshFailureNotice(model: model) }
+                        .glassRows()
+                } else if !model.sourcesNeedingAttention.isEmpty {
+                    Section { SourcesAttentionSummary(model: model) }
+                        .glassRows()
+                }
                 let groups = Dictionary(grouping: model.sources, by: \.groupName)
                 ForEach(groups.keys.sorted(), id: \.self) { group in
                     Section {

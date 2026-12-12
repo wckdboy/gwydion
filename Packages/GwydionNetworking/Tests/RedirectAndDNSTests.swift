@@ -274,3 +274,52 @@ struct ResumeOnceTests {
         #expect(clock.now - start < .seconds(5))
     }
 }
+
+/// Review of PR #47: only a real loss of connectivity reads as "offline"; a name that does not resolve is a wrong
+/// or dead address, so one broken feed never makes the whole app say "You're offline".
+@Suite("Offline versus host not found")
+struct OfflineMappingTests {
+    @Test("Lost connectivity maps to offline", arguments: [URLError.Code.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed])
+    func connectivityIsOffline(code: URLError.Code) {
+        #expect(URLSessionHTTPClient.mapped(URLError(code), host: "example.com") == .offline)
+    }
+
+    @Test("Cannot find host maps to host not found, not offline")
+    func cannotFindHost() {
+        #expect(URLSessionHTTPClient.mapped(URLError(.cannotFindHost), host: "gone.example") == .hostNotFound("gone.example"))
+    }
+
+    @Test("DNS: no such name is host not found; try again is offline")
+    func lookupStatuses() {
+        #expect(SystemHostResolver.lookupError(status: EAI_NONAME, host: "gone.example") == .hostNotFound("gone.example"))
+        #expect(SystemHostResolver.lookupError(status: EAI_AGAIN, host: "gone.example") == .offline)
+        if case .transient = SystemHostResolver.lookupError(status: EAI_FAIL, host: "gone.example") {} else {
+            Issue.record("A non-recoverable DNS failure should be a temporary error, not offline or not found")
+        }
+    }
+
+    @Test("A name that resolves to no address is host not found")
+    func emptyAnswer() async {
+        await #expect(throws: GwydionError.hostNotFound("empty.example")) {
+            try await AddressGuard.check(URL(string: "https://empty.example/feed")!, policy: .default, resolver: StubResolver(table: ["empty.example": []]))
+        }
+    }
+
+    @Test("The system resolver reports a reserved, never-existing name as host not found")
+    func systemResolverUnknownName() async {
+        // RFC 6761: `.invalid` never resolves. Without a network the lookup may say "try again" instead.
+        do {
+            _ = try await SystemHostResolver().resolve("no-such-host.invalid")
+            Issue.record("A .invalid name resolved")
+        } catch let error as GwydionError {
+            #expect(error == .hostNotFound("no-such-host.invalid") || error == .offline)
+        } catch {
+            Issue.record("Unexpected error \(error)")
+        }
+    }
+
+    @Test("Host not found has its own message")
+    func message() {
+        #expect(GwydionError.hostNotFound("gone.example").errorDescription == "This address could not be found: gone.example")
+    }
+}

@@ -79,7 +79,7 @@ public struct FeedResolver: Sendable {
 
     private static func isReportable(_ error: GwydionError) -> Bool {
         switch error {
-        case .unauthorized, .forbidden, .rateLimited, .transient, .unsafeURL, .offline: true
+        case .unauthorized, .forbidden, .rateLimited, .transient, .unsafeURL, .offline, .hostNotFound: true
         default: false
         }
     }

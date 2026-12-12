@@ -30,10 +30,12 @@ public final class AppModel {
     /// Feed images (ADR-0003): its own strict SSRF-safe client, memory + on-disk caches.
     let images: ImagePipeline
     /// Cellular and Low Data Mode, for the video and audio playback decision (issue #44).
-    let networkPath = NetworkPathObserver()
+    let mediaNetwork = NetworkPathObserver()
     /// Checks a video or audio stream (DNS, redirects, HLS playlist entries) before the player sees it, through its
     /// own strict client that also refuses platforms the user switched off (ADR-0005).
     let mediaPreflight: MediaPreflight
+    /// The device's network path (`NWPathMonitor`), which decides when the app says "You're offline".
+    let networkPath: (any NetworkPathObserving)?
 
     // State
     public private(set) var phase: Phase = .loading
@@ -46,6 +48,11 @@ public final class AppModel {
     public private(set) var newArrivals = 0
     public private(set) var isRefreshing = false
     public private(set) var lastReport: RefreshReport?
+    /// The current network path: `true` satisfied, `false` not, `nil` until the monitor reports (or without one).
+    public private(set) var isNetworkAvailable: Bool?
+    private var networkPathTask: Task<Void, Never>?
+    /// Reading-time estimates by item id and content hash (a cache, not UI state, so not observed).
+    @ObservationIgnored var readingMinutesMemo: [String: Int?] = [:]
     public var transientError: String?
     /// A short confirmation shown briefly over the current screen (e.g. after muting a source).
     public var transientNotice: String?
@@ -56,6 +63,7 @@ public final class AppModel {
         credentials: any CredentialStore = InMemoryCredentialStore(),
         preferences: ReadingPreferences = ReadingPreferences(),
         images: ImagePipeline = ImagePipeline(),
+        networkPath: (any NetworkPathObserving)? = nil,
         clock: any Clock = SystemClock()
     ) {
         let bundle = DemoFeedFixtures.makeBundle(referenceDate: clock.now())
@@ -70,6 +78,7 @@ public final class AppModel {
         self.demoBundle = bundle
         self.preferences = preferences
         self.images = images
+        self.networkPath = networkPath
         self.feedResolver = FeedResolver(http: httpClient)
         self.accountService = AccountService(
             accounts: store,
@@ -125,8 +134,15 @@ public final class AppModel {
         // redirect (ADR-0004; YouTube only when the user turned it on, Reddit ended RSS).
         let gate = preferences.providerGate
         let http = URLSessionHTTPClient(refusesDestination: destinationRule(gate))
+        let path = SystemNetworkPathObserver()
         if inMemory, let store = try? await GwydionStore.openInMemory() {
-            return AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false))
+            return AppModel(
+                store: store,
+                httpClient: http,
+                preferences: preferences,
+                images: Self.makeImagePipeline(gate: gate, onDisk: false),
+                networkPath: path
+            )
         }
         do {
             let directory = try FileManager.default.url(
@@ -141,7 +157,8 @@ public final class AppModel {
                 httpClient: http,
                 credentials: KeychainCredentialStore(),
                 preferences: preferences,
-                images: Self.makeImagePipeline(gate: gate)
+                images: Self.makeImagePipeline(gate: gate),
+                networkPath: path
             )
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
@@ -209,6 +226,18 @@ public final class AppModel {
         sources.filter { !$0.isPaused && $0.health != .healthy }
     }
 
+    /// Offline, or the last refresh reached no source; `nil` when there is nothing to say (see `RefreshNotice`).
+    public var refreshNotice: RefreshNotice? {
+        RefreshNotice.current(
+            report: lastReport,
+            isRefreshing: isRefreshing,
+            isNetworkAvailable: isNetworkAvailable,
+            fetchesNetwork: sources.contains { !$0.isPaused && $0.provider != .demo },
+            lastReachedAt: lastSuccessfulRefresh,
+            currentSourceIDs: Set(sources.map(\.id))
+        )
+    }
+
     public func isSaved(_ itemID: String) -> Bool {
         itemStates[itemID]?.savedAt != nil
     }
@@ -220,11 +249,24 @@ public final class AppModel {
     // MARK: - Lifecycle
 
     public func bootstrap() async {
+        startObservingNetworkPath()
         await reload()
         if case .failed = phase { return }
         phase = .ready
         if !sources.isEmpty, isStale {
             await refresh(reason: .launch)
+        }
+    }
+
+    /// Follows the network path for the life of the model. Passive: a path change never starts a refresh (no
+    /// automatic retry loop); it only updates what the offline notice says.
+    private func startObservingNetworkPath() {
+        guard networkPathTask == nil, let networkPath else { return }
+        networkPathTask = Task { [weak self] in
+            for await available in networkPath.pathUpdates() {
+                guard let self else { return }
+                if self.isNetworkAvailable != available { self.isNetworkAvailable = available }
+            }
         }
     }
 
@@ -399,11 +441,14 @@ public final class AppModel {
 
     // MARK: - Search
 
+    /// Most results one search returns (a page; the header says "100+" when it is full).
+    public static let searchResultLimit = 100
+
     public func search(_ text: String) async -> [SearchResult] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
         do {
-            return try await store.search(SearchQuery(text: trimmed, limit: 100))
+            return try await store.search(SearchQuery(text: trimmed, limit: Self.searchResultLimit))
         } catch {
             transientError = error.localizedDescription
             return []
@@ -468,6 +513,7 @@ public final class AppModel {
         )
         do {
             try await store.upsertSource(source)
+            // A success here shows sources can be reached again: its fetch time hides an older all-failed report.
             _ = await coordinator.refresh(sourceID: id, reason: .initialImport)
             await reload()
         } catch {

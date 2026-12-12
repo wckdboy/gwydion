@@ -211,3 +211,61 @@ private struct LeadVisual: View {
         }
     }
 }
+
+/// The long-press preview of an item in Today: source, title and the start of the stored text, so an item can be
+/// looked at without opening it (and without marking it read). Uses only cached, sanitized text; no images load.
+/// An entry a filter collapsed (and the reader has not shown) previews its title and the filter's reason only:
+/// a long press must not reveal what the collapse is hiding.
+struct ItemPreview: View {
+    let item: FeedItem
+    let sourceTitle: String
+    /// Set for a collapsed, unexpanded entry: the filter's reason; the body text stays hidden.
+    var collapsedReason: String?
+    var isCollapsed = false
+
+    private var excerpt: String {
+        let body = item.sanitizedBody.isEmpty ? item.summary : item.sanitizedBody
+        return String(body.prefix(900))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: GwydionSpacing.s) {
+            HStack(spacing: GwydionSpacing.xs) {
+                SourceGlyph(title: sourceTitle)
+                Text(verbatim: sourceTitle)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(GwydionColor.ink)
+                    .lineLimit(1)
+                Spacer(minLength: GwydionSpacing.xs)
+                Timestamp(date: item.publishedAt, isFallback: item.publishedAtFallback)
+            }
+            if let warning = item.contentWarning {
+                StatusLabel(Text(verbatim: warning), systemImage: "exclamationmark.bubble", tone: .caution)
+            } else if isCollapsed {
+                if !item.title.isEmpty {
+                    Text(verbatim: item.title)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(GwydionColor.ink)
+                }
+                if let collapsedReason {
+                    StatusLabel(ItemRow.reasonText(collapsedReason), systemImage: "rectangle.compress.vertical", tone: .caution)
+                } else {
+                    StatusLabel(Text("Collapsed by a filter", bundle: .module), systemImage: "rectangle.compress.vertical", tone: .caution)
+                }
+            } else {
+                if !item.title.isEmpty {
+                    Text(verbatim: item.title)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(GwydionColor.ink)
+                }
+                Text(verbatim: excerpt)
+                    .font(.callout)
+                    .foregroundStyle(GwydionColor.muted)
+                    .lineLimit(12)
+            }
+        }
+        .padding(GwydionSpacing.l)
+        .frame(width: 360, alignment: .leading)
+        .background(GwydionColor.raised)
+    }
+}

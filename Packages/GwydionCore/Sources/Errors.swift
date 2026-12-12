@@ -15,6 +15,9 @@ public enum GwydionError: Error, Sendable, Equatable, LocalizedError {
     /// The system refused the request because of the caller's network-access policy, e.g. an image
     /// that may not load over a constrained (Low Data Mode) or expensive network. Not "offline".
     case networkRestricted
+    /// The name in the address does not exist (DNS "no such name"). The network works; the address is wrong
+    /// or the site is gone. Not "offline". The associated value is the host name, inserted as data.
+    case hostNotFound(String)
 
     /// User-visible message, resolved from this package's `Localizable.xcstrings` (Foundation only).
     /// The associated `detail` strings come from the throwing layer and are inserted as data.
@@ -47,6 +50,8 @@ public enum GwydionError: Error, Sendable, Equatable, LocalizedError {
             return String(localized: "Resource not found: \(detail)", bundle: .module)
         case .networkRestricted:
             return String(localized: "Not loaded because Low Data Mode or a cellular data restriction is on.", bundle: .module)
+        case let .hostNotFound(host):
+            return String(localized: "This address could not be found: \(host)", bundle: .module)
         }
     }
 }
