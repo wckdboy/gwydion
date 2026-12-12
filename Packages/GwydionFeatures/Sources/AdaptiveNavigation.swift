@@ -8,18 +8,41 @@ struct SelectableLink<Value: Hashable, Label: View>: View {
     let value: Value
     let isSplit: Bool
     var isSelected = false
+    /// The label draws its own card (`ItemRow(style: .card)`): no row background, no disclosure chevron,
+    /// and selection is shown by the card's accent edge instead of an accent fill.
+    var isCard = false
     @ViewBuilder var label: Label
 
     var body: some View {
-        Group {
-            if isSplit {
-                label.tag(value).environment(\.gwydionOnAccent, isSelected)
-            } else {
-                NavigationLink(value: value) { label }
+        if isCard {
+            Group {
+                if isSplit {
+                    label.tag(value).environment(\.gwydionCardSelected, isSelected)
+                } else {
+                    // A real link (VoiceOver keeps its link trait) without the row chevron beside the card.
+                    NavigationLink(value: value) { label }
+                        .navigationLinkIndicatorVisibility(.hidden)
+                }
             }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
+        } else {
+            Group {
+                if isSplit {
+                    label.tag(value).environment(\.gwydionOnAccent, isSelected)
+                } else {
+                    NavigationLink(value: value) { label }
+                }
+            }
+            .listRowBackground(GlassRowBackground(isSelected: isSplit && isSelected))
         }
-        .listRowBackground(GlassRowBackground(isSelected: isSplit && isSelected))
     }
+}
+
+extension EnvironmentValues {
+    /// True when an item card is the split view's selection (drawn as an accent edge, colours unchanged).
+    @Entry var gwydionCardSelected: Bool = false
 }
 
 /// Empty detail column for split views.

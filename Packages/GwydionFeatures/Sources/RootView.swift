@@ -33,6 +33,8 @@ public struct RootView: View {
         }
         .tint(GwydionColor.accent)
         .preferredColorScheme(model.preferences.appearance.colorScheme)
+        .environment(\.gwydionImages, model.images)
+        .environment(\.gwydionImagePolicy, model.imagePolicy)
         .task { await model.bootstrap() }
         .alert(
             Text("Something went wrong", bundle: .module),

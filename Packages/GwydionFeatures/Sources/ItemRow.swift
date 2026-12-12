@@ -1,14 +1,29 @@
 import GwydionCore
 import GwydionDesignSystem
+import GwydionNetworking
 import SwiftUI
 
-/// Compact chronological list row: source, author, timestamp, title, summary. No popularity scores.
+/// Chronological item: source, author, timestamp, title, summary. No popularity scores.
+/// `.row` is the compact list row; `.card` is the edition card stream (larger type, more excerpt, its own
+/// frosted card with an accent edge when it is the split view's selection).
 struct ItemRow: View {
+    enum Style { case row, card }
+
     let item: FeedItem
     let sourceTitle: String
     var state: EditionEntryState?
     var isSaved = false
     var filterExplanation: String?
+    var style: Style = .row
+    @Environment(\.gwydionCardSelected) private var cardSelected
+    @Environment(\.gwydionImagePolicy) private var imagePolicy
+
+    /// The lead image, unless the post sits behind a content warning or images are off (lists never offer
+    /// one-off loads; the reader does).
+    private var leadImage: Attachment? {
+        guard item.contentWarning == nil, imagePolicy != .cacheOnly else { return nil }
+        return item.primaryImage
+    }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.gwydionOnAccent) private var onAccent
 
@@ -16,7 +31,47 @@ struct ItemRow: View {
     private var muted: Color { onAccent ? GwydionColor.canvas.opacity(0.85) : GwydionColor.muted }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: GwydionSpacing.xs) {
+        switch style {
+        case .row:
+            HStack(alignment: .top, spacing: GwydionSpacing.s) {
+                content
+                if let leadImage, !dynamicTypeSize.isAccessibilitySize {
+                    RemoteImage(attachment: leadImage, maxPointSize: Self.thumbnailSize, placeholderRatio: 1)
+                        .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.top, GwydionSpacing.xs)
+                }
+            }
+        case .card:
+            VStack(alignment: .leading, spacing: GwydionSpacing.s) {
+                if let leadImage {
+                    RemoteImage(attachment: leadImage, maxPointSize: GwydionSpacing.readableWidth, placeholderRatio: Self.heroRatio(leadImage))
+                        .clipShape(RoundedRectangle(cornerRadius: GwydionSpacing.cardRadius - GwydionSpacing.xs, style: .continuous))
+                }
+                content
+                    .padding(.horizontal, GwydionSpacing.xxs)
+            }
+            .glassCard(padding: GwydionSpacing.s)
+                .overlay {
+                    if cardSelected {
+                        RoundedRectangle(cornerRadius: GwydionSpacing.cardRadius, style: .continuous)
+                            .strokeBorder(GwydionColor.accent, lineWidth: 2)
+                    }
+                }
+                .accessibilityAddTraits(cardSelected ? .isSelected : [])
+        }
+    }
+
+    private static let thumbnailSize: CGFloat = 72
+
+    /// Width / height for a card's hero: the image's own ratio, kept between 4:3 and 2:1 so very tall
+    /// or very wide images don't dominate the stream; 16:9 when the source declares no size.
+    private static func heroRatio(_ attachment: Attachment) -> CGFloat {
+        CGFloat(min(max(attachment.aspectRatio ?? 16.0 / 9.0, 4.0 / 3.0), 2.0))
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: style == .card ? GwydionSpacing.s : GwydionSpacing.xs) {
             metadata
             if let attribution = item.attribution {
                 Label { Text(verbatim: attribution) } icon: { Image(systemName: "arrow.2.squarepath") }
@@ -32,15 +87,15 @@ struct ItemRow: View {
                 Text(verbatim: item.summary)
                     .font(.body)
                     .foregroundStyle(state == .unread || state == nil ? ink : muted)
-                    .lineLimit(6)
+                    .lineLimit(style == .card ? 8 : 6)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 headline
                 if !item.summary.isEmpty, item.summary != item.title {
                     Text(verbatim: item.summary)
-                        .font(.subheadline)
+                        .font(style == .card ? .callout : .subheadline)
                         .foregroundStyle(muted)
-                        .lineLimit(3)
+                        .lineLimit(style == .card ? 5 : 3)
                 }
             }
             HStack(spacing: GwydionSpacing.s) {
@@ -113,7 +168,7 @@ struct ItemRow: View {
 
     private var headline: some View {
         Text(verbatim: item.title)
-            .font(.headline)
+            .font(style == .card ? .title3.weight(.semibold) : .headline)
             .foregroundStyle(state == .unread || state == nil ? ink : muted)
             .fixedSize(horizontal: false, vertical: true)
     }

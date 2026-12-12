@@ -159,10 +159,12 @@ public actor ImagePipeline {
     }
 
     /// Empties both caches and cancels every load (e.g. "Clear image cache", or turning images off).
-    public func purgeAll() async {
+    /// Empties both caches. Returns how many disk files could not be deleted (0 on success).
+    @discardableResult
+    public func purgeAll() async -> Int {
         for key in flights.keys { cancelFlight(key) }
         memoryCache.removeAll()
-        await diskCache?.removeAll()
+        return await diskCache?.removeAll() ?? 0
     }
 
     /// Bytes used by the disk cache (0 without one).

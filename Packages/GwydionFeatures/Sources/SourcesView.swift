@@ -54,7 +54,7 @@ struct SourcesView: View {
                 .refreshable { await model.refresh() }
                 .sheet(isPresented: $showingAdd) { AddSourceView(model: model) }
                 .sheet(item: $connecting) { provider in ConnectAccountView(model: model, provider: provider) }
-                .sheet(isPresented: $showingSettings) { SettingsView(preferences: model.preferences) }
+                .sheet(isPresented: $showingSettings) { SettingsView(model: model) }
                 .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.opml, .xml]) { result in
                     Task { await handleImport(result) }
                 }

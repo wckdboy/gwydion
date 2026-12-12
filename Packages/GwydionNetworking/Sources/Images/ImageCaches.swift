@@ -181,14 +181,27 @@ public actor ImageDiskCache {
         }
     }
 
-    /// Deletes every cached file in the directory, including ones from earlier runs.
-    public func removeAll() {
+    /// Deletes every cached file in the directory, including ones from earlier runs. Returns how many files
+    /// could not be deleted; when any remain, the index is rebuilt from disk so `usage()` stays accurate.
+    @discardableResult
+    public func removeAll() -> Int {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        var failures = 0
         for file in files where file.pathExtension == Self.fileExtension {
-            try? FileManager.default.removeItem(at: file)
+            do {
+                try FileManager.default.removeItem(at: file)
+            } catch {
+                failures += 1
+            }
         }
-        index = [:]
-        totalBytes = 0
+        if failures == 0 {
+            index = [:]
+            totalBytes = 0
+        } else {
+            index = nil
+            totalBytes = 0
+        }
+        return failures
     }
 
     // MARK: - Private
