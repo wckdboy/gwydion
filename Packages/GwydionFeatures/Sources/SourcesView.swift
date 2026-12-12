@@ -24,7 +24,7 @@ struct SourcesView: View {
     var body: some View {
         NavigationStack {
             list
-                .background(GwydionColor.canvas)
+                .gwydionBackdrop()
                 .navigationTitle(Text("Sources", bundle: .module))
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
@@ -83,9 +83,9 @@ struct SourcesView: View {
                 message: Text("Paste a website or feed address, import an OPML file from another reader, or explore the demo feeds.", bundle: .module),
                 systemImage: "dot.radiowaves.up.forward"
             ) {
-                Button(LocalizedStringResource("Add feed URL", bundle: .module)) { showingAdd = true }.buttonStyle(.borderedProminent)
-                Button(LocalizedStringResource("Import OPML", bundle: .module)) { showingImporter = true }.buttonStyle(.bordered)
-                Button(LocalizedStringResource("Load demo feeds", bundle: .module)) { Task { await model.loadDemo() } }.buttonStyle(.bordered)
+                Button(LocalizedStringResource("Add feed URL", bundle: .module)) { showingAdd = true }.gwydionPrimaryButton()
+                Button(LocalizedStringResource("Import OPML", bundle: .module)) { showingImporter = true }.gwydionSecondaryButton()
+                Button(LocalizedStringResource("Load demo feeds", bundle: .module)) { Task { await model.loadDemo() } }.gwydionSecondaryButton()
             }
         } else {
             List {
@@ -110,6 +110,7 @@ struct SourcesView: View {
                     } header: {
                         displayGroupName(group)
                     }
+                    .glassRows()
                 }
             }
             .scrollContentBackground(.hidden)
@@ -251,54 +252,58 @@ struct AddSourceView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField(LocalizedStringResource("Website or feed address", bundle: .module), text: $address)
-                        .textContentType(.URL)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .onSubmit(find)
-                    TextField(LocalizedStringResource("Group", bundle: .module), text: $group)
-                } footer: {
-                    Text("Gwydion looks for standard RSS, Atom or JSON Feed links on the page. Only secure (https) public addresses are allowed.", bundle: .module)
-                }
-                if isWorking {
-                    Section { ProgressView(LocalizedStringResource("Looking for feeds…", bundle: .module)) }
-                }
-                if let errorMessage {
+                Group {
                     Section {
-                        StatusLabel(Text(verbatim: errorMessage), systemImage: "exclamationmark.triangle", tone: .critical)
+                        TextField(LocalizedStringResource("Website or feed address", bundle: .module), text: $address)
+                            .textContentType(.URL)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .onSubmit(find)
+                        TextField(LocalizedStringResource("Group", bundle: .module), text: $group)
+                    } footer: {
+                        Text("Gwydion looks for standard RSS, Atom or JSON Feed links on the page. Only secure (https) public addresses are allowed.", bundle: .module)
                     }
-                }
-                if !candidates.isEmpty {
-                    Section(LocalizedStringResource("Feeds found", bundle: .module)) {
-                        ForEach(candidates, id: \.url) { feed in
-                            Button {
-                                Task {
-                                    isWorking = true
-                                    await model.subscribe(to: feed, group: storedGroupName)
-                                    isWorking = false
-                                    dismiss()
-                                }
-                            } label: {
-                                VStack(alignment: .leading) {
-                                    if let title = feed.title ?? feed.url.host {
-                                        Text(verbatim: title)
-                                    } else {
-                                        Text("Feed", bundle: .module)
+                    if isWorking {
+                        Section { ProgressView(LocalizedStringResource("Looking for feeds…", bundle: .module)) }
+                    }
+                    if let errorMessage {
+                        Section {
+                            StatusLabel(Text(verbatim: errorMessage), systemImage: "exclamationmark.triangle", tone: .critical)
+                        }
+                    }
+                    if !candidates.isEmpty {
+                        Section(LocalizedStringResource("Feeds found", bundle: .module)) {
+                            ForEach(candidates, id: \.url) { feed in
+                                Button {
+                                    Task {
+                                        isWorking = true
+                                        await model.subscribe(to: feed, group: storedGroupName)
+                                        isWorking = false
+                                        dismiss()
                                     }
-                                    Text(verbatim: "\(feed.provider.localizedDisplayName) · \(feed.url.absoluteString)")
-                                        .font(.caption)
-                                        .foregroundStyle(GwydionColor.muted)
+                                } label: {
+                                    VStack(alignment: .leading) {
+                                        if let title = feed.title ?? feed.url.host {
+                                            Text(verbatim: title)
+                                        } else {
+                                            Text("Feed", bundle: .module)
+                                        }
+                                        Text(verbatim: "\(feed.provider.localizedDisplayName) · \(feed.url.absoluteString)")
+                                            .font(.caption)
+                                            .foregroundStyle(GwydionColor.muted)
+                                    }
+                                    .frame(minHeight: GwydionSpacing.touchTarget)
                                 }
-                                .frame(minHeight: GwydionSpacing.touchTarget)
                             }
                         }
                     }
                 }
+                .glassRows()
             }
+            .gwydionBackdrop()
             .navigationTitle(Text("Add source", bundle: .module))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

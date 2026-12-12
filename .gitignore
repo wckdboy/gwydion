@@ -10,3 +10,7 @@
 Gwydion.xcodeproj/
 xcuserdata/
 *.xcresult
+
+# Release signing (machine-local, written by scripts/release.sh) and release output
+Config/Signing.local.xcconfig
+/build/
