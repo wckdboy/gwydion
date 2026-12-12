@@ -46,6 +46,22 @@ struct RefreshReportTests {
         #expect(!report.isTotalFailure)
     }
 
+    @Test("Online with one dead domain: partial, not offline")
+    func onlineWithOneDeadDomain() {
+        let report = report([updated, .failed(.hostNotFound("gone.example")), .notModified])
+        #expect(report.isPartialSuccess)
+        #expect(!report.isTotalFailure)
+        #expect(!report.isOffline)
+        #expect(report.failures.map(\.sourceID) == ["s1"])
+    }
+
+    @Test("Only dead domains: a total failure that is not offline")
+    func onlyDeadDomains() {
+        let report = report([.failed(.hostNotFound("a.example")), .failed(.hostNotFound("b.example"))])
+        #expect(report.isTotalFailure)
+        #expect(!report.isOffline)
+    }
+
     @Test("Nothing attempted is not a failure")
     func nothingAttempted() {
         let report = report([.skippedPaused, .deferred(until: .now), .unsupported])

@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var imageCacheBytes: Int?
     @State private var imageCacheClearFailed = false
     @State private var confirmingYouTube = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(model: AppModel) {
         self.model = model
@@ -21,19 +22,15 @@ struct SettingsView: View {
                 Group {
                     Section {
                         Stepper(value: $preferences.itemBudget, in: 0...500, step: 10) {
-                            LabeledContent {
+                            stepperLabel(Text("Items per edition", bundle: .module)) {
                                 preferences.itemBudget == 0 ? Text("No limit", bundle: .module) : Text(preferences.itemBudget, format: .number)
-                            } label: {
-                                Text("Items per edition", bundle: .module)
                             }
                         }
                         Stepper(value: $preferences.windowDays, in: 0...30) {
-                            LabeledContent {
+                            stepperLabel(Text("Reading window", bundle: .module)) {
                                 preferences.windowDays == 0
                                     ? Text("No limit", bundle: .module)
                                     : Text("\(preferences.windowDays) days", bundle: .module)
-                            } label: {
-                                Text("Reading window", bundle: .module)
                             }
                         }
                     } header: {
@@ -140,6 +137,21 @@ struct SettingsView: View {
                     Button(LocalizedStringResource("Done", bundle: .module)) { dismiss() }
                 }
             }
+        }
+    }
+
+    /// A stepper's title and value side by side, or stacked at accessibility text sizes, where the stepper leaves
+    /// too little width for both and the title would break mid-word.
+    @ViewBuilder
+    private func stepperLabel(_ title: Text, @ViewBuilder value: () -> Text) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: GwydionSpacing.xxs) {
+                title
+                value().foregroundStyle(GwydionColor.muted)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            LabeledContent { value() } label: { title }
         }
     }
 

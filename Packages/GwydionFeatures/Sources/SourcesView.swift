@@ -56,16 +56,20 @@ struct SourcesView: View {
                 }
                 .refreshable { await model.refresh() }
                 .sheet(isPresented: $showingAdd) { AddSourceView(model: model) }
+                .tracksModal(showingAdd)
                 .sheet(item: $connecting) { provider in ConnectAccountView(model: model, provider: provider) }
+                .tracksModal(connecting != nil)
                 .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.opml, .xml]) { result in
                     Task { await handleImport(result) }
                 }
+                .tracksModal(showingImporter)
                 .fileExporter(
                     isPresented: Binding(get: { export != nil }, set: { if !$0 { export = nil } }),
                     document: export,
                     contentType: export?.contentType ?? .xml,
                     defaultFilename: String(localized: "Gwydion Subscriptions", bundle: .module) + ".opml"
                 ) { _ in export = nil }
+                .tracksModal(export != nil)
                 .alert(
                     Text("OPML import", bundle: .module),
                     isPresented: Binding(get: { importMessage != nil }, set: { if !$0 { importMessage = nil } })
@@ -74,6 +78,7 @@ struct SourcesView: View {
                 } message: {
                     Text(verbatim: importMessage ?? "")
                 }
+                .tracksModal(importMessage != nil)
         }
     }
 
@@ -104,7 +109,7 @@ struct SourcesView: View {
         } else {
             List {
                 // Refresh trouble first: offline or every source failing, otherwise the unhealthy sources.
-                if let report = model.lastReport, report.isTotalFailure, !model.isRefreshing {
+                if model.refreshNotice != nil {
                     Section { RefreshFailureNotice(model: model) }
                         .glassRows()
                 } else if !model.sourcesNeedingAttention.isEmpty {

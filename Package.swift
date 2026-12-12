@@ -92,6 +92,11 @@ let package = Package(
             dependencies: ["GwydionEditions", "GwydionStorage", "GwydionConnectors", "GwydionNetworking", "GwydionCore"],
             path: "Packages/GwydionEditions/Tests"
         ),
+        .testTarget(
+            name: "GwydionFeaturesTests",
+            dependencies: ["GwydionFeatures", "GwydionStorage", "GwydionConnectors", "GwydionNetworking", "GwydionCore"],
+            path: "Packages/GwydionFeatures/Tests"
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

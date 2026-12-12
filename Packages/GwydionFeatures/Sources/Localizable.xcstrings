@@ -1590,7 +1590,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resultaterne kommer fra artikler, der er gemt på denne enhed."
+            "value" : "Resultaterne kommer fra artikler på denne enhed."
           }
         }
       }
@@ -2442,7 +2442,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” er slået fra. Det gælder fra din næste udgave."
+            "value" : "»%@« er slået fra. Det gælder fra din næste udgave."
           }
         }
       }
@@ -2453,7 +2453,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” er allerede slået fra."
+            "value" : "»%@« er allerede slået fra."
           }
         }
       }
@@ -2596,7 +2596,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle indlæg fra “%@”."
+            "value" : "Alle indlæg fra »%@«."
           }
         }
       }
@@ -2607,7 +2607,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle indlæg af “%@” i “%@”."
+            "value" : "Alle indlæg af »%@« i »%@«."
           }
         }
       }
@@ -2618,7 +2618,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle indlæg af “%@”."
+            "value" : "Alle indlæg af »%@«."
           }
         }
       }
@@ -3091,7 +3091,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Når accenter ignoreres, rammer “cafe” også “café”, og “får” rammer også “far”. Æ og ø ændres aldrig."
+            "value" : "Når accenter ignoreres, rammer »cafe« også »café«, og »får« rammer også »far«. Æ og ø ændres aldrig."
           }
         }
       }
@@ -3410,7 +3410,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nogle gemte billeder kunne ikke slettes. Prøv igen."
+            "value" : "Nogle billeder i cachen kunne ikke slettes. Prøv igen."
           }
         }
       }
@@ -3750,7 +3750,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Viser det, der er gemt på denne enhed. Intet nyt blev hentet."
+            "value" : "Viser indholdet fra cachen. Intet nyt blev hentet."
           }
         }
       }
@@ -3772,7 +3772,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen kilde kunne opdateres. Viser det, der er gemt på denne enhed."
+            "value" : "Ingen kilde kunne opdateres. Viser indholdet fra cachen."
           }
         }
       }
@@ -3794,7 +3794,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deres gemte indlæg er stadig tilgængelige. Hver kilde nedenfor fortæller, hvad der gik galt."
+            "value" : "Indlæg fra cachen er stadig tilgængelige. Hver kilde nedenfor fortæller, hvad der gik galt."
           }
         }
       }
@@ -3827,7 +3827,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Artikler fra dine kilder gemmes på denne enhed, når de kommer, og du kan søge i dem her, også offline."
+            "value" : "Når artikler fra dine kilder kommer, ligger de på denne enhed, og du kan søge i dem her, også offline."
           }
         }
       }
@@ -3850,7 +3850,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen resultater for “%@”"
+            "value" : "Ingen resultater for »%@«"
           }
         }
       }
@@ -3861,7 +3861,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der søges kun i artikler, der er gemt på denne enhed. Tjek stavningen, eller prøv med færre ord."
+            "value" : "Der søges kun i artikler på denne enhed. Tjek stavningen, eller prøv med færre ord."
           }
         }
       }
@@ -3945,6 +3945,84 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld minutes to read" : {
+      "comment" : "VoiceOver label for the estimated reading time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minuts læsetid"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutters læsetid"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minute to read"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutes to read"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Search results at the limit: %lld" : {
+      "comment" : "Search results header when the result page is full (more matches exist): \"100+ results\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld+ resultater"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld+ results"
+          }
+        }
+      }
+    },
+    "Settings menu command" : {
+      "comment" : "The app menu's Settings command, with the menu ellipsis.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indstillinger…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings…"
           }
         }
       }

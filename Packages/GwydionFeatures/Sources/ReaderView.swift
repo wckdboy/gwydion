@@ -248,9 +248,10 @@ private struct ReaderPage: View {
                     }
                     HStack(spacing: GwydionSpacing.xxs) {
                         Text(item.publishedAt, format: .dateTime.year().month().day().hour().minute())
-                        if let minutes = readingMinutes(item) {
+                        if let minutes = model.readingMinutes(for: item) {
                             Text(verbatim: "·").accessibilityHidden(true)
                             Text("\(minutes) min read", bundle: .module)
+                                .accessibilityLabel(Text("\(minutes) minutes to read", bundle: .module))
                         }
                     }
                     .font(.footnote)
@@ -337,14 +338,6 @@ private struct ReaderPage: View {
         )
             .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-
-    /// Estimated reading time for article-length text (about 230 words a minute); nothing for short posts.
-    private func readingMinutes(_ item: FeedItem) -> Int? {
-        let body = item.sanitizedBody.isEmpty ? item.summary : item.sanitizedBody
-        let words = body.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
-        guard words >= 150 else { return nil }
-        return max(1, Int((Double(words) / 230).rounded()))
     }
 
     private func paragraphs(_ item: FeedItem) -> [String] {

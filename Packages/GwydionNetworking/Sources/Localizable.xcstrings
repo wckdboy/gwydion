@@ -134,7 +134,7 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Billeder er slået fra, og dette billede er ikke gemt på enheden."
+            "value" : "Billeder er slået fra, og dette billede er ikke i cachen på enheden."
           }
         }
       }

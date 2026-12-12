@@ -37,12 +37,48 @@ extension AppModel {
 final class AppChrome {
     private(set) var openReaders = 0
     var showsSidebar = false
+    /// Sheets, file importers/exporters and alerts on screen. While any is up the window's commands (⌘, and
+    /// ⌘1–⌘4) are withdrawn, so a shortcut cannot switch tabs or stack Settings behind what the user is doing.
+    private(set) var presentedModals = 0
     func readerOpened() { openReaders += 1 }
     func readerClosed() { openReaders = max(0, openReaders - 1) }
+    func modalPresented() { presentedModals += 1 }
+    func modalDismissed() { presentedModals = max(0, presentedModals - 1) }
+    var isPresentingModal: Bool { presentedModals > 0 }
 }
 
 extension EnvironmentValues {
     @Entry var appChrome: AppChrome?
+}
+
+/// Counts one modal presentation in `AppChrome` while `isPresented` is true. Attach it next to the `.sheet`,
+/// `.fileImporter`, `.fileExporter` or `.alert` it describes, with the same condition.
+private struct ModalPresenceTracker: ViewModifier {
+    let isPresented: Bool
+    let explicitChrome: AppChrome?
+    @Environment(\.appChrome) private var environmentChrome
+    /// Whether this presentation is currently counted, so appear/disappear and changes never count it twice.
+    @State private var counted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isPresented, initial: true) { _, presented in sync(presented) }
+            .onAppear { sync(isPresented) }
+            .onDisappear { sync(false) }
+    }
+
+    private func sync(_ presented: Bool) {
+        guard let chrome = explicitChrome ?? environmentChrome, presented != counted else { return }
+        counted = presented
+        if presented { chrome.modalPresented() } else { chrome.modalDismissed() }
+    }
+}
+
+extension View {
+    /// Tells the window's chrome that a modal is on screen while `isPresented` is true (see `AppChrome`).
+    func tracksModal(_ isPresented: Bool, in chrome: AppChrome? = nil) -> some View {
+        modifier(ModalPresenceTracker(isPresented: isPresented, explicitChrome: chrome))
+    }
 }
 
 /// Reports the tab view's current placement (sidebar or bar) from inside a tab to `AppChrome`.

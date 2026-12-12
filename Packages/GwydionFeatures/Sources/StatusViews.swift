@@ -13,20 +13,22 @@ extension EnvironmentValues {
     @Entry var selectAppTab: SelectTabAction?
 }
 
-/// Shown when the last refresh reached no source: offline, or every source failed. Calm and specific: cached
-/// content stays readable, nothing was lost, and Try again is the only action (no automatic retry loop).
+/// Shown when the device is offline (network path unsatisfied), or the last refresh reached no source while the
+/// network is up (`AppModel.refreshNotice`). Calm and specific: cached content stays readable, nothing was lost, and
+/// Try again is the only action (no automatic retry loop). The offline notice clears itself when the path returns.
 struct RefreshFailureNotice: View {
     let model: AppModel
 
     var body: some View {
-        if let report = model.lastReport, report.isTotalFailure, !model.isRefreshing {
+        if let notice = model.refreshNotice {
             VStack(alignment: .leading, spacing: GwydionSpacing.xs) {
-                if report.isOffline {
+                switch notice {
+                case .offline:
                     StatusLabel(Text("You're offline", bundle: .module), systemImage: "wifi.slash", tone: .caution)
                     Text("Showing what is stored on this device. Nothing new was fetched.", bundle: .module)
                         .font(.footnote)
                         .foregroundStyle(GwydionColor.muted)
-                } else {
+                case .couldNotRefresh:
                     StatusLabel(Text("Could not refresh", bundle: .module), systemImage: "exclamationmark.triangle", tone: .caution)
                     Text("No source could be refreshed. Showing what is stored on this device.", bundle: .module)
                         .font(.footnote)

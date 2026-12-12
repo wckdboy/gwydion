@@ -25,6 +25,7 @@ extension EnvironmentValues {
 /// Sources' Settings button, see `phoneKeyboardShortcut`):
 /// - ⌘, Settings, from any tab (replaces the system's app-settings item).
 /// - ⌘1–⌘4 Today, Sources, Saved, Search, in the View menu.
+/// Both are withdrawn while a sheet, importer, alert or Settings is up (`RootView` publishes no actions then).
 ///
 /// Screen shortcuts stay where their screens are: ⌘R refresh (Today), ⌘S save, ⌘↩ mark read, ⌘→ skip and
 /// ← → paging (reader). None of them uses ⌘, or ⌘ with a digit.
@@ -35,9 +36,9 @@ public struct GwydionCommands: Commands {
 
     public var body: some Commands {
         CommandGroup(replacing: .appSettings) {
-            // "Settings…": the shared "Settings" string plus the menu ellipsis (a separate "Settings…" key would
-            // collide with "Settings" in the catalog's generated symbols).
-            Button(String(localized: "Settings", bundle: .module) + "…") { scene?.openSettings() }
+            // "Settings…" as one translatable string (a key spelled "Settings…" would collide with "Settings" in
+            // the catalog's generated symbols, so the key is descriptive and the English value carries the text).
+            Button(LocalizedStringResource("Settings menu command", bundle: .module)) { scene?.openSettings() }
             .keyboardShortcut(",", modifiers: .command)
             .disabled(scene == nil)
         }

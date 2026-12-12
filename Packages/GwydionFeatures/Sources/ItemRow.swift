@@ -193,9 +193,14 @@ struct Timestamp: View {
 
 /// The long-press preview of an item in Today: source, title and the start of the stored text, so an item can be
 /// looked at without opening it (and without marking it read). Uses only cached, sanitized text; no images load.
+/// An entry a filter collapsed (and the reader has not shown) previews its title and the filter's reason only:
+/// a long press must not reveal what the collapse is hiding.
 struct ItemPreview: View {
     let item: FeedItem
     let sourceTitle: String
+    /// Set for a collapsed, unexpanded entry: the filter's reason; the body text stays hidden.
+    var collapsedReason: String?
+    var isCollapsed = false
 
     private var excerpt: String {
         let body = item.sanitizedBody.isEmpty ? item.summary : item.sanitizedBody
@@ -215,6 +220,17 @@ struct ItemPreview: View {
             }
             if let warning = item.contentWarning {
                 StatusLabel(Text(verbatim: warning), systemImage: "exclamationmark.bubble", tone: .caution)
+            } else if isCollapsed {
+                if !item.title.isEmpty {
+                    Text(verbatim: item.title)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(GwydionColor.ink)
+                }
+                if let collapsedReason {
+                    StatusLabel(ItemRow.reasonText(collapsedReason), systemImage: "rectangle.compress.vertical", tone: .caution)
+                } else {
+                    StatusLabel(Text("Collapsed by a filter", bundle: .module), systemImage: "rectangle.compress.vertical", tone: .caution)
+                }
             } else {
                 if !item.title.isEmpty {
                     Text(verbatim: item.title)

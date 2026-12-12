@@ -45,6 +45,30 @@ extension EnvironmentValues {
     @Entry var gwydionCardSelected: Bool = false
 }
 
+extension View {
+    /// Keeps the open item when the size class changes (iPad multitasking, rotation, Stage Manager). A regular
+    /// width shows it as the list selection beside the list; a compact width pushes it. Only one of the two is
+    /// ever set, so neither the reader is dropped nor a stale one comes back after the next change.
+    func syncsOpenItem<ID: Hashable>(
+        sizeClass: UserInterfaceSizeClass?,
+        selection: Binding<ID?>,
+        path: Binding<[ID]>
+    ) -> some View {
+        onChange(of: sizeClass) { _, newValue in
+            switch newValue {
+            case .regular:
+                if let last = path.wrappedValue.last { selection.wrappedValue = last }
+                path.wrappedValue = []
+            case .compact:
+                path.wrappedValue = selection.wrappedValue.map { [$0] } ?? []
+                selection.wrappedValue = nil
+            default:
+                break
+            }
+        }
+    }
+}
+
 /// Empty detail column for split views.
 struct SplitDetailPlaceholder: View {
     let title: Text
@@ -69,25 +93,44 @@ struct ListDetailLayout<Primary: View, Detail: View>: View {
     var maxListWidth: CGFloat = 460
     @ViewBuilder var primary: Primary
     @ViewBuilder var detail: Detail
-    @State private var width: CGFloat = 0
 
     var body: some View {
-        HStack(spacing: 0) {
-            NavigationStack { primary }
-                .frame(width: listWidth)
-            Rectangle()
-                .fill(GwydionColor.line)
-                .frame(width: 1)
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-            NavigationStack { detail }
-                .frame(maxWidth: .infinity)
+        // The width is read in the same layout pass (no state that starts at 0), so the first frame already has
+        // the final column widths instead of jumping from the minimum.
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                NavigationStack { primary }
+                    .frame(width: listWidth(in: proxy.size.width))
+                    .column()
+                Rectangle()
+                    .fill(GwydionColor.line)
+                    .frame(width: 1)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                NavigationStack { detail }
+                    .frame(maxWidth: .infinity)
+                    .column()
+            }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     /// About 40% of the window, within the list's limits, so the reader keeps a comfortable measure.
-    private var listWidth: CGFloat {
+    private func listWidth(in width: CGFloat) -> CGFloat {
         min(maxListWidth, max(minListWidth, (width * 0.4).rounded()))
+    }
+}
+
+private extension View {
+    /// One column, which VoiceOver can jump to as a container. A hardware keyboard's Tab moves between the columns:
+    /// on iPadOS each column's list is already its own focus group (`focusSection()` is macOS and tvOS only), and
+    /// on the Mac the columns are focus sections.
+    @ViewBuilder
+    func column() -> some View {
+        #if os(macOS) || os(tvOS)
+        focusSection()
+            .accessibilityElement(children: .contain)
+        #else
+        accessibilityElement(children: .contain)
+        #endif
     }
 }

@@ -29,6 +29,8 @@ public final class AppModel {
     let feedResolver: FeedResolver
     /// Feed images (ADR-0003): its own strict SSRF-safe client, memory + on-disk caches.
     let images: ImagePipeline
+    /// The device's network path (`NWPathMonitor`), which decides when the app says "You're offline".
+    let networkPath: (any NetworkPathObserving)?
 
     // State
     public private(set) var phase: Phase = .loading
@@ -41,6 +43,11 @@ public final class AppModel {
     public private(set) var newArrivals = 0
     public private(set) var isRefreshing = false
     public private(set) var lastReport: RefreshReport?
+    /// The current network path: `true` satisfied, `false` not, `nil` until the monitor reports (or without one).
+    public private(set) var isNetworkAvailable: Bool?
+    private var networkPathTask: Task<Void, Never>?
+    /// Reading-time estimates by item id and content hash (a cache, not UI state, so not observed).
+    @ObservationIgnored var readingMinutesMemo: [String: Int?] = [:]
     public var transientError: String?
     /// A short confirmation shown briefly over the current screen (e.g. after muting a source).
     public var transientNotice: String?
@@ -51,6 +58,7 @@ public final class AppModel {
         credentials: any CredentialStore = InMemoryCredentialStore(),
         preferences: ReadingPreferences = ReadingPreferences(),
         images: ImagePipeline = ImagePipeline(),
+        networkPath: (any NetworkPathObserving)? = nil,
         clock: any Clock = SystemClock()
     ) {
         let bundle = DemoFeedFixtures.makeBundle(referenceDate: clock.now())
@@ -65,6 +73,7 @@ public final class AppModel {
         self.demoBundle = bundle
         self.preferences = preferences
         self.images = images
+        self.networkPath = networkPath
         self.feedResolver = FeedResolver(http: httpClient)
         self.accountService = AccountService(
             accounts: store,
@@ -113,8 +122,9 @@ public final class AppModel {
         // redirect (ADR-0004; YouTube only when the user turned it on, Reddit ended RSS).
         let gate = preferences.providerGate
         let http = URLSessionHTTPClient(refusesDestination: { url in gate.current.refusal(for: url) })
+        let path = SystemNetworkPathObserver()
         if inMemory, let store = try? await GwydionStore.openInMemory() {
-            return AppModel(store: store, httpClient: http, preferences: preferences)
+            return AppModel(store: store, httpClient: http, preferences: preferences, networkPath: path)
         }
         do {
             let directory = try FileManager.default.url(
@@ -129,7 +139,8 @@ public final class AppModel {
                 httpClient: http,
                 credentials: KeychainCredentialStore(),
                 preferences: preferences,
-                images: Self.makeImagePipeline(gate: gate)
+                images: Self.makeImagePipeline(gate: gate),
+                networkPath: path
             )
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
@@ -182,6 +193,18 @@ public final class AppModel {
         sources.filter { !$0.isPaused && $0.health != .healthy }
     }
 
+    /// Offline, or the last refresh reached no source; `nil` when there is nothing to say (see `RefreshNotice`).
+    public var refreshNotice: RefreshNotice? {
+        RefreshNotice.current(
+            report: lastReport,
+            isRefreshing: isRefreshing,
+            isNetworkAvailable: isNetworkAvailable,
+            fetchesNetwork: sources.contains { !$0.isPaused && $0.provider != .demo },
+            lastReachedAt: lastSuccessfulRefresh,
+            currentSourceIDs: Set(sources.map(\.id))
+        )
+    }
+
     public func isSaved(_ itemID: String) -> Bool {
         itemStates[itemID]?.savedAt != nil
     }
@@ -193,11 +216,24 @@ public final class AppModel {
     // MARK: - Lifecycle
 
     public func bootstrap() async {
+        startObservingNetworkPath()
         await reload()
         if case .failed = phase { return }
         phase = .ready
         if !sources.isEmpty, isStale {
             await refresh(reason: .launch)
+        }
+    }
+
+    /// Follows the network path for the life of the model. Passive: a path change never starts a refresh (no
+    /// automatic retry loop); it only updates what the offline notice says.
+    private func startObservingNetworkPath() {
+        guard networkPathTask == nil, let networkPath else { return }
+        networkPathTask = Task { [weak self] in
+            for await available in networkPath.pathUpdates() {
+                guard let self else { return }
+                if self.isNetworkAvailable != available { self.isNetworkAvailable = available }
+            }
         }
     }
 
@@ -372,11 +408,14 @@ public final class AppModel {
 
     // MARK: - Search
 
+    /// Most results one search returns (a page; the header says "100+" when it is full).
+    public static let searchResultLimit = 100
+
     public func search(_ text: String) async -> [SearchResult] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
         do {
-            return try await store.search(SearchQuery(text: trimmed, limit: 100))
+            return try await store.search(SearchQuery(text: trimmed, limit: Self.searchResultLimit))
         } catch {
             transientError = error.localizedDescription
             return []
@@ -441,8 +480,8 @@ public final class AppModel {
         )
         do {
             try await store.upsertSource(source)
-            let result = await coordinator.refresh(sourceID: id, reason: .initialImport)
-            clearRefreshFailureIfReached(result)
+            // A success here shows sources can be reached again: its fetch time hides an older all-failed report.
+            _ = await coordinator.refresh(sourceID: id, reason: .initialImport)
             await reload()
         } catch {
             transientError = error.localizedDescription
@@ -525,21 +564,9 @@ public final class AppModel {
 
     private func refreshAccount(_ account: Account) async {
         if let source = try? await store.listSources().first(where: { $0.accountID == account.id }) {
-            let result = await coordinator.refresh(sourceID: source.id, reason: .initialImport)
-            clearRefreshFailureIfReached(result)
+            _ = await coordinator.refresh(sourceID: source.id, reason: .initialImport)
         }
         await reload()
-    }
-
-    /// A single-source fetch that succeeds after an all-failed refresh (adding a feed, reconnecting an account)
-    /// shows that sources can be reached again, so the stored "offline / could not refresh" report no longer holds.
-    /// A failed fetch keeps it.
-    private func clearRefreshFailureIfReached(_ result: SourceRefreshResult?) {
-        guard let result, lastReport?.isTotalFailure == true else { return }
-        switch result.outcome {
-        case .updated, .notModified: lastReport = nil
-        case .failed, .skippedPaused, .deferred, .unsupported: break
-        }
     }
 
     public func setPaused(_ source: Source, paused: Bool) async {

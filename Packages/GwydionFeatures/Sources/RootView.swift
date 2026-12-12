@@ -58,6 +58,7 @@ public struct RootView: View {
             try? await Task.sleep(for: .seconds(4))
             if model.transientNotice == notice { model.transientNotice = nil }
         }
+        .tracksModal(model.transientError != nil, in: chrome)
         .alert(
             Text("Something went wrong", bundle: .module),
             isPresented: Binding(
@@ -100,13 +101,16 @@ public struct RootView: View {
         .tabViewStyle(.sidebarAdaptable)
         .environment(\.appChrome, chrome)
         // Settings is one sheet for the whole window: Sources' toolbar button and ⌘, (GwydionCommands) both open it.
-        .environment(\.openGwydionSettings, OpenSettingsAction { showingSettings = true })
+        .environment(\.openGwydionSettings, OpenSettingsAction { openSettings() })
         .environment(\.selectAppTab, SelectTabAction { tab = $0 })
-        .focusedSceneValue(\.gwydionScene, GwydionSceneActions(
-            openSettings: { showingSettings = true },
+        // No commands while a sheet, importer, alert or Settings itself is up: ⌘, and ⌘1–⌘4 are withdrawn
+        // (greyed out in the menu) instead of acting behind the modal.
+        .focusedSceneValue(\.gwydionScene, chrome.isPresentingModal ? nil : GwydionSceneActions(
+            openSettings: { openSettings() },
             selectTab: { tab = $0 }
         ))
         .sheet(isPresented: $showingSettings) { SettingsView(model: model) }
+        .tracksModal(showingSettings, in: chrome)
         // Quiet haptics that confirm an action landed (the system setting can turn them off): a tick when an
         // entry is read, skipped or undone, a soft tap when an item is saved or unsaved, and one success when
         // the edition is finished. Nothing fires for new arrivals or to invite more reading.
@@ -145,6 +149,13 @@ public struct RootView: View {
             handled: model.edition?.handledVisibleCount ?? 0,
             isComplete: model.edition?.edition.status == .completed
         )
+    }
+
+    /// Opens Settings unless another modal is up: SwiftUI cannot present a second sheet over it, and a `true`
+    /// that is never shown would get stuck and pop Settings up later.
+    private func openSettings() {
+        guard !chrome.isPresentingModal, !showingSettings else { return }
+        showingSettings = true
     }
 
     /// Continue opens the next unread entry in Today.

@@ -30,6 +30,7 @@ struct TodayView: View {
                 }
                 openRequest = nil
             }
+            .syncsOpenItem(sizeClass: sizeClass, selection: $selection, path: $path)
     }
 
     @ViewBuilder
@@ -175,8 +176,10 @@ struct TodayView: View {
                 } else {
                     StatusLabel(Text("Not refreshed yet", bundle: .module), systemImage: "clock", tone: .caution)
                 }
+                // One message for refresh trouble, as on Sources: the offline / could-not-refresh notice below
+                // replaces the count while it shows.
                 let attention = model.sourcesNeedingAttention.count
-                if attention > 0 {
+                if attention > 0, model.refreshNotice == nil {
                     StatusLabel(
                         Text("\(attention) sources need attention", bundle: .module),
                         systemImage: "exclamationmark.triangle",
@@ -187,7 +190,7 @@ struct TodayView: View {
             if let edition = model.edition {
                 EditionProgress(handled: edition.handledVisibleCount, total: edition.visibleEntries.count)
             }
-            if let report = model.lastReport, report.isPartialSuccess {
+            if let report = model.lastReport, report.isPartialSuccess, model.refreshNotice == nil {
                 Text("Some sources failed to refresh. Cached content is shown; healthy sources were updated.", bundle: .module)
                     .font(.footnote)
                     .foregroundStyle(GwydionColor.muted)
@@ -256,8 +259,11 @@ struct TodayView: View {
                         message: Text("Your sources have not delivered any articles yet. Refresh to check again.", bundle: .module),
                         systemImage: "tray"
                     ) {
-                        Button(LocalizedStringResource("Refresh", bundle: .module)) { Task { await model.refresh() } }
-                            .gwydionSecondaryButton()
+                        // The header's notice already offers Try again; one retry button per screen.
+                        if model.refreshNotice == nil {
+                            Button(LocalizedStringResource("Refresh", bundle: .module)) { Task { await model.refresh() } }
+                                .gwydionSecondaryButton()
+                        }
                     }
                 }
             }
@@ -343,7 +349,12 @@ struct TodayView: View {
                 Divider()
                 MuteMenuItems(model: model, item: item)
             } preview: {
-                ItemPreview(item: item, sourceTitle: model.source(for: item)?.title ?? "")
+                ItemPreview(
+                    item: item,
+                    sourceTitle: model.source(for: item)?.title ?? "",
+                    collapsedReason: entry.filterExplanation,
+                    isCollapsed: entry.filterAction == .collapse && !expanded.contains(entry.itemID)
+                )
             }
         }
     }
@@ -435,7 +446,7 @@ struct CompletionView: View {
             Text("\(read) read · \(skipped) skipped · \(saved) saved", bundle: .module)
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(GwydionColor.muted)
-            if failed > 0 {
+            if failed > 0, model.refreshNotice == nil {
                 StatusLabel(
                     Text("\(failed) sources could not be refreshed", bundle: .module),
                     systemImage: "exclamationmark.triangle",

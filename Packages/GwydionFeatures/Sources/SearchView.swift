@@ -10,10 +10,18 @@ struct SearchView: View {
     @State private var searchedQuery = ""
 
     @State private var selection: String?
+    /// Compact width: the pushed result (regular width uses `selection` instead).
+    @State private var path: [String] = []
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.selectAppTab) private var selectAppTab
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        layout.syncsOpenItem(sizeClass: sizeClass, selection: $selection, path: $path)
+    }
+
+    @ViewBuilder
+    private var layout: some View {
         if sizeClass == .regular {
             ListDetailLayout {
                 searchColumn
@@ -29,7 +37,7 @@ struct SearchView: View {
                 }
             }
         } else {
-            NavigationStack {
+            NavigationStack(path: $path) {
                 searchColumn
                     .navigationDestination(for: String.self) { itemID in
                         ReaderView(model: model, itemID: itemID)
@@ -55,11 +63,12 @@ struct SearchView: View {
             }
     }
 
-    /// The field stays visible: when a state message scrolls (large text sizes) the default drawer would hide it
-    /// until the reader pulled the content down.
+    /// The system placement (iOS 26: the search tab's field at the bottom on iPhone, in the toolbar on iPad), except
+    /// at accessibility text sizes, where the field moves to an always-visible drawer under the title: there a
+    /// scrolling state message would otherwise hide it until the reader pulled the content down.
     private var searchPlacement: SearchFieldPlacement {
         #if os(iOS)
-        .navigationBarDrawer(displayMode: .always)
+        dynamicTypeSize.isAccessibilitySize ? .navigationBarDrawer(displayMode: .always) : .automatic
         #else
         .automatic
         #endif
@@ -104,7 +113,12 @@ struct SearchView: View {
                     }
                 } header: {
                     if searchedQuery == query {
-                        Text("\(results.count) results", bundle: .module)
+                        // The search stops at its limit, so a full page says "100+ results", not "100 results".
+                        if results.count >= AppModel.searchResultLimit {
+                            Text("Search results at the limit: \(AppModel.searchResultLimit)", bundle: .module)
+                        } else {
+                            Text("\(results.count) results", bundle: .module)
+                        }
                     }
                 }
             }

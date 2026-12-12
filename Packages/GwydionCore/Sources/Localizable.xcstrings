@@ -415,6 +415,17 @@
         }
       }
     },
+    "This address could not be found: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adressen kunne ikke findes: %@"
+          }
+        }
+      }
+    },
     "URL must include a valid host." : {
       "extractionState" : "manual",
       "localizations" : {

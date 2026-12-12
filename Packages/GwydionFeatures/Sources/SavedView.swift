@@ -7,6 +7,8 @@ struct SavedView: View {
     @State private var export: ExportDocument?
     @State private var exportName = ""
     @State private var selection: String?
+    /// Compact width: the pushed saved item (regular width uses `selection` instead).
+    @State private var path: [String] = []
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.selectAppTab) private var selectAppTab
 
@@ -14,6 +16,11 @@ struct SavedView: View {
     private var exportBaseName: String { String(localized: "Gwydion Saved", bundle: .module) }
 
     var body: some View {
+        layout.syncsOpenItem(sizeClass: sizeClass, selection: $selection, path: $path)
+    }
+
+    @ViewBuilder
+    private var layout: some View {
         if sizeClass == .regular {
             ListDetailLayout {
                 savedColumn
@@ -29,7 +36,7 @@ struct SavedView: View {
                 }
             }
         } else {
-            NavigationStack {
+            NavigationStack(path: $path) {
                 savedColumn
                     .navigationDestination(for: String.self) { id in
                         if let bookmark = model.bookmarks.first(where: { $0.id == id }) {
@@ -70,6 +77,7 @@ struct SavedView: View {
                 contentType: export?.contentType ?? .json,
                 defaultFilename: exportName
             ) { _ in export = nil }
+            .tracksModal(export != nil)
     }
 
     @ViewBuilder
