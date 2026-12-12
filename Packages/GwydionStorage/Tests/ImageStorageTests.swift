@@ -122,4 +122,29 @@ struct ImageAttachmentStorageTests {
         let leftovers = try await store.database.query("SELECT COUNT(*) AS n FROM displaced_media WHERE source_id = 'a';")
         #expect(leftovers.first?.int("n") == 0, "displaced rows cascade with their source")
     }
+
+    @Test("Displaced image URLs are capped per source, keeping the newest")
+    func displacedMediaIsBounded() async throws {
+        let store = try await makeStore(sources: [makeSource("a")])
+        let id = ContentHasher.stableItemID(sourceID: "a", externalID: "1")
+        func item(_ round: Int) -> FeedItem {
+            FeedItem(
+                id: id, sourceID: "a", externalID: "1", publishedAt: t0, ingestedAt: t0,
+                title: "T", summary: "", sanitizedBody: "", contentHash: "v\(round)",
+                attachments: (0..<24).map { index in
+                    Attachment(id: "\(id)-\(index)", itemID: id, mediaURL: URL(string: "https://img.example.com/\(round)/\(index).jpg")!,
+                               kind: .image, previewURL: URL(string: "https://img.example.com/\(round)/\(index)-small.jpg"))
+                }
+            )
+        }
+        // 45 rewrites displace 44 × 48 = 2,112 URLs.
+        for round in 0..<45 {
+            _ = try await store.ingest(items: [item(round)], cursor: nil, sourceID: "a", fetchedAt: t0)
+        }
+        let rows = try await store.database.query("SELECT COUNT(*) AS n FROM displaced_media WHERE source_id = 'a';")
+        #expect(rows.first?.int("n") == GwydionStore.displacedMediaLimit)
+        let urls = try await store.cachedMediaURLs(forSourceID: "a").map(\.absoluteString)
+        #expect(urls.contains("https://img.example.com/43/0.jpg"), "the newest displaced URLs are kept")
+        #expect(!urls.contains("https://img.example.com/0/0.jpg"), "the oldest are dropped")
+    }
 }

@@ -104,6 +104,9 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
 
     // MARK: - Image cache purging (issue #16)
 
+    /// Most displaced image URLs remembered per source (issue #27); older ones are left to the cache's LRU eviction.
+    static let displacedMediaLimit = 2_000
+
     /// Image and preview URLs of every attachment of a source's items. Read these before
     /// `removeSource(id:)` and pass them to the image pipeline's `purge(urls:)` so cached media is
     /// removed with the source. URLs still referenced by another source's items are excluded.
@@ -299,10 +302,22 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                 )
                 let previousURLs = Set(previous.flatMap { [$0.string("media_url"), $0.string("preview_url")] }.compactMap { $0 })
                 let currentURLs = Set(item.attachments.flatMap { [$0.mediaURL.absoluteString, $0.previewURL?.absoluteString] }.compactMap { $0 })
-                for url in previousURLs.subtracting(currentURLs).sorted() {
+                let displaced = previousURLs.subtracting(currentURLs).sorted()
+                for url in displaced {
                     try db.execute(
                         "INSERT OR IGNORE INTO displaced_media (source_id, url) VALUES (?, ?);",
                         bindings: [.text(item.sourceID), .text(url)]
+                    )
+                }
+                if !displaced.isEmpty {
+                    // Bounded: a feed that rewrites image URLs on every fetch cannot grow this without limit.
+                    try db.execute(
+                        """
+                        DELETE FROM displaced_media WHERE source_id = ? AND rowid NOT IN (
+                            SELECT rowid FROM displaced_media WHERE source_id = ? ORDER BY rowid DESC LIMIT ?
+                        );
+                        """,
+                        bindings: [.text(item.sourceID), .text(item.sourceID), .integer(Int64(Self.displacedMediaLimit))]
                     )
                 }
                 try db.execute("DELETE FROM attachments WHERE item_id = ?;", bindings: [.text(targetID)])

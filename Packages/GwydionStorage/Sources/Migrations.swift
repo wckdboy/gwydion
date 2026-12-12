@@ -219,13 +219,14 @@ public enum GwydionMigrations {
             name: "displaced_media",
             // Issue #27: when a refresh replaces an item's attachments, the image URLs that are no longer
             // referenced are remembered per source, so removing the source (or its account) can purge them
-            // from the image cache too. Rows cascade with their source.
+            // from the image cache too. Rows cascade with their source. `rowid` orders them so each source keeps
+            // only its newest rows (`GwydionStore.displacedMediaLimit`); older images age out of the LRU cache.
             sql: """
             CREATE TABLE displaced_media (
                 source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
                 url TEXT NOT NULL,
                 PRIMARY KEY (source_id, url)
-            ) WITHOUT ROWID;
+            );
             """
         ),
     ]
