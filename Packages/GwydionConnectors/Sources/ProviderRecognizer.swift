@@ -158,7 +158,9 @@ public enum ProviderRecognizer {
         url: URL,
         policy: URLSafetyPolicy
     ) -> ProviderRecognition {
-        if platform == .wikipedia, segments.first != "w" {
+        // A pasted feed address (`?feed=` / `&feed=`, e.g. Special:RecentChanges?feed=atom) is used as is.
+        let isFeedQuery = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "feed" } ?? false
+        if platform == .wikipedia, segments.first != "w", !isFeedQuery {
             var site = host
             while site.hasSuffix(".") { site.removeLast() }
             site = site.replacingOccurrences(of: ".m.wikipedia.org", with: ".wikipedia.org")

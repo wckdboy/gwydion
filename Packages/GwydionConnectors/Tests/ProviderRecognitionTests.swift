@@ -506,6 +506,14 @@ struct ProviderRecognitionRound2Tests {
         // The portal has no language site: the address itself, labelled Wikipedia.
         #expect(steps("https://www.wikipedia.org/") == [.fetchOrDiscover(url("https://www.wikipedia.org/"))])
         #expect(platform("https://www.wikipedia.org/") == .wikipedia)
+        // A pasted feed address is used as is, not swapped for the main page's featured feeds.
+        let recent = "https://en.wikipedia.org/wiki/Special:RecentChanges?feed=atom"
+        #expect(steps(recent) == [.fetchOrDiscover(url(recent))])
+        // Sister projects share the switch; Wikimedia's image host does not (it follows "Load images").
+        #expect(platform("https://en.wiktionary.org/wiki/Wiktionary:Main_Page") == .wikipedia)
+        #expect(platform("https://commons.wikimedia.org/wiki/Main_Page") == .wikipedia)
+        #expect(SourcePlatform.robotsOptInPlatform(host: "upload.wikimedia.org") == nil)
+        #expect(SourcePlatform.robotsOptInPlatform(host: "stackapps.com") == .stackExchange)
     }
 
     @Test func robotsServiceHostsAndSubdomainsAreIdentified() {

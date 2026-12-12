@@ -65,7 +65,7 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         case .flickr: return String(localized: "Flickr", bundle: .module)
         case .lobsters: return String(localized: "Lobsters", bundle: .module)
         case .stackExchange: return String(localized: "Stack Exchange", bundle: .module)
-        case .wikipedia: return String(localized: "Wikipedia", bundle: .module)
+        case .wikipedia: return String(localized: "Wikipedia & Wikimedia", bundle: .module)
         case .codeberg: return String(localized: "Codeberg", bundle: .module)
         case .reddit: return String(localized: "Reddit", bundle: .module)
         }
@@ -189,17 +189,25 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         switch self {
         case .flickr: ["flickr.com", "flic.kr"]
         case .lobsters: ["lobste.rs"]
-        case .stackExchange: ["stackoverflow.com", "stackexchange.com", "superuser.com", "serverfault.com", "askubuntu.com", "mathoverflow.net"]
-        case .wikipedia: ["wikipedia.org"]
+        case .stackExchange: ["stackoverflow.com", "stackexchange.com", "superuser.com", "serverfault.com", "askubuntu.com", "mathoverflow.net", "stackapps.com"]
+        // Wikipedia and its Wikimedia sister projects share the same robots.txt rule and FeaturedFeeds feeds.
+        case .wikipedia: ["wikipedia.org", "wiktionary.org", "wikinews.org", "wikiquote.org", "wikisource.org", "wikibooks.org",
+                          "wikiversity.org", "wikivoyage.org", "wikidata.org", "wikimedia.org", "mediawiki.org"]
         case .codeberg: ["codeberg.org"]
         default: []
         }
     }
 
+    /// Image hosts inside a `robotsDomains` domain that are not part of the service's switch.
+    static let robotsImageHosts: Set<String> = ["upload.wikimedia.org"]
+
     /// The `robotsOptIn` service `host` belongs to, if any (the domain itself or any subdomain).
     public static func robotsOptInPlatform(host: String) -> SourcePlatform? {
         var value = host.lowercased()
         while value.hasSuffix(".") { value.removeLast() }
+        // Wikimedia's image host serves files embedded in other feeds; like other image hosts it follows the
+        // "Load images" setting instead of a service switch.
+        guard !robotsImageHosts.contains(value) else { return nil }
         return robotsOptIn.first { platform in
             platform.robotsDomains.contains { value == $0 || value.hasSuffix("." + $0) }
         }

@@ -1120,17 +1120,6 @@
         }
       }
     },
-    "Wikipedia" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wikipedia"
-          }
-        }
-      }
-    },
     "Codeberg" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1193,6 +1182,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indsæt et repository- eller brugerlink, f.eks. codeberg.org/navn/projekt."
+          }
+        }
+      }
+    },
+    "Wikipedia & Wikimedia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wikipedia og Wikimedia"
           }
         }
       }

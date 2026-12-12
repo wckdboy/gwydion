@@ -114,7 +114,7 @@ public final class AppModel {
         let gate = preferences.providerGate
         let http = URLSessionHTTPClient(refusesDestination: destinationRule(gate))
         if inMemory, let store = try? await GwydionStore.openInMemory() {
-            return AppModel(store: store, httpClient: http, preferences: preferences)
+            return AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false))
         }
         do {
             let directory = try FileManager.default.url(
@@ -134,7 +134,7 @@ public final class AppModel {
         } catch {
             // Fall back to an in-memory store so the app can explain the failure instead of crashing.
             let store = try! await GwydionStore.openInMemory()
-            let model = AppModel(store: store, httpClient: http, preferences: preferences)
+            let model = AppModel(store: store, httpClient: http, preferences: preferences, images: Self.makeImagePipeline(gate: gate, onDisk: false))
             model.phase = .failed(error.localizedDescription)
             return model
         }
@@ -147,8 +147,13 @@ public final class AppModel {
     }
 
     /// Images cache in Library/Caches/Images (purgeable by the system, excluded from backups).
-    private static func makeImagePipeline(gate: ProviderAvailabilityGate) -> ImagePipeline {
-        let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    /// Every composition path uses this, so no image request skips the availability rule. `onDisk: false` keeps
+    /// images in memory only (UI tests, and the fallback when the library cannot open).
+    private static func makeImagePipeline(gate: ProviderAvailabilityGate, onDisk: Bool = true) -> ImagePipeline {
+        var caches: URL?
+        if onDisk {
+            caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        }
         // Its own strict client (no local-sources policy), refusing platforms the user switched off, such as YouTube.
         let http = URLSessionHTTPClient(policy: .default, refusesDestination: destinationRule(gate))
         return ImagePipeline(http: http, configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true)))
