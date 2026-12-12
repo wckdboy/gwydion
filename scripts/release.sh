@@ -107,6 +107,20 @@ if (( UPLOAD )); then
     || { tail -30 "$OUT/upload.log" >&2; die "upload failed (log: $OUT/upload.log)"; }
   grep -E "UPLOAD SUCCEEDED|Delivery UUID" "$OUT/upload.log" || true
   echo "release: uploaded Gwydion $VERSION ($BUILD); TestFlight processing usually takes 5-30 minutes"
+  # Record the upload: an annotated tag on the uploaded commit and a GitHub prerelease with generated notes since
+  # the previous build's tag. Best effort: a failure here never undoes the upload.
+  TAG="v$VERSION-build.$BUILD"
+  PREVIOUS=$(git tag --list 'v*-build.*' --sort=-creatordate | head -1)
+  if git tag -a "$TAG" -m "Gwydion $VERSION ($BUILD), TestFlight" && git push -q origin "$TAG"; then
+    NOTES_FROM=()
+    [[ -n "$PREVIOUS" ]] && NOTES_FROM=(--notes-start-tag "$PREVIOUS")
+    gh release create "$TAG" --prerelease --verify-tag --generate-notes ${NOTES_FROM[@]+"${NOTES_FROM[@]}"} \
+      --title "Gwydion $VERSION ($BUILD) — TestFlight" > /dev/null \
+      && echo "release: tagged $TAG and published a GitHub prerelease" \
+      || echo "release: tagged $TAG; GitHub release not created (run: gh release create $TAG --prerelease --generate-notes)"
+  else
+    echo "release: could not tag $TAG (upload succeeded)"
+  fi
 else
   echo "release: not uploaded (run with --upload from a clean origin/main to upload)"
 fi
