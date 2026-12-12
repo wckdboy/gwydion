@@ -65,7 +65,10 @@ struct ReaderView: View {
             }
         }
         .onChange(of: itemID) { _, newValue in currentID = newValue }
-        .onAppear { appChrome?.readerOpened() }
+        .onAppear {
+            appChrome?.readerOpened()
+            PerformanceSignposts.endReaderOpen()
+        }
         .onDisappear { appChrome?.readerClosed() }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

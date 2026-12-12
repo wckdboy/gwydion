@@ -58,8 +58,15 @@ public enum FeedDateParser {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             return nil
         }
-        if let d = isoFractional.date(from: raw) { return d }
-        if let d = isoInternet.date(from: raw) { return d }
+        // An ISO 8601 date-time starts with its year, so the ISO formatters cannot match a value that starts with a
+        // letter (RFC 822 "Thu, 10 Dec 2026 …"). Skipping them there, and reading the common plain form directly,
+        // removed most of the date-parsing time (issue #51); everything else goes through the formatters as before.
+        let startsWithLetter = raw.utf8.first.map { (0x41...0x5A).contains($0) || (0x61...0x7A).contains($0) } ?? false
+        if !startsWithLetter {
+            if let d = internetDateTime(raw) { return d }
+            if let d = isoFractional.date(from: raw) { return d }
+            if let d = isoInternet.date(from: raw) { return d }
+        }
         for formatter in rfcFormatters {
             if let d = formatter.date(from: raw) { return d }
         }
@@ -67,6 +74,55 @@ public enum FeedDateParser {
         // would silently drop its time of day.
         if raw.count == 10, let d = isoDateOnly.date(from: raw) { return d }
         return nil
+    }
+}
+
+extension FeedDateParser {
+    /// `YYYY-MM-DDTHH:MM:SS` followed by `Z` or a `±HH:MM` offset, read without a formatter. Returns `nil` for
+    /// anything else, including fractional seconds, years outside 1900–2999, impossible dates, hour 24, leap seconds
+    /// and offsets beyond ±14:00, which the ISO formatters then handle. For every value it accepts, the result is the
+    /// instant `ISO8601DateFormatter` with `.withInternetDateTime` returns (checked by `FeedDateParserTests`).
+    static func internetDateTime(_ raw: String) -> Date? {
+        let bytes = Array(raw.utf8)
+        guard bytes.count == 20 || bytes.count == 25,
+              bytes[4] == 0x2D, bytes[7] == 0x2D, bytes[10] == 0x54, bytes[13] == 0x3A, bytes[16] == 0x3A
+        else { return nil }
+        func number(_ start: Int, _ length: Int) -> Int? {
+            var value = 0
+            for index in start..<(start + length) {
+                let digit = Int(bytes[index]) - 0x30
+                guard (0...9).contains(digit) else { return nil }
+                value = value * 10 + digit
+            }
+            return value
+        }
+        guard let year = number(0, 4), let month = number(5, 2), let day = number(8, 2),
+              let hour = number(11, 2), let minute = number(14, 2), let second = number(17, 2),
+              (1900...2999).contains(year), (1...12).contains(month), hour <= 23, minute <= 59, second <= 59
+        else { return nil }
+        let isLeap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+        let monthLengths = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        guard (1...monthLengths[month - 1]).contains(day) else { return nil }
+
+        var offsetSeconds = 0
+        if bytes.count == 20 {
+            guard bytes[19] == 0x5A else { return nil }
+        } else {
+            guard bytes[19] == 0x2B || bytes[19] == 0x2D, bytes[22] == 0x3A,
+                  let offsetHours = number(20, 2), let offsetMinutes = number(23, 2),
+                  offsetMinutes <= 59, offsetHours * 60 + offsetMinutes <= 14 * 60
+            else { return nil }
+            offsetSeconds = (offsetHours * 3600 + offsetMinutes * 60) * (bytes[19] == 0x2D ? -1 : 1)
+        }
+        // Days since 1970-01-01 in the proleptic Gregorian calendar (Howard Hinnant's days_from_civil).
+        let y = month <= 2 ? year - 1 : year
+        let era = y / 400
+        let yearOfEra = y - era * 400
+        let dayOfYear = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+        let dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+        let days = era * 146_097 + dayOfEra - 719_468
+        let seconds = days * 86_400 + hour * 3600 + minute * 60 + second - offsetSeconds
+        return Date(timeIntervalSince1970: TimeInterval(seconds))
     }
 }
 

@@ -207,13 +207,28 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                     throw GwydionError.storage("Item sourceID '\(item.sourceID)' does not match ingest sourceID '\(sourceID)'.")
                 }
                 let existing = try db.query(
-                    "SELECT id, fts_rowid FROM items WHERE source_id = ? AND external_id = ? LIMIT 1;",
+                    "SELECT * FROM items WHERE source_id = ? AND external_id = ? LIMIT 1;",
                     bindings: [.text(item.sourceID), .text(item.externalID)]
                 )
                 let targetID: String
-                if let existingID = existing.first?.string("id") {
+                var previous: [SQLiteRow] = []
+                if let existingRow = existing.first, let existingID = existingRow.string("id") {
                     targetID = existingID
                     updated += 1
+                    previous = try db.query(
+                        "SELECT * FROM attachments WHERE item_id = ? ORDER BY position ASC, rowid ASC;",
+                        bindings: [.text(targetID)]
+                    )
+                    // Most of a refetched feed is unchanged. When the stored item, its attachments and its search
+                    // row already hold exactly what this ingest would write, skip the rewrite: replacing the FTS row
+                    // made re-ingesting an unchanged feed slower than the first insert (issue #51).
+                    if let ftsRowID = existingRow.int64("fts_rowid"),
+                       Self.storedItem(existingRow, matches: item),
+                       Self.storedAttachments(previous, match: item.attachments),
+                       try Self.storedSearchRow(in: db, rowID: ftsRowID, matches: item, sourceTitle: sourceTitle)
+                    {
+                        continue
+                    }
                     try db.execute(
                         """
                         UPDATE items SET
@@ -296,10 +311,6 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                 // Replace attachments for this item inside the same transaction. Image URLs the new set no
                 // longer uses are remembered for the source, so removing it later purges them from the
                 // image cache as well (issue #27).
-                let previous = try db.query(
-                    "SELECT media_url, preview_url FROM attachments WHERE item_id = ?;",
-                    bindings: [.text(targetID)]
-                )
                 let previousURLs = Set(previous.flatMap { [$0.string("media_url"), $0.string("preview_url")] }.compactMap { $0 })
                 let currentURLs = Set(item.attachments.flatMap { [$0.mediaURL.absoluteString, $0.previewURL?.absoluteString] }.compactMap { $0 })
                 let displaced = previousURLs.subtracting(currentURLs).sorted()
@@ -404,6 +415,69 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
         )
     }
 
+    /// The stored `items` row holds exactly the values `ingest` would write for `item` (every column the update sets).
+    static func storedItem(_ row: SQLiteRow, matches item: FeedItem) -> Bool {
+        sameText(row.string("canonical_url"), item.canonicalURL?.absoluteString)
+            && sameText(row.string("author"), item.author)
+            && row.double("published_at") == item.publishedAt.timeIntervalSince1970
+            && row.bool("published_at_fallback") == item.publishedAtFallback
+            && row.double("updated_at") == item.updatedAt?.timeIntervalSince1970
+            && sameText(row.string("title"), item.title)
+            && sameText(row.string("summary"), item.summary)
+            && sameText(row.string("sanitized_body"), item.sanitizedBody)
+            && sameText(row.string("content_hash"), item.contentHash)
+            && row.bool("has_remote_media") == item.hasRemoteMedia
+            && row.bool("is_likely_partial") == item.isLikelyPartial
+            && sameText(row.string("content_warning"), item.contentWarning)
+            && sameText(row.string("language"), item.language)
+            && sameText(row.string("attribution"), item.attribution)
+            && row.bool("is_repost") == item.isRepost
+            && row.bool("is_reply") == item.isReply
+    }
+
+    /// The stored attachment rows (in position order) are exactly the rows `ingest` would insert for `attachments`.
+    static func storedAttachments(_ rows: [SQLiteRow], match attachments: [Attachment]) -> Bool {
+        guard rows.count == attachments.count else { return false }
+        for (position, (row, attachment)) in zip(rows, attachments).enumerated() {
+            guard sameText(row.string("id"), attachment.id),
+                  sameText(row.string("media_url"), attachment.mediaURL.absoluteString),
+                  sameText(row.string("kind"), attachment.kind.rawValue),
+                  sameText(row.string("alt_text"), attachment.altText),
+                  sameText(row.string("preview_url"), attachment.previewURL?.absoluteString),
+                  row.int("width") == attachment.width,
+                  row.int("height") == attachment.height,
+                  row.int("position") == position,
+                  sameText(row.string("mime_type"), attachment.mimeType),
+                  row.double("duration_seconds") == attachment.durationSeconds,
+                  row.bool("loops") == attachment.loops
+            else { return false }
+        }
+        return true
+    }
+
+    /// Byte-exact text comparison: Swift's `==` treats canonically equivalent strings (a composed and a decomposed
+    /// "é") as equal, but `ingest` stores exact bytes, so a refetch that only changes the normalisation must still
+    /// rewrite the row (review of PR #58).
+    static func sameText(_ stored: String?, _ incoming: String?) -> Bool {
+        switch (stored, incoming) {
+        case (nil, nil): true
+        case let (stored?, incoming?): stored.utf8.elementsEqual(incoming.utf8)
+        default: false
+        }
+    }
+
+    /// The item's full-text row holds the text `ingest` would index (title, author, body and source title).
+    static func storedSearchRow(in db: isolated SQLiteDatabase, rowID: Int64, matches item: FeedItem, sourceTitle: String) throws -> Bool {
+        guard let row = try db.query(
+            "SELECT title, author, sanitized_body, source_title FROM items_fts WHERE rowid = ?;",
+            bindings: [.integer(rowID)]
+        ).first else { return false }
+        return sameText(row.string("title"), item.title)
+            && sameText(row.string("author"), (item.author ?? ""))
+            && sameText(row.string("sanitized_body"), item.sanitizedBody)
+            && sameText(row.string("source_title"), sourceTitle)
+    }
+
     public func listItems(sourceID: String? = nil, limit: Int = 200, offset: Int = 0) async throws -> [FeedItem] {
         let rows: [SQLiteRow]
         if let sourceID {
@@ -439,6 +513,16 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
         let hydrated = try await hydrateAttachments(for: rows.compactMap(mapItem))
         let byID = Dictionary(uniqueKeysWithValues: hydrated.map { ($0.id, $0) })
         return ids.compactMap { byID[$0] }
+    }
+
+    public func accessibleItemIDs(_ ids: [String]) async throws -> Set<String> {
+        guard !ids.isEmpty else { return [] }
+        let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ",")
+        let rows = try await database.query(
+            "SELECT id FROM items WHERE id IN (\(placeholders));",
+            bindings: ids.map { .text($0) }
+        )
+        return Set(rows.compactMap { $0.string("id") })
     }
 
     public func item(id: String) async throws -> FeedItem? {
@@ -735,42 +819,69 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
         let ftsQuery = buildSafeFTSQuery(query.text)
         guard !ftsQuery.isEmpty else { return [] }
 
-        var sql = """
-            SELECT i.*, s.title AS source_title,
-                   snippet(items_fts, 3, '', '', '…', 20) AS snippet_text
+        // Two steps (issue #51). First rank every match using only the FTS index and `idx_items_fts_rowid`
+        // (bm25, then newest first, then rowid so ties are stable) and keep one page of FTS rowids. Then load just
+        // those items, their source titles and snippets. Joining each match through `items_fts.item_id` and sorting
+        // whole item rows read most of the library for common terms.
+        var rankSQL = """
+            SELECT items_fts.rowid AS fts_rowid
             FROM items_fts
-            JOIN items i ON i.id = items_fts.item_id
-            JOIN sources s ON s.id = i.source_id
+            JOIN items i ON i.fts_rowid = items_fts.rowid
             WHERE items_fts MATCH ?
             """
         var bindings: [SQLiteValue] = [.text(ftsQuery)]
 
         if let sourceID = query.sourceID {
-            sql += " AND i.source_id = ?"
+            rankSQL += " AND i.source_id = ?"
             bindings.append(.text(sourceID))
         }
         if let fromDate = query.fromDate {
-            sql += " AND i.published_at >= ?"
+            rankSQL += " AND i.published_at >= ?"
             bindings.append(.double(fromDate.timeIntervalSince1970))
         }
         if let toDate = query.toDate {
-            sql += " AND i.published_at <= ?"
+            rankSQL += " AND i.published_at <= ?"
             bindings.append(.double(toDate.timeIntervalSince1970))
         }
 
-        sql += " ORDER BY bm25(items_fts), i.published_at DESC LIMIT ? OFFSET ?;"
+        // Ties break on the FTS rowid: deterministic within a search, though an edited item gets a new rowid
+        // (a deliberate trade-off that keeps the ranking query covered by the index; review of PR #58).
+        rankSQL += " ORDER BY bm25(items_fts), i.published_at DESC, items_fts.rowid ASC LIMIT ? OFFSET ?;"
         bindings.append(.integer(Int64(query.limit)))
         bindings.append(.integer(Int64(query.offset)))
 
-        let rows = try await database.query(sql, bindings: bindings)
-        var results: [SearchResult] = []
+        // Both steps run in one transaction, so an ingest cannot change rowids between ranking and loading the page.
+        let rankQuery = rankSQL
+        let rankBindings = bindings
+        let (page, rows) = try await database.transaction { db -> ([Int64], [SQLiteRow]) in
+            let page = try db.query(rankQuery, bindings: rankBindings).compactMap { $0.int64("fts_rowid") }
+            guard !page.isEmpty else { return ([], []) }
+
+        // `+rowid` keeps SQLite from turning the IN list into one full-text lookup per rowid (each re-reads the
+        // term's whole doclist, ~2 ms for a common prefix): one pass over the matches filters them instead.
+            let placeholders = Array(repeating: "?", count: page.count).joined(separator: ",")
+            let rows = try db.query(
+                """
+                SELECT items_fts.rowid AS match_rowid, i.*, s.title AS source_title,
+                       snippet(items_fts, 3, '', '', '…', 20) AS snippet_text
+                FROM items_fts
+                JOIN items i ON i.fts_rowid = items_fts.rowid
+                JOIN sources s ON s.id = i.source_id
+                WHERE items_fts MATCH ? AND +items_fts.rowid IN (\(placeholders));
+                """,
+                bindings: [.text(ftsQuery)] + page.map { .integer($0) }
+            )
+            return (page, rows)
+        }
+        guard !page.isEmpty else { return [] }
+        var byRowID: [Int64: SearchResult] = [:]
         for row in rows {
-            guard let item = mapItem(row) else { continue }
+            guard let rowID = row.int64("match_rowid"), let item = mapItem(row) else { continue }
             let sourceTitle = row.string("source_title") ?? ""
             let snippet = row.string("snippet_text") ?? item.summary
-            results.append(SearchResult(item: item, sourceTitle: sourceTitle, snippet: snippet))
+            byRowID[rowID] = SearchResult(item: item, sourceTitle: sourceTitle, snippet: snippet)
         }
-        return results
+        return page.compactMap { byRowID[$0] }
     }
 
     public func ftsRowCount() async throws -> Int {

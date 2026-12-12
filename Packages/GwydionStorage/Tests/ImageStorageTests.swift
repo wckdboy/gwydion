@@ -147,4 +147,18 @@ struct ImageAttachmentStorageTests {
         #expect(urls.contains("https://img.example.com/43/0.jpg"), "the newest displaced URLs are kept")
         #expect(!urls.contains("https://img.example.com/0/0.jpg"), "the oldest are dropped")
     }
+
+    @Test("A refetch that only changes Unicode normalisation still rewrites the stored text (review of PR #58)")
+    func normalisationChangeIsNotSkipped() async throws {
+        let store = try await makeStore(sources: [makeSource("s")])
+        let id = ContentHasher.stableItemID(sourceID: "s", externalID: "1")
+        func item(author: String) -> FeedItem {
+            FeedItem(id: id, sourceID: "s", externalID: "1", author: author, publishedAt: t0, ingestedAt: t0,
+                     title: "T", summary: "", sanitizedBody: "", contentHash: "h")
+        }
+        _ = try await store.ingest(items: [item(author: "Rene\u{301}")], cursor: nil, sourceID: "s", fetchedAt: t0)
+        _ = try await store.ingest(items: [item(author: "Ren\u{E9}")], cursor: nil, sourceID: "s", fetchedAt: t0)
+        let rows = try await store.database.query("SELECT hex(author) AS h FROM items WHERE id = ?;", bindings: [.text(id)])
+        #expect(rows.first?.string("h") == "52656EC3A9", "the composed form must be stored")
+    }
 }

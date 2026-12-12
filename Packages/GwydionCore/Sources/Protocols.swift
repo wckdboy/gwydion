@@ -94,6 +94,8 @@ public protocol ItemRepository: Sendable {
     ) async throws -> IngestSummary
     func listItems(sourceID: String?, limit: Int, offset: Int) async throws -> [FeedItem]
     func items(ids: [String]) async throws -> [FeedItem]
+    /// Which of `ids` are still accessible, without loading the items (edition reconciliation).
+    func accessibleItemIDs(_ ids: [String]) async throws -> Set<String>
     func item(id: String) async throws -> FeedItem?
     func deleteItem(id: String) async throws
     func itemState(itemID: String) async throws -> ItemState
@@ -107,6 +109,13 @@ public protocol ItemRepository: Sendable {
         ingestedAtOrBefore cutoff: Date,
         publishedOnOrAfter windowStart: Date?
     ) async throws -> [FeedItem]
+}
+
+extension ItemRepository {
+    /// Default: the IDs `items(ids:)` returns. Stores override this with a cheaper lookup.
+    public func accessibleItemIDs(_ ids: [String]) async throws -> Set<String> {
+        Set(try await items(ids: ids).map(\.id))
+    }
 }
 
 public protocol EditionRepository: Sendable {

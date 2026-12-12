@@ -71,7 +71,8 @@ public enum HTMLSanitizer {
                 trackingPixels += 1
                 continue
             }
-            if imgTag.lowercased().contains("http://") || imgTag.lowercased().contains("https://") {
+            let lowerTag = imgTag.lowercased()
+            if containsASCII(lowerTag, "http://") || containsASCII(lowerTag, "https://") {
                 nonTrackingImages += 1
             }
             if let reference, images.count < maxImageReferences, !images.contains(where: { $0.source == reference.source }) {
@@ -91,13 +92,18 @@ public enum HTMLSanitizer {
         let decoded = decodeHTMLEntities(working)
 
         // 7. Normalize whitespace while retaining paragraph breaks.
-        let paragraphs = decoded
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n")
+        // The replacements below are skipped when they cannot change anything (no carriage return; no tab or double
+        // space in a line): on typical feed text they were a third of the sanitizer's time (issue #51).
+        let unixNewlines = decoded.utf8.contains(UInt8(ascii: "\r"))
+            ? decoded.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            : decoded
+        let paragraphs = unixNewlines
             .components(separatedBy: "\n")
             .map { line in
-                line.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
-                    .trimmingCharacters(in: .whitespaces)
+                let collapsed = hasRunOfSpacesOrTab(line)
+                    ? line.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
+                    : line
+                return collapsed.trimmingCharacters(in: .whitespaces)
             }
 
         var collapsed: [String] = []
@@ -123,8 +129,8 @@ public enum HTMLSanitizer {
         let isPartial = plainText.count < 280
             || lower.hasSuffix("...")
             || lower.hasSuffix("…")
-            || lower.contains("continue reading")
-            || lower.contains("read more")
+            || containsASCII(lower, "continue reading")
+            || containsASCII(lower, "read more")
 
         return SanitizedHTMLResult(
             plainText: plainText,
@@ -134,6 +140,45 @@ public enum HTMLSanitizer {
             isLikelyPartial: isPartial,
             images: images
         )
+    }
+
+    /// `text.contains(needle)` for an ASCII `needle` without line breaks. ASCII-only text is searched byte by byte:
+    /// there no Unicode equivalence or grapheme rule can make the answer differ from Foundation's search. Any other
+    /// text uses Foundation's `contains`, as before.
+    static func containsASCII(_ text: String, _ needle: String) -> Bool {
+        let haystack = text.utf8
+        guard haystack.allSatisfy({ $0 < 0x80 }) else { return text.contains(needle) }
+        let pattern = Array(needle.utf8)
+        guard let first = pattern.first else { return true }
+        guard haystack.count >= pattern.count else { return false }
+        return haystack.withContiguousStorageIfAvailable { buffer -> Bool in
+            let last = buffer.count - pattern.count
+            var index = 0
+            while index <= last {
+                if buffer[index] == first {
+                    var offset = 1
+                    while offset < pattern.count, buffer[index + offset] == pattern[offset] { offset += 1 }
+                    if offset == pattern.count { return true }
+                }
+                index += 1
+            }
+            return false
+        } ?? text.contains(needle)
+    }
+
+    /// Whether `[ \t]+` → " " would change `line`: it has a tab or two spaces in a row.
+    static func hasRunOfSpacesOrTab(_ line: String) -> Bool {
+        var previousWasSpace = false
+        for byte in line.utf8 {
+            if byte == 0x09 { return true }
+            if byte == 0x20 {
+                if previousWasSpace { return true }
+                previousWasSpace = true
+            } else {
+                previousWasSpace = false
+            }
+        }
+        return false
     }
 
     /// Upper bound on image references kept per document (bounds storage for image-heavy posts).
@@ -213,8 +258,7 @@ public enum HTMLSanitizer {
     }
 
     private static func buildSummary(from text: String, maxLength: Int = 220) -> String {
-        let singleLine = text
-            .replacingOccurrences(of: "\n+", with: " ", options: .regularExpression)
+        let singleLine = replacingRegex(pattern: "\n+", in: text, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard singleLine.count > maxLength else { return singleLine }
         let idx = singleLine.index(singleLine.startIndex, offsetBy: maxLength)
@@ -323,7 +367,9 @@ public enum HTMLSanitizer {
     /// `&` never starts another reference (`&amp;lt;` → `&lt;`, not `<`). Unknown references and
     /// invalid code points are left as written.
     public static func decodeHTMLEntities(_ text: String) -> String {
-        guard text.contains("&") else { return text }
+        // A byte check: text without an ampersand byte has nothing to decode. (Any text Foundation's `contains("&")`
+        // matched has one; the few extra cases it finds, such as "&" plus a combining mark, decode to themselves.)
+        guard text.utf8.contains(UInt8(ascii: "&")) else { return text }
         var output = ""
         output.reserveCapacity(text.count)
         var index = text.startIndex
