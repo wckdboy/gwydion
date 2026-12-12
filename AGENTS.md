@@ -27,7 +27,7 @@ Phase 1 (native foundation) layout. One root [`Package.swift`](Package.swift) (S
 - `Packages/GwydionDesignSystem/` — SwiftUI colour/spacing/type tokens and shared components (depends on Core for palette hex only).
 - `Packages/GwydionFeatures/` — SwiftUI screens (Today, Reader, Sources, Saved, Search, Settings) and the `@MainActor` `AppModel` composition root.
 - `Apps/Gwydion/` — Thin iOS/iPadOS app entry point and `PrivacyInfo.xcprivacy`.
-- `project.yml` — XcodeGen spec. `Gwydion.xcodeproj/` is generated and git-ignored; run `xcodegen generate`.
+- `project.yml` — XcodeGen spec. `Gwydion.xcodeproj/` is generated and git-ignored; run `xcodegen generate`. `Config/Gwydion.xcconfig` holds app-target signing defaults (release overrides go in the git-ignored `Config/Signing.local.xcconfig`).
 - `Tests/UITests/` — XCUITest smoke test of the critical path (demo → edition → read/skip → completion → sources → search).
 - `site/` — static website for `gwydion.app` (landing, privacy, support, Bluesky OAuth client metadata) with Cloudflare Workers static-assets config; deployed by the owner.
 - `docs/adr/` — Architecture decision records. `scripts/` — repository checks and `compose_icon.swift` (builds the app icon from the owner-supplied mark `assets/icon-mark.png`).
@@ -53,7 +53,8 @@ Configured in [`.agents/engineering.json`](.agents/engineering.json). Requires X
 - **Full check:** `./.agents/bin/eng verify --profile full` — fast commands + `xcodegen generate` + `eng apple test --platform ios` and `--platform ipados` (UI smoke test on simulators) + security scanners
 - **Targeted test:** `swift test --filter <SuiteOrTestName>`; one Xcode test: `xcodebuild test -project Gwydion.xcodeproj -scheme Gwydion -destination '<sim>' -only-testing:GwydionUITests/GwydionSmokeUITests`
 - **Format/lint:** `TBD` (no SwiftFormat/SwiftLint configured; adding one is a dependency decision)
-- **Build/package:** `xcodebuild build -project Gwydion.xcodeproj -scheme Gwydion -destination 'generic/platform=iOS Simulator'`; signed archives `TBD` (no team/signing configured)
+- **Build/package:** `xcodebuild build -project Gwydion.xcodeproj -scheme Gwydion -destination 'generic/platform=iOS Simulator'`
+- **Release (TestFlight):** `scripts/release.sh` (archive, export, validate) and `scripts/release.sh --upload` (owner-approved, clean `origin/main` only); see [`docs/release.md`](docs/release.md)
 - **Security:** `./.agents/bin/eng security`
 - **CI:** `.github/workflows/agent-verify.yml` on Ubuntu runs only the architecture check and security scanners. By owner decision, Apple builds and all tests run locally (`eng verify --profile full` before pushing; the pre-push hook enforces the fast profile). CI passing is not evidence that the app builds.
 
@@ -97,7 +98,8 @@ All invariants below derive from [`GWYDION.md`](GWYDION.md) §§1, 3, 6–11, 16
 
 ## Release and operations
 
-- **Release channels, target formats, signing, and approvers:** `TBD` (TestFlight release candidates and App Store submission planned in [`GWYDION.md`](GWYDION.md) §§14–15; signing credentials live in protected CI secrets only; owner/approver list `TBD`).
+- **Release channels, target formats, signing, and approvers:** TestFlight (internal group) via [`scripts/release.sh`](scripts/release.sh) and [`docs/release.md`](docs/release.md); App Store submission later ([`GWYDION.md`](GWYDION.md) §§14–15). The owner approves every upload. By owner decision (2026-12-12), builds are signed locally on the owner's Mac. The distribution key, App Store Connect API key and signing keychain password live in the macOS Keychain, never in the repo or CI.
+- **Build numbers:** `CFBundleVersion` is the UTC release time `YYYYMMDD.HHMM`, set by the release script; `MARKETING_VERSION` in `project.yml` changes only in a reviewed commit.
 - **Deployment, migration, backup, and rollback:** `TBD` (local-first client with forward-versioned transactional SQLite migrations; any optional sync requires a dedicated ADR covering conflict resolution, encryption, and retention before implementation — [`GWYDION.md`](GWYDION.md) §17).
 
 ## Change conventions
