@@ -154,7 +154,11 @@ struct ProviderRecognitionTests {
     // MARK: Fediverse, Lemmy, PeerTube
 
     @Test func mastodonHandlesAndProfiles() {
-        let page = [ResolutionStep.discoverPage(url("https://mastodon.example/@alice"))]
+        // The profile page's advertised feed first, then GoToSocial's documented `/@name/feed.rss`.
+        let page: [ResolutionStep] = [
+            .discoverPage(url("https://mastodon.example/@alice")),
+            .probe(url("https://mastodon.example/@alice/feed.rss"), platform: .gotosocial),
+        ]
         #expect(steps("@alice@mastodon.example") == page)
         #expect(steps("alice@Mastodon.Example") == page)
         #expect(platform("@alice@mastodon.example") == .mastodon)
@@ -250,8 +254,22 @@ struct SourcePlatformTests {
         ("https://news.ycombinator.com/rss", .hackerNews),
         ("https://bsky.app/profile/did:plc:abc/rss", .bluesky),
         ("https://mastodon.example/@alice.rss", .mastodon),
+        ("https://gts.example/@alice/feed.rss", .gotosocial),
+        ("https://example.wordpress.com/feed/", .wordpress),
+        ("https://example.blogspot.com/feeds/posts/default", .blogger),
+        ("https://example.ghost.io/rss/", .ghost),
+        ("https://example.bearblog.dev/feed/", .bearBlog),
+        ("https://example.micro.blog/feed.xml", .microBlog),
+        ("https://micro.blog/posts/example", .microBlog),
+        ("https://write.as/example/feed/", .writeAs),
+        ("https://gitlab.com/example/project/-/releases.atom", .gitlab),
+        ("https://rss.arxiv.org/rss/cs.AI", .arxiv),
+        ("https://pypi.org/rss/project/example/releases.xml", .pypi),
+        ("https://itch.io/feed/new.xml", .itchIO),
+        ("https://example.itch.io/game/devlog.rss", .itchIO),
         ("https://example.com/feed.xml", .web),
         ("https://example.com/@alice/feed.xml", .web),
+        ("https://example.com/feed/", .web),
     ])
     func feedURLsMapToPlatforms(feed: String, expected: SourcePlatform) {
         #expect(SourcePlatform.identify(feedURL: URL(string: feed)!, provider: .rss) == expected)
@@ -291,6 +309,9 @@ struct SourcePlatformTests {
                 }
                 if recipe.platform == .peertube {
                     #expect(plan.steps.contains { if case .probe(_, .peertube) = $0 { return true } else { return false } })
+                } else if recipe.platform == .gotosocial {
+                    // Same handle form as Mastodon; the documented GoToSocial path is probed.
+                    #expect(plan.steps.contains { if case .probe(_, .gotosocial) = $0 { return true } else { return false } })
                 } else if recipe.platform == .lemmy && example.contains("/c/") {
                     #expect(plan.steps.contains { if case .probe(_, .lemmy) = $0 { return true } else { return false } })
                 } else {
@@ -299,7 +320,10 @@ struct SourcePlatformTests {
             }
         }
         #expect(ProviderCatalog.recipes.filter(\.supportsSignIn).map(\.platform) == [.mastodon, .bluesky])
-        #expect(ProviderCatalog.excluded.map(\.id) == ["reddit", "apple-podcasts", "youtube-playlists"])
+        #expect(ProviderCatalog.excluded.map(\.id) == [
+            "reddit", "apple-podcasts", "youtube-playlists", "vimeo", "flickr", "lobsters", "stack-exchange", "wikipedia", "codeberg",
+        ])
+        #expect(ProviderCatalog.excluded.allSatisfy { !$0.reason.isEmpty })
     }
 
     @Test func platformNamesResolveInDanish() {
@@ -311,5 +335,154 @@ struct SourcePlatformTests {
         let name = "X"
         #expect(resolve("\(name) does not offer a public feed. Closed platforms cannot be added as sources.", "da")
             == "X tilbyder ikke et offentligt feed. Lukkede platforme kan ikke tilføjes som kilder.")
+    }
+}
+
+// Issue #30: more providers with documented feeds (ADR-0004, round 2). Synthetic names only.
+@Suite("Provider recognition, round 2")
+struct ProviderRecognitionRound2Tests {
+    @Test func hostedBlogsAreOneLabelBeforeTheDomain() {
+        #expect(ProviderRecognizer.isBlogHost("example.wordpress.com", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("example.files.wordpress.com", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("wordpress.com", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("evilwordpress.com", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("example.wordpress.com.evil.example", of: "wordpress.com"))
+        #expect(!ProviderRecognizer.isBlogHost("a.b.blogspot.com", of: "blogspot.com"))
+        // A WordPress.com media link is not a blog, so no `/feed/` is invented for it.
+        if case let .plan(plan) = ProviderRecognizer.recognize("https://example.files.wordpress.com/2020/01/a.jpg") {
+            #expect(plan.platform != .wordpress)
+        }
+    }
+
+    @Test func wordpressComDocumentedFeeds() {
+        let site = [ResolutionStep.feed(url("https://example.wordpress.com/feed/"), format: .rss)]
+        #expect(steps("example.wordpress.com") == site)
+        #expect(steps("https://example.wordpress.com/2026/12/01/a-post/?utm_source=x") == site)
+        #expect(steps("https://example.wordpress.com/category/news/") == [.feed(url("https://example.wordpress.com/category/news/feed/"), format: .rss)])
+        #expect(steps("https://example.wordpress.com/tag/swift") == [.feed(url("https://example.wordpress.com/tag/swift/feed/"), format: .rss)])
+        #expect(steps("https://example.wordpress.com/author/alice/") == [.feed(url("https://example.wordpress.com/author/alice/feed/"), format: .rss)])
+        #expect(steps("https://example.wordpress.com/feed/") == [.fetchOrDiscover(url("https://example.wordpress.com/feed/"))])
+        #expect(steps("https://example.wordpress.com/category/news/feed/") == [.fetchOrDiscover(url("https://example.wordpress.com/category/news/feed/"))])
+        #expect(platform("example.wordpress.com") == .wordpress)
+        // WordPress.com's own service hosts and self-hosted sites use generic discovery.
+        #expect(steps("https://en.wordpress.com/support/") == [.fetchOrDiscover(url("https://en.wordpress.com/support/"))])
+        #expect(platform("https://wordpress.com/") == .web)
+        #expect(platform("https://blog.example/feed/") == .web)
+    }
+
+    @Test func bloggerDocumentedFeeds() {
+        let posts = [ResolutionStep.feed(url("https://example.blogspot.com/feeds/posts/default"), format: .atom)]
+        #expect(steps("example.blogspot.com") == posts)
+        #expect(steps("https://example.blogspot.com/2026/12/a-post.html") == posts)
+        #expect(steps("https://example.blogspot.com/search/label/news") == [.feed(url("https://example.blogspot.com/feeds/posts/default/-/news"), format: .atom)])
+        #expect(steps("https://example.blogspot.com/search/label/Good%20News") == [.feed(url("https://example.blogspot.com/feeds/posts/default/-/Good%20News"), format: .atom)])
+        #expect(steps("https://example.blogspot.com/feeds/posts/default?alt=rss") == [.fetchOrDiscover(url("https://example.blogspot.com/feeds/posts/default?alt=rss"))])
+        #expect(platform("example.blogspot.com") == .blogger)
+    }
+
+    @Test func ghostDocumentedFeeds() {
+        #expect(steps("example.ghost.io") == [.feed(url("https://example.ghost.io/rss/"), format: .rss)])
+        #expect(steps("https://example.ghost.io/a-post/") == [.feed(url("https://example.ghost.io/rss/"), format: .rss)])
+        #expect(steps("https://example.ghost.io/tag/news/") == [.feed(url("https://example.ghost.io/tag/news/rss/"), format: .rss)])
+        #expect(steps("https://example.ghost.io/author/alice/") == [.feed(url("https://example.ghost.io/author/alice/rss/"), format: .rss)])
+        #expect(steps("https://example.ghost.io/rss/") == [.fetchOrDiscover(url("https://example.ghost.io/rss/"))])
+        #expect(platform("https://ghost.io/") == .web)
+    }
+
+    @Test func bearBlogDocumentedFeeds() {
+        #expect(steps("example.bearblog.dev") == [.feed(url("https://example.bearblog.dev/feed/"), format: .atom)])
+        #expect(steps("https://example.bearblog.dev/a-post/") == [.feed(url("https://example.bearblog.dev/feed/"), format: .atom)])
+        #expect(steps("https://example.bearblog.dev/blog/?q=writing") == [.feed(url("https://example.bearblog.dev/feed/?q=writing"), format: .atom)])
+        #expect(steps("https://example.bearblog.dev/feed/?type=rss") == [.fetchOrDiscover(url("https://example.bearblog.dev/feed/?type=rss"))])
+        #expect(platform("https://bearblog.dev/") == .web)
+    }
+
+    @Test func microBlogDocumentedFeeds() {
+        #expect(steps("example.micro.blog") == [.feed(url("https://example.micro.blog/feed.xml"), format: .rss)])
+        #expect(steps("https://example.micro.blog/categories/photos/") == [.feed(url("https://example.micro.blog/categories/photos/feed.xml"), format: .rss)])
+        #expect(steps("https://example.micro.blog/feed.json") == [.fetchOrDiscover(url("https://example.micro.blog/feed.json"))])
+        // A blog's address need not match the username: the profile page's advertised feed is used.
+        #expect(steps("https://micro.blog/example") == [.discoverPage(url("https://micro.blog/example"))])
+        #expect(isUnsupported("https://micro.blog/discover", name: "Micro.blog"))
+        #expect(isUnsupported("https://micro.blog/", name: "Micro.blog"))
+        #expect(platform("https://help.micro.blog/t/feeds/94") == .web)
+    }
+
+    @Test func writeAsDocumentedFeeds() {
+        #expect(steps("write.as/example") == [.feed(url("https://write.as/example/feed/"), format: .rss)])
+        #expect(steps("https://write.as/example/a-post") == [.feed(url("https://write.as/example/feed/"), format: .rss)])
+        #expect(steps("https://write.as/example/tag:notes") == [.feed(url("https://write.as/example/tag:notes/feed/"), format: .rss)])
+        #expect(steps("https://write.as/example/feed/") == [.fetchOrDiscover(url("https://write.as/example/feed/"))])
+        #expect(isUnsupported("https://write.as/pricing", name: "Write.as"))
+        #expect(isUnsupported("https://write.as/", name: "Write.as"))
+    }
+
+    @Test func gitlabProjectsUsersAndGroups() {
+        let releases = [ResolutionStep.discoverPage(url("https://gitlab.com/example/project/-/releases"))]
+        #expect(steps("gitlab.com/example/project") == releases)
+        #expect(steps("https://gitlab.com/example/project.git") == releases)
+        #expect(steps("https://gitlab.com/example/project/-/issues/1") == releases)
+        #expect(steps("https://gitlab.com/example/subgroup/project/-/tags") == [.discoverPage(url("https://gitlab.com/example/subgroup/project/-/releases"))])
+        #expect(steps("https://gitlab.com/example") == [.discoverPage(url("https://gitlab.com/example"))])
+        #expect(steps("https://gitlab.com/example/project/-/releases.atom") == [.fetchOrDiscover(url("https://gitlab.com/example/project/-/releases.atom"))])
+        #expect(isUnsupported("https://gitlab.com/explore", name: "GitLab"))
+        #expect(isUnsupported("https://gitlab.com/", name: "GitLab"))
+        #expect(platform("gitlab.com/example/project") == .gitlab)
+    }
+
+    @Test func arxivCategoryFeeds() {
+        #expect(steps("arxiv.org/list/cs.AI/new") == [.feed(url("https://rss.arxiv.org/rss/cs.AI"), format: .rss)])
+        #expect(steps("https://arxiv.org/list/math.QA/recent") == [.feed(url("https://rss.arxiv.org/rss/math.QA"), format: .rss)])
+        #expect(steps("https://arxiv.org/archive/q-bio") == [.feed(url("https://rss.arxiv.org/rss/q-bio"), format: .rss)])
+        #expect(steps("https://arxiv.org/list/cs.AI+q-bio.NC/new") == [.feed(url("https://rss.arxiv.org/rss/cs.AI+q-bio.NC"), format: .rss)])
+        #expect(steps("rss.arxiv.org/atom/cs") == [.fetchOrDiscover(url("https://rss.arxiv.org/atom/cs"))])
+        #expect(isUnsupported("https://arxiv.org/abs/2601.00001", name: "arXiv"))
+        #expect(isUnsupported("https://arxiv.org/list/cs.AI;drop/new", name: "arXiv"))
+        #expect(isUnsupported("https://rss.arxiv.org/", name: "arXiv"))
+    }
+
+    @Test func pypiProjectReleasesFeed() {
+        let feed = [ResolutionStep.feed(url("https://pypi.org/rss/project/example-package/releases.xml"), format: .rss)]
+        #expect(steps("pypi.org/project/example-package") == feed)
+        #expect(steps("https://pypi.org/project/example-package/1.2.0/") == feed)
+        #expect(steps("https://pypi.org/rss/updates.xml") == [.fetchOrDiscover(url("https://pypi.org/rss/updates.xml"))])
+        #expect(isUnsupported("https://pypi.org/", name: "PyPI"))
+        #expect(isUnsupported("https://pypi.org/project/-bad-/", name: "PyPI"))
+    }
+
+    @Test func itchBrowsePagesAndHomeFeeds() {
+        #expect(steps("itch.io") == [.feed(url("https://itch.io/feed/new.xml"), format: .rss)])
+        #expect(steps("https://itch.io/games/new-and-popular") == [.feed(url("https://itch.io/games/new-and-popular.xml"), format: .rss)])
+        #expect(steps("https://itch.io/games/price-free/tag-pixel-art") == [.feed(url("https://itch.io/games/price-free/tag-pixel-art.xml"), format: .rss)])
+        #expect(steps("https://itch.io/feed/featured.xml") == [.fetchOrDiscover(url("https://itch.io/feed/featured.xml"))])
+        #expect(isUnsupported("https://itch.io/jams", name: "itch.io"))
+        // Creator pages document no feed: generic discovery.
+        #expect(steps("https://example.itch.io/a-game") == [.fetchOrDiscover(url("https://example.itch.io/a-game"))])
+    }
+
+    @Test func gotosocialDocumentedProfileFeed() {
+        #expect(steps("https://gts.example/@alice/feed.rss") == [.fetchOrDiscover(url("https://gts.example/@alice/feed.rss"))])
+        #expect(platform("https://gts.example/@alice/feed.rss") == .gotosocial)
+    }
+
+    @Test(arguments: [
+        ("https://vimeo.com/example", "Vimeo"), ("https://www.flickr.com/photos/example/", "Flickr"), ("flic.kr/p/abc", "Flickr"),
+        ("https://lobste.rs/t/programming.rss", "Lobsters"), ("https://stackoverflow.com/questions/tagged/swift", "Stack Exchange"),
+        ("https://unix.stackexchange.com/feeds", "Stack Exchange"), ("https://en.wikipedia.org/wiki/Main_Page", "Wikipedia"),
+        ("https://codeberg.org/example/project", "Codeberg"),
+    ])
+    func excludedPlatformsAreUnsupportedWithAReason(input: String, name: String) {
+        #expect(isUnsupported(input, name: name))
+    }
+
+    @Test func exclusionReasonsResolveInDanish() {
+        func resolve(_ value: String.LocalizationValue, _ language: String) -> String {
+            String(localized: LocalizedStringResource(value, locale: Locale(identifier: language), bundle: .atURL(Bundle.module.bundleURL)))
+        }
+        let name = "Flickr"
+        #expect(resolve("\(name) asks automated clients not to fetch its feeds (robots.txt), so Gwydion does not add them.", "da")
+            == "Flickr beder automatiske klienter om ikke at hente sine feeds (robots.txt), så Gwydion tilføjer dem ikke.")
+        #expect(resolve("Vimeo has discontinued its RSS feeds.", "da") == "Vimeo er holdt op med at tilbyde RSS-feeds.")
+        #expect(ProviderCatalog.robotsReason("Flickr").contains("Flickr"))
     }
 }

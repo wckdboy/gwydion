@@ -133,6 +133,16 @@ struct ProviderResolutionTests {
         await #expect(throws: GwydionError.offline) { try await FeedResolver(http: http).resolve("example.com") }
         let limited = router(["example.com/": (429, "")])
         await #expect(throws: GwydionError.rateLimited(retryAfter: nil)) { try await FeedResolver(http: limited).resolve("example.com/") }
+
+    }
+
+    @Test func aLaterProbeMissDoesNotHideAnEarlierRateLimit() async throws {
+        // The profile page is rate limited; the GoToSocial fallback probe then 404s. The user must hear "rate limited".
+        let http = router(["social.example/@example": (429, "")])
+        await #expect(throws: GwydionError.rateLimited(retryAfter: nil)) {
+            try await FeedResolver(http: http).resolve("@example@social.example")
+        }
+        #expect(http.requests.count == 2)
     }
 }
 
@@ -332,5 +342,89 @@ struct ProviderResolutionIntegrationTests {
         ProviderStubURLProtocol.log.withLock { $0 = [] }
         await #expect(throws: GwydionError.self) { try await resolver().resolve("https://trap.example/c/swift") }
         #expect(ProviderStubURLProtocol.log.withLock { $0.isEmpty })
+    }
+}
+
+// Issue #30: resolution of the round-2 providers with stubbed HTTP (ADR-0004). Nothing touches the network.
+@Suite("Provider resolution, round 2")
+struct ProviderResolutionRound2Tests {
+    @Test(arguments: [
+        ("example.wordpress.com", "https://example.wordpress.com/feed/", SourceProvider.rss, SourcePlatform.wordpress),
+        ("example.blogspot.com/search/label/news", "https://example.blogspot.com/feeds/posts/default/-/news", .atom, .blogger),
+        ("example.ghost.io/tag/news/", "https://example.ghost.io/tag/news/rss/", .rss, .ghost),
+        ("example.bearblog.dev", "https://example.bearblog.dev/feed/", .atom, .bearBlog),
+        ("example.micro.blog", "https://example.micro.blog/feed.xml", .rss, .microBlog),
+        ("write.as/example", "https://write.as/example/feed/", .rss, .writeAs),
+        ("arxiv.org/list/cs.AI/new", "https://rss.arxiv.org/rss/cs.AI", .rss, .arxiv),
+        ("pypi.org/project/example", "https://pypi.org/rss/project/example/releases.xml", .rss, .pypi),
+        ("itch.io/games/new-and-popular", "https://itch.io/games/new-and-popular.xml", .rss, .itchIO),
+    ])
+    func documentedFeedsNeedNoFetch(input: String, feed: String, format: SourceProvider, expected: SourcePlatform) async throws {
+        let http = router([:])
+        let feeds = try await FeedResolver(http: http).resolve(input)
+        #expect(feeds == [DiscoveredFeed(url: URL(string: feed)!, title: nil, provider: format)])
+        #expect(feeds.first?.platform == expected)
+        #expect(http.requests.isEmpty)
+    }
+
+    @Test func gitlabProjectFeedsComeFromTheReleasesPage() async throws {
+        let http = router([
+            "gitlab.com/example/project/-/releases": (200, page(#"<link rel="alternate" type="application/atom+xml" title="project releases" href="/example/project/-/releases.atom" />"#)),
+        ])
+        let feeds = try await FeedResolver(http: http).resolve("https://gitlab.com/example/project")
+        #expect(feeds == [DiscoveredFeed(url: URL(string: "https://gitlab.com/example/project/-/releases.atom")!, title: "project releases", provider: .atom)])
+        #expect(feeds.first?.platform == .gitlab)
+        #expect(http.requests.count == 1)
+    }
+
+    @Test func gitlabGroupActivityComesFromItsPage() async throws {
+        let http = router([
+            "gitlab.com/example": (200, page(#"<link rel="alternate" type="application/atom+xml" title="Example activity" href="https://gitlab.com/example.atom" />"#)),
+        ])
+        let feeds = try await FeedResolver(http: http).resolve("gitlab.com/example")
+        #expect(feeds.map(\.url) == [URL(string: "https://gitlab.com/example.atom")!])
+        #expect(feeds.first?.platform == .gitlab)
+    }
+
+    @Test func microBlogProfileUsesTheAdvertisedFeed() async throws {
+        let http = router([
+            "micro.blog/example": (200, page(#"<link rel="alternate" type="application/json" title="JSON Feed" href="https://micro.blog/posts/example" />"#)),
+        ])
+        let feeds = try await FeedResolver(http: http).resolve("https://micro.blog/example")
+        #expect(feeds.map(\.url) == [URL(string: "https://micro.blog/posts/example")!])
+        #expect(feeds.first?.platform == .microBlog)
+    }
+
+    @Test func gotosocialFeedIsProbedWhenTheProfilePageAdvertisesNone() async throws {
+        let http = router([
+            "gts.example/@alice": (200, page("")),
+            "gts.example/@alice/feed.rss": (200, rssFeed),
+        ])
+        let feeds = try await FeedResolver(http: http).resolve("@alice@gts.example")
+        #expect(feeds.map(\.url) == [URL(string: "https://gts.example/@alice/feed.rss")!])
+        #expect(feeds.first?.platform == .gotosocial)
+        #expect(http.requests.map(\.url.path) == ["/@alice", "/@alice/feed.rss"])
+    }
+
+    @Test func mastodonProfileDoesNotProbeOnceThePageAdvertisesAFeed() async throws {
+        let http = router([
+            "mastodon.example/@alice": (200, page(#"<link rel="alternate" type="application/rss+xml" href="https://mastodon.example/@alice.rss">"#)),
+        ])
+        let feeds = try await FeedResolver(http: http).resolve("@alice@mastodon.example")
+        #expect(feeds.map(\.url) == [URL(string: "https://mastodon.example/@alice.rss")!])
+        #expect(http.requests.count == 1)
+    }
+
+    @Test func excludedPlatformsThrowWithoutFetching() async throws {
+        let http = router([:])
+        let resolver = FeedResolver(http: http)
+        await #expect(throws: GwydionError.unsupported(ProviderCatalog.robotsReason("Flickr"))) {
+            try await resolver.resolve("https://www.flickr.com/photos/example/")
+        }
+        await #expect(throws: GwydionError.unsupported(String(localized: "Vimeo has discontinued its RSS feeds.", bundle: .module))) {
+            try await resolver.resolve("vimeo.com/example")
+        }
+        await #expect(throws: GwydionError.self) { try await resolver.resolve("https://lobste.rs/rss") }
+        #expect(http.requests.isEmpty)
     }
 }

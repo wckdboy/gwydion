@@ -97,6 +97,17 @@ extension SourcePlatform {
         case .hackerNews: "y.square"
         case .bluesky: "cloud"
         case .mastodon: "bubble.left.and.bubble.right"
+        case .gotosocial: "bubble.left.and.text.bubble.right"
+        case .wordpress: "w.circle"
+        case .blogger: "b.square"
+        case .ghost: "doc.richtext"
+        case .bearBlog: "pawprint"
+        case .microBlog: "text.bubble"
+        case .writeAs: "pencil.line"
+        case .gitlab: "arrow.triangle.branch"
+        case .arxiv: "graduationcap"
+        case .pypi: "shippingbox"
+        case .itchIO: "gamecontroller"
         case .reddit: "bubble.left"
         }
     }

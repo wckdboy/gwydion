@@ -160,10 +160,11 @@ struct AddSourceView: View {
             ?? String(localized: "Website or feed address", bundle: .module)
     }
 
-    /// Mastodon and Bluesky also offer a home-timeline sign-in.
+    /// Mastodon (and GoToSocial, which documents the Mastodon client API) and Bluesky also offer a
+    /// home-timeline sign-in.
     private var signInProvider: ConnectAccountView.Provider? {
         switch hintPlatform {
-        case .mastodon: .mastodon
+        case .mastodon, .gotosocial: .mastodon
         case .bluesky: .bluesky
         default: nil
         }
@@ -188,8 +189,12 @@ struct AddSourceView: View {
             if model.providerAvailability.isAvailable(plan.platform) {
                 let probed = Self.probedPlatforms(plan)
                 Label {
-                    if plan.platform != .web {
+                    if plan.platform != .web, probed.isEmpty {
                         Text("Recognised: \(plan.platform.displayName)", bundle: .module)
+                    } else if plan.platform != .web {
+                        // A fediverse handle may be Mastodon or GoToSocial; the server tells which.
+                        let names = ([plan.platform] + probed.filter { $0 != plan.platform }).map(\.displayName)
+                        Text("Recognised: \(names.formatted(.list(type: .or)))", bundle: .module)
                     } else if !probed.isEmpty {
                         // `/c/name` is a Lemmy community or a PeerTube channel; the server tells which.
                         Text("Recognised: \(probed.map(\.displayName).formatted(.list(type: .or)))", bundle: .module)

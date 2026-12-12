@@ -47,7 +47,8 @@ Daily use: open Today, see last refresh and source health, begin edition, read o
 | Hacker News | Official public API | Optional | Phase 2 |
 | YouTube | Channel RSS where available | Official player or external link | Phase 2 |
 | Miniflux / FreshRSS | Authenticated sync adapters | Optional | Phase 2 |
-| arXiv / PubMed / podcasts | Public feeds or APIs | Optional | Later |
+| Documented-feed catalog: Medium, Substack, Tumblr, WordPress.com, Blogger, Ghost(Pro), Write.as, Micro.blog, Bear Blog, Lemmy, PeerTube, GoToSocial, GitLab, arXiv, PyPI, itch.io | Public RSS/Atom feeds each platform documents (ADR-0004) | Article reader | Phase 2 |
+| PubMed / podcasts | Public feeds or APIs | Optional | Later |
 
 Capabilities are declared per connector: read timeline, read public item, media, search, pagination, auth, deletion reconciliation, write, embed. No unsupported button may be shown. MVP is read-only except local actions. Native social likes, follows, posting and DMs are explicitly out of scope initially.
 
