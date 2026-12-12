@@ -19,9 +19,9 @@ Repository charter for Gwydion. Universal engineering rules live in [`.agents/ST
 Phase 1 (native foundation) layout. One root [`Package.swift`](Package.swift) (SwiftPM, Swift 6 language mode) defines every package target; module boundaries and dependency direction are in [ADR-0001](docs/adr/0001-phase1-module-architecture-and-storage.md) and enforced by [`scripts/check_architecture.py`](scripts/check_architecture.py).
 
 - `GWYDION.md` — Product and engineering specification (`v0.2`).
-- `Packages/GwydionCore/` — Domain models, repository/connector protocols, typed errors, URL safety (SSRF host checks), HTML sanitizer, content hashing, palette contrast math. Foundation only.
+- `Packages/GwydionCore/` — Domain models, repository/connector protocols, typed errors, URL safety (SSRF host checks), HTML sanitizer, image reference / tracking-pixel policy, content hashing, palette contrast math. Foundation only.
 - `Packages/GwydionStorage/` — Actor-isolated SQLite3 + FTS5, forward-versioned transactional migrations, repositories, bookmark JSON/Markdown export.
-- `Packages/GwydionNetworking/` — SSRF-safe `URLSession` client (redirect revalidation, body-size cap, status → `GwydionError`, `Retry-After`).
+- `Packages/GwydionNetworking/` — SSRF-safe `URLSession` client (redirect revalidation, body-size cap, status → `GwydionError`, `Retry-After`, Low Data Mode flags) and the `ImagePipeline` actor (ImageIO downsampling, memory + on-disk LRU caches, purge; [ADR-0003](docs/adr/0003-privacy-safe-image-pipeline.md)).
 - `Packages/GwydionConnectors/` — RSS 2.0 / Atom 1.0 / JSON Feed parser (XXE-safe), feed discovery, OPML 2.0, `OpenFeedConnector`, `FeedRefreshCoordinator` actor, synthetic demo fixtures, Mastodon and Bluesky (AT Protocol OAuth, DPoP) connectors and the `AccountService` actor ([ADR-0002](docs/adr/0002-accounts-oauth-and-open-social-connectors.md)).
 - `Packages/GwydionEditions/` — Deterministic finite-edition builder, keyword filter rules, `EditionEngine` actor.
 - `Packages/GwydionDesignSystem/` — SwiftUI colour/spacing/type tokens and shared components (depends on Core for palette hex only).
@@ -73,7 +73,7 @@ All invariants below derive from [`GWYDION.md`](GWYDION.md) §§1, 3, 6–11, 16
 
 ## Public compatibility
 
-- **Supported API/ABI/schema window:** `TBD` (pre-v1). SQLite schema is at migration v1 and has not shipped; `gwydion-bookmarks/v1` JSON export and OPML export exist but carry no compatibility promise until v1.
+- **Supported API/ABI/schema window:** `TBD` (pre-v1). SQLite schema is at migration v4 and has not shipped; `gwydion-bookmarks/v1` JSON export and OPML export exist but carry no compatibility promise until v1.
 - **Bundle identifier:** `app.gwydion.Gwydion` (confirmed; reverse of the owner's `gwydion.app` domain). Changing it after any TestFlight build is a breaking change.
 - Once released, SQLite migrations must be tested from every supported prior release, and `FeedConnector` contracts plus OPML/JSON/Markdown export schemas are treated as versioned public contracts ([`GWYDION.md`](GWYDION.md) §§4, 7, 8).
 - Use the `contract-guardian` skill for breaking changes.

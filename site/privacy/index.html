@@ -43,10 +43,10 @@
       <div class="wrap prose">
         <p class="eyebrow">Gwydion</p>
         <h1>Privacy policy</h1>
-        <p class="muted">Effective 11 December 2026</p>
+        <p class="muted">Effective 12 December 2026</p>
 
         <div class="callout">
-          <p><strong>In short:</strong> the Gwydion app keeps your data on your device. There is no account, no Gwydion server, and no analytics, tracking, advertising or crash-reporting software. The app connects only to the feed and website addresses you add and, if you choose to sign in, to your own Mastodon or Bluesky server. This website sets no cookies and runs no analytics.</p>
+          <p><strong>In short:</strong> the Gwydion app keeps your data on your device. There is no account, no Gwydion server, and no analytics, tracking, advertising or crash-reporting software. The app connects only to the feed and website addresses you add, to the servers that host the images it shows (you can turn images off), and, if you choose to sign in, to your own Mastodon or Bluesky server. This website sets no cookies and runs no analytics.</p>
         </div>
 
         <p>Gwydion is an independent open-source project. This policy covers the Gwydion app for iPhone and iPad, which is in development and not yet available on the App Store, and the website at gwydion.app. Because the app’s source code is public, you can check every statement here against what the app actually does.</p>
@@ -71,6 +71,7 @@
         <p>Everything Gwydion stores is kept on your device, inside the app’s own private storage area (its app container), which other apps cannot read. Nothing is sent to us, because there is no Gwydion server to send it to.</p>
         <ul>
           <li><strong>Your library:</strong> the sources you add, the items fetched from them (titles, authors, dates, links and article text), your editions and what you have read, skipped or saved, your saved items and notes, and the full-text search index. These are kept in a local SQLite database.</li>
+          <li><strong>Image cache:</strong> smaller copies of images Gwydion has shown, kept in the app’s cache folder so they are not downloaded again. The cache is limited to 500 MB; the least recently shown images are removed first, and iOS may also clear it when space is low. It is not included in backups.</li>
           <li><strong>Your settings:</strong> reading preferences and muted keywords are kept in the app’s local preferences storage (UserDefaults) on your device.</li>
           <li><strong>Sign-in tokens</strong> (only if you connect a Mastodon or Bluesky account): kept in the iOS Keychain on this device only. They are marked so they are not included in backups, not moved to a new device and not synced to iCloud. They are never written to the database, logs or exports.</li>
         </ul>
@@ -85,7 +86,13 @@
           <li>the address being requested, and the time of the request.</li>
         </ul>
         <p>Those sites may keep logs of these requests under their own privacy policies. Gwydion does not control them. Gwydion does not send them your other sources, your reading history or any identifier of its own.</p>
-        <p><strong>Remote images are not loaded.</strong> Images and other media embedded in articles are not fetched by the reader, which also blocks tracking pixels. When this happens the reader tells you.</p>
+        <p><strong>Images.</strong> When Gwydion shows an image (a thumbnail in a list, or a picture in an article or post), it downloads that image from the server that hosts it. That is often not the site you subscribed to: it can be a content delivery network, an image service or another person’s Mastodon server. Like any web request, this lets the image’s host see your IP address, the time, the image address and the <code>Gwydion/0.1</code> User-Agent, and it can tell that the item was displayed. Gwydion sends no cookies, no referrer and no identifier of its own with these requests.</p>
+        <ul>
+          <li><strong>You can turn this off.</strong> With the “Load images” setting off, Gwydion downloads no images at all. Images already in the on-device cache may still be shown, without contacting anyone.</li>
+          <li><strong>Low Data Mode is respected.</strong> When Low Data Mode is on for your connection, Gwydion does not download images over it.</li>
+          <li><strong>Tracking pixels are skipped.</strong> Gwydion never loads images that are not on a secure (<code>https</code>) address, images declared as 3 pixels or smaller, or images from well-known tracking and statistics services. No list of trackers is complete, so some may still get through.</li>
+          <li>Other embedded media, such as audio and video, are not downloaded by the app.</li>
+        </ul>
         <p><strong>Opening the original.</strong> If you choose to open an article’s original page, it opens in your browser, where that website’s own privacy practices, cookies and trackers apply.</p>
         <p><strong>Demo mode</strong> uses made-up sample content stored in the app and makes no network requests.</p>
 
@@ -95,7 +102,7 @@
           <li><strong>You sign in on the provider’s own page,</strong> shown in a private browser session that does not share cookies with Safari. Gwydion never sees your password.</li>
           <li><strong>Gwydion asks for read access only:</strong> on Mastodon, permission to read your home timeline and your basic profile (<code>read:statuses read:accounts</code>); on Bluesky, permission to read your following timeline (<code>atproto</code> plus <code>app.bsky.feed.getTimeline</code>). It cannot post, like, follow or read your direct messages.</li>
           <li><strong>Who is contacted.</strong> Mastodon: the server you name. Gwydion registers itself there as an app called “Gwydion”, which is how Mastodon sign-in works. Bluesky: your handle’s domain or Bluesky’s public directory to look up your account (<code>plc.directory</code>, and <code>public.api.bsky.app</code> when a handle can only be checked through DNS), then your account’s own server and its sign-in server. Your timeline is read through your account’s server, which forwards the request to Bluesky.</li>
-          <li><strong>What is stored.</strong> Your handle, display name and the server address, plus the posts in your timeline (author, text, time, link, content warnings and image descriptions), are stored in the on-device database like feed items. Images are not downloaded. Mastodon direct messages are skipped, and posts your server has told to hide are not stored.</li>
+          <li><strong>What is stored.</strong> Your handle, display name and the server address, plus the posts in your timeline (author, text, time, link, content warnings and image descriptions), are stored in the on-device database like feed items. Images in posts are downloaded only when shown, as described under “Images” above, from your server or Bluesky’s image servers. Mastodon direct messages are skipped, and posts your server has told to hide are not stored.</li>
           <li><strong>Bluesky’s app description.</strong> Bluesky servers identify Gwydion by fetching <code>https://gwydion.app/oauth/client-metadata.json</code>, a public file describing the app. Those requests come from Bluesky’s servers, not from your device.</li>
         </ul>
 
@@ -115,10 +122,10 @@
 
         <h2 id="deleting">5. Deleting your data</h2>
         <ul>
-          <li><strong>Removing a source</strong> deletes it together with its cached items, their reading state, their place in editions and their search index entries.</li>
+          <li><strong>Removing a source</strong> deletes it together with its cached items, their reading state, their place in editions, their search index entries and their cached images.</li>
           <li><strong>Removing a saved item</strong> deletes the bookmark and its note.</li>
-          <li><strong>Removing a Mastodon or Bluesky account</strong> asks the server to revoke Gwydion’s access where it supports that, deletes the sign-in token from the Keychain, and deletes the account’s cached posts, their reading state, their place in editions and their search entries. Saved items you created from those posts are kept until you remove them.</li>
-          <li><strong>Deleting the app</strong> deletes everything Gwydion has stored on the device, including its database and settings. Copies inside backups you made earlier, or exports you saved elsewhere, are not affected.</li>
+          <li><strong>Removing a Mastodon or Bluesky account</strong> asks the server to revoke Gwydion’s access where it supports that, deletes the sign-in token from the Keychain, and deletes the account’s cached posts, their reading state, their place in editions, their search entries and their cached images. Saved items you created from those posts are kept until you remove them.</li>
+          <li><strong>Deleting the app</strong> deletes everything Gwydion has stored on the device, including its database, image cache and settings. Copies inside backups you made earlier, or exports you saved elsewhere, are not affected.</li>
         </ul>
 
         <h2 id="future">6. Future features</h2>
@@ -135,6 +142,7 @@
         <p>If this policy changes, the new version will be published on this page with a new effective date, and a short entry will be added to the changelog below. Changes that affect what data is used will be made before the feature that needs them ships.</p>
         <h3>Changelog</h3>
         <ul>
+          <li><strong>12 December 2026:</strong> added images: what is contacted when an image is shown, the on-device image cache, the “Load images” setting, Low Data Mode and tracking-pixel blocking.</li>
           <li><strong>11 December 2026:</strong> added optional Mastodon and Bluesky sign-in (what is requested, contacted, stored and deleted).</li>
           <li><strong>11 December 2026:</strong> first version.</li>
         </ul>
