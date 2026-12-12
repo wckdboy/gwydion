@@ -21,14 +21,17 @@ struct ReaderView: View {
     @State private var currentID: String?
 
     private var activeID: String { currentID ?? itemID }
-    private var isPaging: Bool { pageIDs.count > 1 && pageIDs.contains(itemID) }
+    /// Paging only while the shown item is still in the list; if a refresh drops it, the reader falls back to
+    /// that single item, so the toolbar always acts on what is on screen.
+    private var isPaging: Bool { pageIDs.count > 1 && pageIDs.contains(activeID) }
 
     var body: some View {
         Group {
             if isPaging {
                 pager
             } else {
-                ReaderPage(model: model, itemID: itemID)
+                // A new identity per item, so one article's revealed warning or image never carries over.
+                ReaderPage(model: model, itemID: activeID).id(activeID)
             }
         }
         .gwydionBackdrop()
@@ -125,11 +128,19 @@ struct ReaderView: View {
             onHandled()
             return
         }
-        guard let index = pageIDs.firstIndex(of: handledID) else { return }
-        let next = pageIDs[(index + 1)...].first { id in
-            model.edition?.entries.first(where: { $0.itemID == id })?.completionState ?? .unread == .unread
-        }
+        // Only move on when the change actually landed (errors surface as an alert and keep the page).
+        guard state(of: handledID) != .unread, let index = pageIDs.firstIndex(of: handledID) else { return }
+        let next = pageIDs[(index + 1)...].first { state(of: $0) == .unread }
         if let next { show(next) }
+    }
+
+    /// Edition state for edition items; outside the edition (All, search), the item's own read/skip state.
+    private func state(of id: String) -> EditionEntryState {
+        if let entry = model.edition?.entries.first(where: { $0.itemID == id }) { return entry.completionState }
+        let state = model.itemStates[id]
+        if state?.readAt != nil { return .read }
+        if state?.skippedAt != nil { return .skipped }
+        return .unread
     }
 
     private var entry: EditionEntry? {
@@ -248,8 +259,16 @@ private struct ReaderPage: View {
     /// A full-width article image at its own aspect ratio (tall images capped), with alt text for VoiceOver.
     private func readerImage(_ attachment: Attachment) -> some View {
         let ratio = CGFloat(max(attachment.aspectRatio ?? 16.0 / 9.0, 0.75))
-        return RemoteImage(attachment: attachment, maxPointSize: GwydionSpacing.readableWidth, usesPreview: false)
-            .aspectRatio(ratio, contentMode: .fit)
+        // Full image, never cropped: it reserves the declared ratio while loading, then takes its own.
+        return RemoteImage(
+            attachment: attachment,
+            maxPointSize: GwydionSpacing.readableWidth,
+            contentMode: .fit,
+            usesPreview: false,
+            offersOneOffLoad: true,
+            placeholderRatio: ratio,
+            adoptsImageRatio: true
+        )
             .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }

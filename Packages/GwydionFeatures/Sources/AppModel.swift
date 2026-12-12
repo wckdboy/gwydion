@@ -486,12 +486,13 @@ public final class AppModel {
         do {
             // Read the cached image URLs before the rows go (charter: removal cascades to caches). URLs that
             // another source still uses are left out by the store.
+            // Best effort: a failed lookup must never block removing the source itself.
             let mediaURLs: [URL]
             if let accountID = source.accountID {
-                mediaURLs = try await store.cachedMediaURLs(forAccountID: accountID)
+                mediaURLs = (try? await store.cachedMediaURLs(forAccountID: accountID)) ?? []
                 try await accountService.removeAccount(id: accountID)
             } else {
-                mediaURLs = try await store.cachedMediaURLs(forSourceID: source.id)
+                mediaURLs = (try? await store.cachedMediaURLs(forSourceID: source.id)) ?? []
                 try await store.removeSource(id: source.id)
             }
             await images.purge(urls: mediaURLs)

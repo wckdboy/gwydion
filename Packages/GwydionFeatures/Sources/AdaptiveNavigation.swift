@@ -19,8 +19,9 @@ struct SelectableLink<Value: Hashable, Label: View>: View {
                 if isSplit {
                     label.tag(value).environment(\.gwydionCardSelected, isSelected)
                 } else {
-                    // A hidden link keeps tap-to-open without the row chevron beside the card.
-                    label.background { NavigationLink(value: value) { EmptyView() }.opacity(0) }
+                    // A real link (VoiceOver keeps its link trait) without the row chevron beside the card.
+                    NavigationLink(value: value) { label }
+                        .navigationLinkIndicatorVisibility(.hidden)
                 }
             }
             .listRowBackground(Color.clear)
