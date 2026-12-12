@@ -23,36 +23,40 @@ struct ConnectAccountView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField(text: $input) { Text(fieldLabel) }
-                        .textContentType(.URL)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .onSubmit(connect)
-                } footer: {
-                    Text(verbatim: footer)
-                }
-                Section {
-                    Label { Text(verbatim: permissionSummary) } icon: { Image(systemName: "lock.shield") }
-                        .font(.footnote)
-                        .foregroundStyle(GwydionColor.muted)
-                }
-                if isWorking {
+                Group {
                     Section {
-                        ProgressView {
-                            provider == .mastodon
-                                ? Text("Contacting your server…", bundle: .module)
-                                : Text("Looking up your account…", bundle: .module)
+                        TextField(text: $input) { Text(fieldLabel) }
+                            .textContentType(.URL)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .onSubmit(connect)
+                    } footer: {
+                        Text(verbatim: footer)
+                    }
+                    Section {
+                        Label { Text(verbatim: permissionSummary) } icon: { Image(systemName: "lock.shield") }
+                            .font(.footnote)
+                            .foregroundStyle(GwydionColor.muted)
+                    }
+                    if isWorking {
+                        Section {
+                            ProgressView {
+                                provider == .mastodon
+                                    ? Text("Contacting your server…", bundle: .module)
+                                    : Text("Looking up your account…", bundle: .module)
+                            }
                         }
                     }
+                    if let errorMessage {
+                        Section { StatusLabel(Text(verbatim: errorMessage), systemImage: "exclamationmark.triangle", tone: .critical) }
+                    }
                 }
-                if let errorMessage {
-                    Section { StatusLabel(Text(verbatim: errorMessage), systemImage: "exclamationmark.triangle", tone: .critical) }
-                }
+                .glassRows()
             }
+            .gwydionBackdrop()
             .navigationTitle(
                 provider == .mastodon
                     ? LocalizedStringResource("Connect Mastodon", bundle: .module)

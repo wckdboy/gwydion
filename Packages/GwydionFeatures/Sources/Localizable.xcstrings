@@ -650,17 +650,6 @@
         }
       }
     },
-    "Everything stays on this device. Gwydion has no account, analytics or advertising, and only contacts the feed addresses you add." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alt bliver på denne enhed. Gwydion har ingen konto, analyse eller reklamer og kontakter kun de feedadresser, du tilføjer."
-          }
-        }
-      }
-    },
     "Explore with demo feeds" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2168,6 +2157,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dine noter og mærker vises her. Alt bliver på denne enhed."
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udseende"
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mørk"
+          }
+        }
+      }
+    },
+    "Everything stays on this device. Gwydion has no Gwydion account, analytics or advertising. It only contacts the feed addresses you add and the servers of Mastodon or Bluesky accounts you connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alt bliver på denne enhed. Gwydion har ingen Gwydion-konto, analyse eller reklamer. Appen kontakter kun de feedadresser, du tilføjer, og serverne for de Mastodon- eller Bluesky-konti, du forbinder."
+          }
+        }
+      }
+    },
+    "Light" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lys"
+          }
+        }
+      }
+    },
+    "System" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
           }
         }
       }

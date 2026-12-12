@@ -11,11 +11,14 @@ struct SelectableLink<Value: Hashable, Label: View>: View {
     @ViewBuilder var label: Label
 
     var body: some View {
-        if isSplit {
-            label.tag(value).environment(\.gwydionOnAccent, isSelected)
-        } else {
-            NavigationLink(value: value) { label }
+        Group {
+            if isSplit {
+                label.tag(value).environment(\.gwydionOnAccent, isSelected)
+            } else {
+                NavigationLink(value: value) { label }
+            }
         }
+        .listRowBackground(GlassRowBackground(isSelected: isSplit && isSelected))
     }
 }
 
@@ -28,6 +31,6 @@ struct SplitDetailPlaceholder: View {
     var body: some View {
         StateMessage(title, message: message, systemImage: systemImage)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(GwydionColor.canvas)
+            .gwydionBackdrop()
     }
 }
