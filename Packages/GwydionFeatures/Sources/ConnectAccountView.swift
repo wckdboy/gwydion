@@ -112,7 +112,10 @@ struct ConnectAccountView: View {
             do {
                 switch provider {
                 case .mastodon:
-                    let pending = try await model.beginMastodonLogin(server: input)
+                    let submitted = input
+                    let pending = try await model.beginMastodonLogin(server: submitted)
+                    // The field may have changed while the server was checked: never show another server's software.
+                    guard input == submitted else { return }
                     detectedSoftware = pending.software
                     let callback = try await authenticate(pending.authorizationURL)
                     try await model.completeMastodonLogin(pending, callbackURL: callback)

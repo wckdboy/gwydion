@@ -99,7 +99,12 @@ public final class AppModel {
     /// Composition root for the shipping app: on-device SQLite in Application Support.
     /// `inMemory` is used by UI tests so they never touch the user's library.
     public static func live(inMemory: Bool = false) async -> AppModel {
-        let http = URLSessionHTTPClient()
+        // Feeds, discovery and sign-in never contact a platform the app does not offer, not even through a
+        // redirect (ADR-0004; YouTube awaits owner sign-off, Reddit ended RSS).
+        let http = URLSessionHTTPClient(refusesDestination: { url in
+            let platform = SourcePlatform.identify(feedURL: url, provider: .rss)
+            return ProviderAvailability.isAvailable(platform) ? nil : ProviderAvailability.unavailableReason(platform)
+        })
         if inMemory, let store = try? await GwydionStore.openInMemory() {
             // UI tests start from default preferences each launch, like the in-memory library.
             let suite = "gwydion.uitests"

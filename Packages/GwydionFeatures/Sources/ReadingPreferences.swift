@@ -64,9 +64,14 @@ public final class ReadingPreferences {
         loadImages = defaults.object(forKey: Keys.images) as? Bool ?? true
         // Stored rules this version cannot fully read (corrupt, or rule types from a newer version that the
         // lossy decoder drops) are kept under a backup key before anything can overwrite them.
-        if let raw = defaults.data(forKey: Keys.ruleSet), (try? loaded.ruleSet.jsonData()) != raw,
-           defaults.data(forKey: Keys.ruleSetBackup) == nil {
-            defaults.set(raw, forKey: Keys.ruleSetBackup)
+        // Each distinct payload is kept (newest first, at most five), so repeated upgrades and downgrades never
+        // lose one.
+        if let raw = defaults.data(forKey: Keys.ruleSet), (try? loaded.ruleSet.jsonData()) != raw {
+            var backups = defaults.array(forKey: Keys.ruleSetBackups) as? [Data] ?? []
+            if !backups.contains(raw) {
+                backups.insert(raw, at: 0)
+                defaults.set(Array(backups.prefix(5)), forKey: Keys.ruleSetBackups)
+            }
         }
         if loaded.shouldPersist, let data = try? loaded.ruleSet.jsonData() {
             defaults.set(data, forKey: Keys.ruleSet)
@@ -89,8 +94,8 @@ public final class ReadingPreferences {
         /// Legacy (issue #4) keyword list, migrated once into `ruleSet`.
         static let legacyMuted = "filter.mutedKeywords"
         static let ruleSet = "filter.ruleSet"
-        /// Raw stored rules that could not be read completely (kept, never read back automatically).
-        static let ruleSetBackup = "filter.ruleSet.unreadableBackup"
+        /// Raw stored rule sets that could not be read completely (kept, never read back automatically).
+        static let ruleSetBackups = "filter.ruleSet.unreadableBackups"
         static let appearance = "app.appearance"
         static let layout = "edition.layout"
         static let images = "media.loadImages"

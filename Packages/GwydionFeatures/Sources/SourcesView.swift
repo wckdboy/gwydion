@@ -199,6 +199,20 @@ struct SourceRow: View {
 
     @ViewBuilder
     private var health: some View {
+        if !ProviderAvailability.isAvailable(source.platform) {
+            // Kept with its cached items, but no longer refreshed: say why instead of showing "Healthy".
+            StatusLabel(
+                Text(verbatim: ProviderAvailability.unavailableReason(source.platform)),
+                systemImage: "pause.circle",
+                tone: .caution
+            )
+        } else {
+            refreshHealth
+        }
+    }
+
+    @ViewBuilder
+    private var refreshHealth: some View {
         if source.isPaused {
             StatusLabel(Text("Paused", bundle: .module), systemImage: "pause.circle")
         } else {

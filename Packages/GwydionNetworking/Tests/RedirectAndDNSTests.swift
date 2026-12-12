@@ -164,6 +164,33 @@ struct ClientRedirectIntegrationTests {
         #expect(log[1].headers["Authorization"] == nil)
     }
 
+    @Test func destinationRuleRefusesRedirectTargetBeforeAnyRequest() async throws {
+        StubURLProtocol.log.withLock { $0 = [] }
+        StubURLProtocol.routes.withLock {
+            $0 = [
+                "start.example": (302, ["Location": "https://other.example/feed"], ""),
+                "other.example": (200, [:], "{}"),
+            ]
+        }
+        let guarded = URLSessionHTTPClient(
+            resolver: resolver,
+            protocolClasses: [StubURLProtocol.self],
+            refusesDestination: { $0.host == "other.example" ? "held back" : nil }
+        )
+        await #expect(throws: GwydionError.unsupported("held back")) {
+            _ = try await guarded.perform(HTTPRequest(url: URL(string: "https://start.example/feed")!))
+        }
+        // The redirect target was never contacted.
+        #expect(StubURLProtocol.log.withLock { $0 }.map { $0.url.host ?? "" } == ["start.example"])
+
+        // A refused first URL sends nothing at all.
+        StubURLProtocol.log.withLock { $0 = [] }
+        await #expect(throws: GwydionError.self) {
+            _ = try await guarded.perform(HTTPRequest(url: URL(string: "https://other.example/feed")!))
+        }
+        #expect(StubURLProtocol.log.withLock { $0 }.isEmpty)
+    }
+
     @Test func refusesRedirectToNameResolvingPrivately() async throws {
         StubURLProtocol.log.withLock { $0 = [] }
         StubURLProtocol.routes.withLock {

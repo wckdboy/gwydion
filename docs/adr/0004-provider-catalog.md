@@ -94,6 +94,15 @@ Further constraints:
    App registration now sends `redirect_uris` as a single string. Mastodon documents "String or Array of
    Strings", and GoToSocial and Pixelfed document a string.
 
+**Enforcing availability (added with PR #26).** Platforms the app does not offer (YouTube until the owner signs off,
+Reddit) are refused at three points:
+1. The feed `URLSessionHTTPClient` gets a caller-owned `refusesDestination` rule. It runs before the first request
+   and before every redirect hop, so a redirect cannot reach those hosts.
+2. The refresh coordinator gets no connector for such sources.
+3. Add Source and OPML import skip them and say why.
+
+Sources added earlier keep their cached items and show why they no longer refresh.
+
 ## Verified documentation (accessed 2026-12-12)
 
 | Provider | Verdict | Official source | What it establishes |

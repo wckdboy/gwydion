@@ -324,7 +324,9 @@ private struct KeywordRuleEditor: View {
         isNew = rule == nil
         self.save = save
         self.delete = delete
-        _keywordsText = State(initialValue: keyword.keywords.joined(separator: ", "))
+        // One keyword per line: commas stay part of a keyword (migrated keywords such as "red, blue" are
+        // kept whole when a rule is opened and saved unchanged).
+        _keywordsText = State(initialValue: keyword.keywords.joined(separator: "\n"))
         _scope = State(initialValue: keyword.scope)
         _match = State(initialValue: keyword.match)
         _ignoresDiacritics = State(initialValue: keyword.ignoresDiacritics)
@@ -335,7 +337,7 @@ private struct KeywordRuleEditor: View {
     private var keywords: [String] {
         var seen = Set<String>()
         return keywordsText
-            .split(whereSeparator: { $0 == "," || $0.isNewline })
+            .split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     }
@@ -353,7 +355,7 @@ private struct KeywordRuleEditor: View {
         Form {
             Group {
                 Section {
-                    TextField(LocalizedStringResource("Keywords, separated by commas", bundle: .module), text: $keywordsText, axis: .vertical)
+                    TextField(LocalizedStringResource("Keywords, one per line", bundle: .module), text: $keywordsText, axis: .vertical)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)

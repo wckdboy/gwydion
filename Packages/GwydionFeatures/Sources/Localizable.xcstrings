@@ -3129,17 +3129,6 @@
         }
       }
     },
-    "Keywords, separated by commas" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Søgeord adskilt af kommaer"
-          }
-        }
-      }
-    },
     "Languages I read" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3440,10 +3429,51 @@
     "%lld entries from services Gwydion does not offer yet, such as YouTube or Reddit, were skipped." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld entry from a service Gwydion does not offer yet, such as YouTube or Reddit, was skipped."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld entries from services Gwydion does not offer yet, such as YouTube or Reddit, were skipped."
+                }
+              }
+            }
+          }
+        },
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld post fra en tjeneste, som Gwydion endnu ikke tilbyder, f.eks. YouTube eller Reddit, blev sprunget over."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld poster fra tjenester, som Gwydion endnu ikke tilbyder, f.eks. YouTube eller Reddit, blev sprunget over."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Keywords, one per line" : {
+      "extractionState" : "manual",
+      "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld poster fra tjenester, som Gwydion endnu ikke tilbyder, f.eks. YouTube eller Reddit, blev sprunget over."
+            "value" : "Nøgleord, ét pr. linje"
           }
         }
       }
