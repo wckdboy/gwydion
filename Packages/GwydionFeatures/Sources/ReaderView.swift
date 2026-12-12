@@ -398,14 +398,15 @@ extension ReaderView {
                 Button {
                     Task { await model.reopenAfterUndo(itemID: item.id) }
                 } label: {
-                    // Text as well as the glyph: an icon alone cannot say whether the item was read or skipped, and
-                    // reads as Back. A plain stack, because toolbars draw a `Label` as its icon only.
+                    // The glyph says what happened (read ✓ or skipped ⏩) and the word says what a tap does, so the
+                    // state is visible without VoiceOver and the bar still fits Previous, Save, Share and Next.
+                    // A plain stack, because toolbars draw a `Label` as its icon only.
                     let title = entry.completionState == .read
                         ? LocalizedStringResource("Read · Undo", bundle: .module)
                         : LocalizedStringResource("Skipped · Undo", bundle: .module)
                     HStack(spacing: GwydionSpacing.xxs) {
-                        Image(systemName: "arrow.uturn.backward").accessibilityHidden(true)
-                        Text(title)
+                        Image(systemName: entry.completionState == .read ? "checkmark" : "forward").accessibilityHidden(true)
+                        Text("Undo", bundle: .module)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(title))
