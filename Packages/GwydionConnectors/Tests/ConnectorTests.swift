@@ -108,7 +108,9 @@ struct OpenFeedConnectorTests {
         _ = try await connector.fetch(
             FetchRequest(source: source, cursor: FetchCursor(sourceID: source.id, etag: "", lastModified: ""))
         )
-        #expect(client.requests.first?.headers.isEmpty == true)
+        let headers = try #require(client.requests.first?.headers)
+        #expect(headers["If-None-Match"] == nil && headers["If-Modified-Since"] == nil)
+        #expect(Set(headers.keys) == ["Accept"], "only the feed Accept header is sent")
     }
 
     @Test("pageSize bounds the parsed items")

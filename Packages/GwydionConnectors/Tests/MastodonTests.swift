@@ -88,7 +88,7 @@ struct MastodonOAuthTests {
         #expect(request.url.absoluteString == "https://social.example/api/v1/apps")
         let body = try #require(request.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
         #expect(body["scopes"] as? String == "read:statuses read:accounts")
-        #expect(body["redirect_uris"] as? [String] == ["app.gwydion://oauth/mastodon"])
+        #expect(body["redirect_uris"] as? String == "app.gwydion://oauth/mastodon")
     }
 
     @Test func authorizationURLCarriesPKCEStateAndForceLogin() throws {

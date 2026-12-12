@@ -155,16 +155,24 @@ public struct MastodonClient: Sendable {
         }
     }
 
-    public func registerApp(server: URL) async throws -> MastodonAppRegistration {
+    /// Detects the server software through NodeInfo (ADR-0004). Best effort for callers: a server
+    /// without NodeInfo is not an error for sign-in.
+    public func detectServerSoftware(server: URL) async throws -> ServerSoftware {
+        try await NodeInfoClient(http: http).detect(server: server)
+    }
+
+    /// `redirect_uris` is sent as a single string: Mastodon documents "String or Array of Strings",
+    /// and GoToSocial and Pixelfed document a string (ADR-0004).
+    public func registerApp(server: URL, scopes: String = MastodonClient.scopes) async throws -> MastodonAppRegistration {
         struct Body: Encodable {
             let client_name: String
-            let redirect_uris: [String]
+            let redirect_uris: String
             let scopes: String
             let website: String
         }
         struct Response: Decodable { let clientId: String; let clientSecret: String }
         let body = try JSONEncoder().encode(
-            Body(client_name: "Gwydion", redirect_uris: [Self.redirectURI], scopes: Self.scopes, website: "https://gwydion.app")
+            Body(client_name: "Gwydion", redirect_uris: Self.redirectURI, scopes: scopes, website: "https://gwydion.app")
         )
         let response = try await http.perform(
             HTTPRequest(
@@ -186,14 +194,15 @@ public struct MastodonClient: Sendable {
         server: URL,
         registration: MastodonAppRegistration,
         state: String,
-        pkce: PKCEPair
+        pkce: PKCEPair,
+        scopes: String = MastodonClient.scopes
     ) -> URL {
         var components = URLComponents(url: server.appendingPathComponent("oauth/authorize"), resolvingAgainstBaseURL: false)!
         components.queryItems = [
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "client_id", value: registration.clientID),
             URLQueryItem(name: "redirect_uri", value: Self.redirectURI),
-            URLQueryItem(name: "scope", value: Self.scopes),
+            URLQueryItem(name: "scope", value: scopes),
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "code_challenge", value: pkce.challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),

@@ -79,6 +79,7 @@
 
         <h2 id="network">2. Who the app talks to</h2>
         <p>Gwydion connects only to the addresses you add: the feeds you subscribe to, the websites you ask it to look for feeds on, and the sources listed in an OPML file you import. If one of those sites redirects to another address, Gwydion follows the redirect to fetch the feed.</p>
+        <p>For some well-known services, Gwydion turns what you type into the feed address that service documents, and may fetch one page of that same service to find it. For example, a YouTube channel link loads that channel’s page, a GitHub project link loads the project’s releases page, and a Lemmy or PeerTube link is checked on that server (or, for a community hosted elsewhere, on its home server). No third-party lookup service is used.</p>
         <p>Like any web request, each fetch lets that site see:</p>
         <ul>
           <li>your device’s IP address;</li>
@@ -100,8 +101,8 @@
         <p>Connecting an account is optional. When you do:</p>
         <ul>
           <li><strong>You sign in on the provider’s own page,</strong> shown in a private browser session that does not share cookies with Safari. Gwydion never sees your password.</li>
-          <li><strong>Gwydion asks for read access only:</strong> on Mastodon, permission to read your home timeline and your basic profile (<code>read:statuses read:accounts</code>); on Bluesky, permission to read your following timeline (<code>atproto</code> plus <code>app.bsky.feed.getTimeline</code>). It cannot post, like, follow or read your direct messages.</li>
-          <li><strong>Who is contacted.</strong> Mastodon: the server you name. Gwydion registers itself there as an app called “Gwydion”, which is how Mastodon sign-in works. Bluesky: your handle’s domain or Bluesky’s public directory to look up your account (<code>plc.directory</code>, and <code>public.api.bsky.app</code> when a handle can only be checked through DNS), then your account’s own server and its sign-in server. Your timeline is read through your account’s server, which forwards the request to Bluesky.</li>
+          <li><strong>Gwydion asks for read access only:</strong> on Mastodon and compatible servers, permission to read your home timeline and your basic profile (<code>read:statuses read:accounts</code>; Pixelfed documents only the broader read-only <code>read</code> permission, so that is what is asked for there); on Bluesky, permission to read your following timeline (<code>atproto</code> plus <code>app.bsky.feed.getTimeline</code>). It cannot post, like, follow or read your direct messages.</li>
+          <li><strong>Who is contacted.</strong> Mastodon: the server you name. Gwydion first reads that server’s public NodeInfo description to learn which server software it runs, then registers itself there as an app called “Gwydion”, which is how Mastodon sign-in works. Bluesky: your handle’s domain or Bluesky’s public directory to look up your account (<code>plc.directory</code>, and <code>public.api.bsky.app</code> when a handle can only be checked through DNS), then your account’s own server and its sign-in server. Your timeline is read through your account’s server, which forwards the request to Bluesky.</li>
           <li><strong>What is stored.</strong> Your handle, display name and the server address, plus the posts in your timeline (author, text, time, link, content warnings and image descriptions), are stored in the on-device database like feed items. Images in posts are downloaded only when shown, as described under “Images” above, from your server or Bluesky’s image servers. Mastodon direct messages are skipped, and posts your server has told to hide are not stored.</li>
           <li><strong>Bluesky’s app description.</strong> Bluesky servers identify Gwydion by fetching <code>https://gwydion.app/oauth/client-metadata.json</code>, a public file describing the app. Those requests come from Bluesky’s servers, not from your device.</li>
         </ul>
@@ -142,6 +143,7 @@
         <p>If this policy changes, the new version will be published on this page with a new effective date, and a short entry will be added to the changelog below. Changes that affect what data is used will be made before the feature that needs them ships.</p>
         <h3>Changelog</h3>
         <ul>
+          <li><strong>12 December 2026:</strong> described how links to well-known services are turned into feed addresses, the NodeInfo check before Mastodon-compatible sign-in, and the read permission asked of Pixelfed servers.</li>
           <li><strong>12 December 2026:</strong> added images: what is contacted when an image is shown, the on-device image cache, the “Load images” setting, Low Data Mode and tracking-pixel blocking.</li>
           <li><strong>11 December 2026:</strong> added optional Mastodon and Bluesky sign-in (what is requested, contacted, stored and deleted).</li>
           <li><strong>11 December 2026:</strong> first version.</li>

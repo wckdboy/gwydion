@@ -1,6 +1,61 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ does not offer a public feed. Closed platforms cannot be added as sources." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tilbyder ikke et offentligt feed. Lukkede platforme kan ikke tilføjes som kilder."
+          }
+        }
+      }
+    },
+    "%@ servers do not offer the Mastodon sign-in Gwydion uses." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-servere tilbyder ikke det Mastodon-login, som Gwydion bruger."
+          }
+        }
+      }
+    },
+    "Apple does not document how to find a show’s RSS feed from an Apple Podcasts link. Paste the show’s RSS feed address instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple dokumenterer ikke, hvordan man finder en podcasts RSS-feed ud fra et Apple Podcasts-link. Indsæt i stedet podcastens RSS-feedadresse."
+          }
+        }
+      }
+    },
+    "Bluesky" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluesky"
+          }
+        }
+      }
+    },
+    "Bluesky offers public feeds for profiles only, not for custom feeds or lists." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluesky tilbyder kun offentlige feeds for profiler, ikke for brugerdefinerede feeds eller lister."
+          }
+        }
+      }
+    },
     "Bluesky sign-in is not available." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41,6 +96,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indtast et servernavn, f.eks. mastodon.social."
+          }
+        }
+      }
+    },
+    "Enter a web address, a handle such as @name@mastodon.social, or a community such as !name@lemmy.world." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indtast en webadresse, et brugernavn som @navn@mastodon.social eller et fællesskab som !navn@lemmy.world."
+          }
+        }
+      }
+    },
+    "GitHub" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub"
+          }
+        }
+      }
+    },
+    "Hacker News" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacker News"
           }
         }
       }
@@ -113,6 +201,39 @@
         }
       }
     },
+    "Lemmy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lemmy"
+          }
+        }
+      }
+    },
+    "Mastodon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mastodon"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium"
+          }
+        }
+      }
+    },
     "No Bluesky account was found for %@." : {
       "comment" : "Argument: Bluesky handle, e.g. alice.bsky.social.",
       "extractionState" : "manual",
@@ -125,6 +246,17 @@
         }
       }
     },
+    "No RSS, Atom or JSON Feed was found at that address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der blev ikke fundet noget RSS-, Atom- eller JSON Feed-feed på den adresse."
+          }
+        }
+      }
+    },
     "No demo content for source %@." : {
       "comment" : "Argument: internal source identifier.",
       "extractionState" : "manual",
@@ -133,6 +265,182 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intet demoindhold for kilden %@."
+          }
+        }
+      }
+    },
+    "Paste a Tumblr blog address, such as name.tumblr.com." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt adressen på en Tumblr-blog, f.eks. navn.tumblr.com."
+          }
+        }
+      }
+    },
+    "Paste a YouTube channel link, such as youtube.com/@name. Videos and playlists have no feed of their own." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et link til en YouTube-kanal, f.eks. youtube.com/@navn. Videoer og playlister har ikke deres eget feed."
+          }
+        }
+      }
+    },
+    "Paste a blog address, such as name.tumblr.com." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt en blogadresse, f.eks. navn.tumblr.com."
+          }
+        }
+      }
+    },
+    "Paste a channel link, such as youtube.com/@name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et kanallink, f.eks. youtube.com/@navn."
+          }
+        }
+      }
+    },
+    "Paste a channel or account link from a PeerTube server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et kanal- eller kontolink fra en PeerTube-server."
+          }
+        }
+      }
+    },
+    "Paste a community link, such as lemmy.world/c/name, or !name@lemmy.world." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et link til et fællesskab, f.eks. lemmy.world/c/navn, eller !navn@lemmy.world."
+          }
+        }
+      }
+    },
+    "Paste a profile link or a handle, such as @name.bsky.social. Sign in to read your home timeline instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et profillink eller et brugernavn, f.eks. @navn.bsky.social. Log ind for i stedet at læse din egen tidslinje."
+          }
+        }
+      }
+    },
+    "Paste a profile link or a handle, such as @name@mastodon.social. Sign in to read your home timeline instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et profillink eller et brugernavn, f.eks. @navn@mastodon.social. Log ind for i stedet at læse din egen tidslinje."
+          }
+        }
+      }
+    },
+    "Paste a profile, publication or tag link, such as medium.com/@name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et link til en profil, en publikation eller et emne, f.eks. medium.com/@navn."
+          }
+        }
+      }
+    },
+    "Paste a publication address, such as name.substack.com." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt adressen på en publikation, f.eks. navn.substack.com."
+          }
+        }
+      }
+    },
+    "Paste a repository link for its releases and tags, or a profile link for public activity." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt et repository-link for at følge udgivelser og tags, eller et profillink for at følge offentlig aktivitet."
+          }
+        }
+      }
+    },
+    "Paste news.ycombinator.com to follow the front page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt news.ycombinator.com for at følge forsiden."
+          }
+        }
+      }
+    },
+    "Paste the address of a website, blog, podcast or feed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt adressen på et websted, en blog, en podcast eller et feed."
+          }
+        }
+      }
+    },
+    "PeerTube" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PeerTube"
+          }
+        }
+      }
+    },
+    "Reddit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit"
+          }
+        }
+      }
+    },
+    "Reddit no longer offers RSS feeds, so Reddit cannot be added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit tilbyder ikke længere RSS-feeds, så Reddit kan ikke tilføjes."
           }
         }
       }
@@ -193,6 +501,17 @@
         }
       }
     },
+    "Substack" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Substack"
+          }
+        }
+      }
+    },
     "The account's data server does not trust this sign-in server." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -238,6 +557,39 @@
         }
       }
     },
+    "The server does not publish a supported NodeInfo version." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren udgiver ikke en understøttet NodeInfo-version."
+          }
+        }
+      }
+    },
+    "The server's NodeInfo document is not valid." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverens NodeInfo-dokument er ugyldigt."
+          }
+        }
+      }
+    },
+    "The server's NodeInfo index is not valid." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverens NodeInfo-oversigt er ugyldig."
+          }
+        }
+      }
+    },
     "The sign-in server does not support ES256 DPoP." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -279,6 +631,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loginserverens metadata passede ikke til dens adresse."
+          }
+        }
+      }
+    },
+    "Tumblr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tumblr"
           }
         }
       }
@@ -405,6 +768,17 @@
         }
       }
     },
+    "Website" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Websted"
+          }
+        }
+      }
+    },
     "XML entity declarations (<!ENTITY>) are rejected for security." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -423,6 +797,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "XML-entitetserklæringer afvises i OPML."
+          }
+        }
+      }
+    },
+    "YouTube" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube"
+          }
+        }
+      }
+    },
+    "YouTube documents feeds for channels only, not playlists. Paste the channel link instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube dokumenterer kun feeds for kanaler, ikke for playlister. Indsæt i stedet kanalens link."
           }
         }
       }
