@@ -54,7 +54,7 @@ public final class ReadingPreferences {
             providerGate.update(providerAvailability)
         }
     }
-    /// Experimental web spaces (ADR-0005, issue #43): off by default. Turning it off only hides the Spaces tab;
+    /// Experimental web spaces (ADR-0006, issue #43): off by default. Turning it off only hides the Spaces tab;
     /// the spaces and their data stay until the user removes them.
     public var webSpacesEnabled: Bool { didSet { defaults.set(webSpacesEnabled, forKey: Keys.webSpaces) } }
     /// Thread-safe mirror of `providerAvailability` for refresh and network checks off the main actor.

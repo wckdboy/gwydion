@@ -10,7 +10,7 @@ struct WebSpaceHonestLabel: View {
     }
 }
 
-/// Spaces: the user's web spaces, each opening its website full screen in its own isolated browser (ADR-0005).
+/// Spaces: the user's web spaces, each opening its website full screen in its own isolated browser (ADR-0006).
 /// Shown only while Settings → Experimental → Web spaces is on.
 public struct WebSpacesView: View {
     let library: WebSpaceLibrary
@@ -289,8 +289,15 @@ struct WebSpaceAboutView: View {
                         }
                     } header: {
                         Text("Opens inside this space", bundle: .module)
+                    }
+                    Section {
+                        ForEach(WebSpaceCatalog.sharedSignInHosts, id: \.self) { host in
+                            Text(verbatim: host).font(.callout.monospaced())
+                        }
+                    } header: {
+                        Text("Sign-in pages, in every space", bundle: .module)
                     } footer: {
-                        Text("Links to any other website ask before opening in your browser.", bundle: .module)
+                        Text("“Sign in with Google” and “Sign in with Apple” pages open inside every space, with that space’s own sign-in. Links to any other website ask before opening in your browser.", bundle: .module)
                     }
                     Section {
                         Button(LocalizedStringResource("Sign Out and Clear Data", bundle: .module), role: .destructive, action: signOut)

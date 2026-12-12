@@ -3,7 +3,7 @@ import GwydionDesignSystem
 import SwiftUI
 import WebKit
 
-/// A space, full screen: the website in its own isolated web view, under Gwydion's glass chrome (ADR-0005).
+/// A space, full screen: the website in its own isolated web view, under Gwydion's glass chrome (ADR-0006).
 ///
 /// The chrome always shows the page's real host and whether the connection is secure, and offers back, forward,
 /// reload, share, open in the browser and "Sign out and clear data". The optional time note counts the time this
@@ -62,7 +62,7 @@ public struct WebSpaceBrowser: View {
         }
         .modifier(LeaveDialog(model: model, space: space, library: library, fromPopup: false))
         .modifier(PageDialogAlert(model: model, fromPopup: false))
-        .modifier(FileUploadPicker(model: model))
+        .modifier(FileUploadPicker(model: model, uploads: library.uploads, fromPopup: false))
         .sheet(item: $model.popup) { popup in
             PopupSheet(popup: popup, model: model, space: space, library: library)
         }
@@ -79,8 +79,9 @@ public struct WebSpaceBrowser: View {
         ZStack {
             GwydionBackdrop()
             if let lowDataMode {
+                // No accessibility label here: on a representable it can turn the whole page into one element and
+                // hide the website from VoiceOver. The chrome around it is labelled instead.
                 WebSpaceWebView(space: space, library: library, model: model, lowDataMode: lowDataMode)
-                    .accessibilityLabel(Text("\(space.title) website", bundle: .module))
             } else {
                 ProgressView()
             }
@@ -177,7 +178,7 @@ public struct WebSpaceBrowser: View {
         if library.showsSessionTime {
             minutes = { now in minutesProvider(now) }
         }
-        return OriginBar(host: host, isSecure: isSecure, minutes: minutes)
+        return OriginBar(host: host, isSecure: isSecure, openerHost: nil, minutes: minutes)
     }
 
     /// Minutes this space has been on screen (time in the background is not counted).
@@ -189,26 +190,41 @@ public struct WebSpaceBrowser: View {
 
 /// Lock and host, plus the calm time note. The host is the page's real address, never its title.
 private struct OriginBar: View {
-    let host: String
+    /// The page's host; `nil` for a popup with no web address of its own (blank, filled in by its opener).
+    let host: String?
     let isSecure: Bool
+    /// A popup's opener, shown as "Opened by x.com".
+    let openerHost: String?
     let minutes: ((Date) -> Int)?
 
     var body: some View {
         VStack(spacing: 0) {
             Label {
-                Text(verbatim: host)
-                    .lineLimit(1)
-                    .truncationMode(.head)
+                Group {
+                    if let host {
+                        Text(verbatim: host)
+                    } else {
+                        Text("No web address", bundle: .module)
+                    }
+                }
+                .lineLimit(1)
+                .truncationMode(.head)
             } icon: {
                 Image(systemName: isSecure ? "lock.fill" : "exclamationmark.triangle.fill")
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(isSecure ? GwydionColor.ink : GwydionColor.caution)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(isSecure
-                ? Text("Secure connection to \(host)", bundle: .module)
-                : Text("Not fully secure: \(host)", bundle: .module))
+            .accessibilityLabel(accessibilityLabel)
             .accessibilityIdentifier("space-origin")
+            if let openerHost {
+                Text("Opened by \(openerHost)", bundle: .module)
+                    .font(.caption2)
+                    .foregroundStyle(GwydionColor.muted)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .accessibilityIdentifier("popup-opener")
+            }
             if let minutes {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     let value = minutes(context.date)
@@ -222,6 +238,13 @@ private struct OriginBar: View {
             }
         }
         .frame(maxWidth: 260)
+    }
+
+    private var accessibilityLabel: Text {
+        guard let host else { return Text("Not secure: no web address", bundle: .module) }
+        return isSecure
+            ? Text("Secure connection to \(host)", bundle: .module)
+            : Text("Not fully secure: \(host)", bundle: .module)
     }
 }
 
@@ -264,11 +287,11 @@ private struct LeaveDialog: ViewModifier {
         content.confirmationDialog(
             Text("Leave \(space.title)?", bundle: .module),
             isPresented: Binding(
-                get: { model.leaveRequest.map { $0.fromPopup == fromPopup } ?? false },
-                set: { if !$0 { model.leaveRequest = nil } }
+                get: { model.questions.leaveRequest.map { $0.fromPopup == fromPopup } ?? false },
+                set: { if !$0 { model.questions.leaveRequest = nil } }
             ),
             titleVisibility: .visible,
-            presenting: model.leaveRequest
+            presenting: model.questions.leaveRequest
         ) { request in
             switch request.reason {
             case .otherWebsite:
@@ -312,22 +335,20 @@ private struct PageDialogAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert(
-            Text("\(model.pageDialog?.host ?? "") says", bundle: .module),
+            Text(verbatim: model.questions.pageDialog?.title ?? ""),
             isPresented: Binding(
-                get: { model.pageDialog.map { $0.fromPopup == fromPopup } ?? false },
-                set: { if !$0 { model.pageDialog?.finish(false); model.pageDialog = nil } }
+                get: { model.questions.pageDialog.map { $0.fromPopup == fromPopup } ?? false },
+                set: { if !$0 { model.questions.finishPageDialog(false) } }
             ),
-            presenting: model.pageDialog
+            presenting: model.questions.pageDialog
         ) { dialog in
             if dialog.isConfirm {
                 Button(LocalizedStringResource("Cancel", bundle: .module), role: .cancel) {
-                    dialog.finish(false)
-                    model.pageDialog = nil
+                    model.questions.finishPageDialog(false, ifStill: dialog)
                 }
             }
             Button(LocalizedStringResource("OK", bundle: .module)) {
-                dialog.finish(true)
-                model.pageDialog = nil
+                model.questions.finishPageDialog(true, ifStill: dialog)
             }
         } message: { dialog in
             Text(verbatim: dialog.message)
@@ -335,46 +356,28 @@ private struct PageDialogAlert: ViewModifier {
     }
 }
 
-/// `<input type=file>`: a Files picker. Picked files are copied into a temporary folder the web view can read.
+/// `<input type=file>`: a Files picker. Picked files are copied into a temporary folder the web view can read
+/// (`WebSpaceUploads`, cleared when the space closes).
 private struct FileUploadPicker: ViewModifier {
     @Bindable var model: WebSpaceBrowserModel
+    let uploads: WebSpaceUploads
+    let fromPopup: Bool
 
     func body(content: Content) -> some View {
         content.fileImporter(
             isPresented: Binding(
-                get: { model.filePick != nil },
-                set: { if !$0 { model.filePick?.finish(nil); model.filePick = nil } }
+                get: { model.questions.filePick.map { $0.fromPopup == fromPopup } ?? false },
+                set: { if !$0 { model.questions.finishFilePick(nil) } }
             ),
             allowedContentTypes: [.item],
-            allowsMultipleSelection: model.filePick?.allowsMultiple ?? false
+            allowsMultipleSelection: model.questions.filePick?.allowsMultiple ?? false
         ) { result in
-            let request = model.filePick
-            model.filePick = nil
             switch result {
-            case let .success(urls): request?.finish(Self.copies(of: urls))
-            case .failure: request?.finish(nil)
+            case let .success(urls): model.questions.finishFilePick(try? uploads.copies(of: urls))
+            case .failure: model.questions.finishFilePick(nil)
             }
         } onCancellation: {
-            model.filePick?.finish(nil)
-            model.filePick = nil
-        }
-    }
-
-    private static func copies(of urls: [URL]) -> [URL]? {
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WebSpaceUploads", isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            return try urls.map { url in
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                let copy = folder.appendingPathComponent(url.lastPathComponent)
-                try FileManager.default.copyItem(at: url, to: copy)
-                return copy
-            }
-        } catch {
-            return nil
+            model.questions.finishFilePick(nil)
         }
     }
 }
@@ -398,17 +401,15 @@ private struct PopupSheet: View {
                         .accessibilityIdentifier("popup-close")
                     }
                     ToolbarItem(placement: .principal) {
-                        OriginBar(
-                            host: popup.url?.host(percentEncoded: false) ?? "",
-                            isSecure: popup.hasOnlySecureContent && (popup.url?.scheme ?? "https") == "https",
-                            minutes: nil
-                        )
+                        let origin = popup.origin
+                        OriginBar(host: origin.host, isSecure: origin.isSecure, openerHost: origin.openerHost, minutes: nil)
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
         }
         .modifier(LeaveDialog(model: model, space: space, library: library, fromPopup: true))
         .modifier(PageDialogAlert(model: model, fromPopup: true))
+        .modifier(FileUploadPicker(model: model, uploads: library.uploads, fromPopup: true))
         .onDisappear { model.closePopup?(popup.webView) }
     }
 }

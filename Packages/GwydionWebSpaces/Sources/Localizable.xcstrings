@@ -137,23 +137,6 @@
         }
       }
     },
-    "%@ website" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Webstedet %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ website"
-          }
-        }
-      }
-    },
     "The page didn’t load" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1096,23 +1079,6 @@
         }
       }
     },
-    "Links to any other website ask before opening in your browser." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Links til alle andre websteder spørger, før de åbner i din browser."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Links to any other website ask before opening in your browser."
-          }
-        }
-      }
-    },
     "Done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1143,6 +1109,108 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, website %@"
+          }
+        }
+      }
+    },
+    "This page says" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne side siger"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page says"
+          }
+        }
+      }
+    },
+    "No web address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen webadresse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No web address"
+          }
+        }
+      }
+    },
+    "Opened by %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbnet af %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opened by %@"
+          }
+        }
+      }
+    },
+    "Not secure: no web address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke sikker: ingen webadresse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not secure: no web address"
+          }
+        }
+      }
+    },
+    "Sign-in pages, in every space" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login-sider, i alle rum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in pages, in every space"
+          }
+        }
+      }
+    },
+    "“Sign in with Google” and “Sign in with Apple” pages open inside every space, with that space’s own sign-in. Links to any other website ask before opening in your browser." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siderne “Log ind med Google” og “Log ind med Apple” åbner i alle rum, med rummets eget login. Links til alle andre websteder spørger, før de åbner i din browser."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Sign in with Google” and “Sign in with Apple” pages open inside every space, with that space’s own sign-in. Links to any other website ask before opening in your browser."
           }
         }
       }

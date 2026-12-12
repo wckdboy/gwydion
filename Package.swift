@@ -56,7 +56,7 @@ let package = Package(
             resources: [.process("Localizable.xcstrings")]
         ),
         .target(
-            // Experimental web spaces (ADR-0005): isolated WKWebView surfaces, one persistent website data
+            // Experimental web spaces (ADR-0006): isolated WKWebView surfaces, one persistent website data
             // store each. The only package allowed to import WebKit.
             name: "GwydionWebSpaces",
             dependencies: ["GwydionCore", "GwydionDesignSystem"],

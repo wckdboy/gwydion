@@ -1,6 +1,6 @@
 import XCTest
 
-/// Web spaces (issue #43, ADR-0005): the experimental gate, adding spaces and the Spaces list. No space is opened,
+/// Web spaces (issue #43, ADR-0006): the experimental gate, adding spaces and the Spaces list. No space is opened,
 /// so no website is loaded and the test makes no network requests.
 /// Uses the same `GWYDION_SCREENSHOT_DIR` / `GWYDION_APPEARANCE` switches as the smoke test.
 final class GwydionWebSpacesUITests: XCTestCase {

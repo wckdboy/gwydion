@@ -4,7 +4,7 @@ import SwiftUI
 
 public enum AppTab: Hashable {
     case today, sources, saved, search
-    /// Experimental web spaces (ADR-0005); only while Settings → Experimental → Web spaces is on.
+    /// Experimental web spaces (ADR-0006); only while Settings → Experimental → Web spaces is on.
     case spaces
 }
 

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import GwydionWebSpaces
 
-// Issue #43 / ADR-0005: suggested spaces and custom-address validation (which reuses URLValidator).
+// Issue #43 / ADR-0006: suggested spaces and custom-address validation (which reuses URLValidator).
 
 @Suite("Web space catalog")
 struct WebSpaceCatalogTests {

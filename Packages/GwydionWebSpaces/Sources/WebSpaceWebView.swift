@@ -4,60 +4,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
-/// A request to leave the space, waiting for the user's answer.
-struct LeaveRequest: Identifiable, Equatable {
-    let id = UUID()
-    let url: URL
-    let reason: LeaveReason
-    /// The popup window asked, so the question is shown over the popup.
-    let fromPopup: Bool
-}
-
-/// A page's own `alert()` or `confirm()`, shown natively with the page's host so it cannot pose as Gwydion.
-/// `finish` answers WebKit exactly once.
-@MainActor
-final class PageDialog: Identifiable {
-    let id = UUID()
-    let host: String
-    let message: String
-    let isConfirm: Bool
-    /// Asked by the popup window, so it is shown over the popup.
-    let fromPopup: Bool
-    private var complete: ((Bool) -> Void)?
-
-    init(host: String, message: String, isConfirm: Bool, fromPopup: Bool, complete: @escaping (Bool) -> Void) {
-        self.host = host
-        self.message = message
-        self.isConfirm = isConfirm
-        self.fromPopup = fromPopup
-        self.complete = complete
-    }
-
-    func finish(_ confirmed: Bool) {
-        complete?(confirmed)
-        complete = nil
-    }
-}
-
-/// A file picker the page asked for (`<input type=file>`). Files only: no camera or photo-library access.
-/// `finish` answers WebKit exactly once.
-@MainActor
-final class FilePickRequest: Identifiable {
-    let id = UUID()
-    let allowsMultiple: Bool
-    private var complete: (([URL]?) -> Void)?
-
-    init(allowsMultiple: Bool, complete: @escaping ([URL]?) -> Void) {
-        self.allowsMultiple = allowsMultiple
-        self.complete = complete
-    }
-
-    func finish(_ urls: [URL]?) {
-        complete?(urls)
-        complete = nil
-    }
-}
-
 /// A sign-in or other popup window inside the space (same data store as the main view). Its address and security
 /// are shown, like the main view's, so a sign-in page's origin is always visible.
 @MainActor
@@ -65,12 +11,19 @@ final class FilePickRequest: Identifiable {
 final class PopupWindow: Identifiable {
     let id = UUID()
     @ObservationIgnored let webView: WKWebView
+    /// Host of the frame that opened the popup, shown as "Opened by …".
+    let openerHost: String?
     private(set) var url: URL?
     private(set) var hasOnlySecureContent = true
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
-    init(webView: WKWebView) {
+    var origin: WebSpacePopupOrigin {
+        WebSpacePopupOrigin(url: url, hasOnlySecureContent: hasOnlySecureContent, openerHost: openerHost)
+    }
+
+    init(webView: WKWebView, openerHost: String?) {
         self.webView = webView
+        self.openerHost = openerHost
         observations = [
             webView.observe(\.url, options: [.initial, .new]) { [weak self] view, _ in
                 MainActor.assumeIsolated { self?.url = view.url ?? self?.url }
@@ -101,9 +54,8 @@ final class WebSpaceBrowserModel {
     /// Every resource of the page came over an encrypted connection.
     private(set) var hasOnlySecureContent = true
     private(set) var loadError: String?
-    var leaveRequest: LeaveRequest?
-    var pageDialog: PageDialog?
-    var filePick: FilePickRequest?
+    /// The page's dialogs, file pick and leave question waiting for the user (one of each at a time).
+    var questions = WebSpaceQuestions()
     var popup: PopupWindow?
 
     @ObservationIgnored weak var webView: WKWebView?
@@ -146,10 +98,7 @@ final class WebSpaceBrowserModel {
         webView = nil
         popup = nil
         // Answer anything the page is still waiting for, so WebKit is never left hanging.
-        pageDialog?.finish(false)
-        pageDialog = nil
-        filePick?.finish(nil)
-        filePick = nil
+        questions.cancelAll()
     }
 
     func goBack() { webView?.goBack() }
@@ -170,25 +119,17 @@ final class WebSpaceBrowserModel {
         webView?.load(URLRequest(url: url))
     }
 
-    func requestLeave(_ url: URL, reason: LeaveReason, fromPopup: Bool) {
-        // One question at a time; a link and its new-window request can ask for the same address twice.
-        if let pending = leaveRequest, pending.url == url { return }
-        leaveRequest = LeaveRequest(url: url, reason: reason, fromPopup: fromPopup)
-    }
-
     func didStartLoading() { loadError = nil }
 
     func didFail(_ error: any Error) {
-        let nsError = error as NSError
         // Cancelled loads and loads this space refused on purpose are not failures.
-        if nsError.domain == NSURLErrorDomain, nsError.code == NSURLErrorCancelled { return }
-        if nsError.domain == WKError.errorDomain, nsError.code == 102 { return } // frame load interrupted by policy
-        loadError = nsError.localizedDescription
+        guard WebSpaceLoadErrorFilter.shouldShow(error) else { return }
+        loadError = (error as NSError).localizedDescription
     }
 }
 
 /// The space's `WKWebView`: top-level HTTPS navigation in the space's own persistent data store, with the
-/// navigation policy of ADR-0005. No scripts, styles or message handlers are added, and the user agent is WebKit's
+/// navigation policy of ADR-0006. No scripts, styles or message handlers are added, and the user agent is WebKit's
 /// default.
 struct WebSpaceWebView: UIViewRepresentable {
     let space: WebSpace
@@ -249,7 +190,8 @@ struct WebSpaceWebView: UIViewRepresentable {
             webView.navigationDelegate = self
             webView.uiDelegate = self
             webView.allowsBackForwardNavigationGestures = true
-            webView.allowsLinkPreview = true
+            // No long-press previews: a preview loads the link outside this navigation policy.
+            webView.allowsLinkPreview = false
             webView.isInspectable = false
             storeIDs[ObjectIdentifier(webView)] = storeID
             library.webViewOpened(storeID: storeID)
@@ -261,10 +203,15 @@ struct WebSpaceWebView: UIViewRepresentable {
             webView.navigationDelegate = nil
             webView.uiDelegate = nil
             if let popup = model.popup?.webView, popup !== webView { tearDown(popup) }
-            if webView === model.webView { model.detach() }
             if model.popup?.webView === webView {
+                model.questions.popupClosed()
                 model.popup?.invalidate()
                 model.popup = nil
+            }
+            if webView === model.webView {
+                model.detach()
+                // The space is closing: upload copies picked in it are no longer needed.
+                library.uploads.clear()
             }
             guard let storeID = storeIDs.removeValue(forKey: ObjectIdentifier(webView)) else { return }
             // Report after this run-loop turn, once SwiftUI has released the view.
@@ -280,22 +227,31 @@ struct WebSpaceWebView: UIViewRepresentable {
             return frame.isMainFrame ? .mainFrame : .subframe
         }
 
+        /// The frame asking for a new window. Read only for new windows, which a page always starts (WebKit can
+        /// report no source frame for loads the app starts itself).
+        private func opener(of action: WKNavigationAction) -> WebSpaceNavigationRequest.Opener {
+            let source = action.sourceFrame
+            return source.isMainFrame ? .mainFrame : .subframe(host: source.securityOrigin.host)
+        }
+
         // MARK: WKNavigationDelegate
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
             guard let policy else { return .cancel }
+            let target = target(of: navigationAction)
             let request = WebSpaceNavigationRequest(
                 url: navigationAction.request.url,
-                target: target(of: navigationAction),
+                target: target,
                 isUserAction: navigationAction.navigationType == .linkActivated || navigationAction.navigationType == .formSubmitted,
-                isDownload: navigationAction.shouldPerformDownload
+                isDownload: navigationAction.shouldPerformDownload,
+                opener: target == .newWindow ? opener(of: navigationAction) : .mainFrame
             )
             switch policy.decide(request) {
             case .allow, .openPopup:
                 // `.openPopup` continues to `createWebViewWith`, which opens the window.
                 return .allow
             case let .askToLeave(url, reason):
-                model.requestLeave(url, reason: reason, fromPopup: isPopup(webView))
+                model.questions.requestLeave(url, reason: reason, fromPopup: isPopup(webView), popupIsOpen: model.popup != nil)
                 return .cancel
             case .block:
                 return .cancel
@@ -315,7 +271,7 @@ struct WebSpaceWebView: UIViewRepresentable {
             case .allow, .openPopup:
                 return .allow
             case let .askToLeave(url, reason):
-                model.requestLeave(url, reason: reason, fromPopup: isPopup(webView))
+                model.questions.requestLeave(url, reason: reason, fromPopup: isPopup(webView), popupIsOpen: model.popup != nil)
                 return .cancel
             case .block:
                 return .cancel
@@ -350,7 +306,8 @@ struct WebSpaceWebView: UIViewRepresentable {
             let request = WebSpaceNavigationRequest(
                 url: navigationAction.request.url,
                 target: .newWindow,
-                isUserAction: navigationAction.navigationType == .linkActivated
+                isUserAction: navigationAction.navigationType == .linkActivated,
+                opener: opener(of: navigationAction)
             )
             switch policy.decide(request) {
             case .openPopup, .allow:
@@ -363,10 +320,11 @@ struct WebSpaceWebView: UIViewRepresentable {
                 // to the page that opened it, as sign-in popups do.
                 let popup = WKWebView(frame: .zero, configuration: configuration)
                 configure(popup, storeID: storeIDs[ObjectIdentifier(webView)] ?? library.space(id: spaceID)?.dataStoreID ?? UUID())
-                model.popup = PopupWindow(webView: popup)
+                let openerHost = navigationAction.sourceFrame.securityOrigin.host
+                model.popup = PopupWindow(webView: popup, openerHost: openerHost.isEmpty ? webView.url?.host(percentEncoded: false) : openerHost)
                 return popup
             case let .askToLeave(url, reason):
-                model.requestLeave(url, reason: reason, fromPopup: isPopup(webView))
+                model.questions.requestLeave(url, reason: reason, fromPopup: isPopup(webView), popupIsOpen: model.popup != nil)
                 return nil
             case .block:
                 return nil
@@ -383,9 +341,9 @@ struct WebSpaceWebView: UIViewRepresentable {
             initiatedByFrame frame: WKFrameInfo
         ) async {
             await withCheckedContinuation { continuation in
-                model.pageDialog = PageDialog(host: frame.securityOrigin.host, message: message, isConfirm: false, fromPopup: isPopup(webView)) { _ in
+                model.questions.present(PageDialog(host: frame.securityOrigin.host, message: message, isConfirm: false, fromPopup: isPopup(webView)) { _ in
                     continuation.resume()
-                }
+                })
             }
         }
 
@@ -395,9 +353,9 @@ struct WebSpaceWebView: UIViewRepresentable {
             initiatedByFrame frame: WKFrameInfo
         ) async -> Bool {
             await withCheckedContinuation { continuation in
-                model.pageDialog = PageDialog(host: frame.securityOrigin.host, message: message, isConfirm: true, fromPopup: isPopup(webView)) { confirmed in
+                model.questions.present(PageDialog(host: frame.securityOrigin.host, message: message, isConfirm: true, fromPopup: isPopup(webView)) { confirmed in
                     continuation.resume(returning: confirmed)
-                }
+                })
             }
         }
 
@@ -436,9 +394,9 @@ struct WebSpaceWebView: UIViewRepresentable {
             initiatedByFrame frame: WKFrameInfo
         ) async -> [URL]? {
             await withCheckedContinuation { continuation in
-                model.filePick = FilePickRequest(allowsMultiple: parameters.allowsMultipleSelection) { urls in
+                model.questions.present(FilePickRequest(allowsMultiple: parameters.allowsMultipleSelection, fromPopup: isPopup(webView)) { urls in
                     continuation.resume(returning: urls)
-                }
+                })
             }
         }
     }

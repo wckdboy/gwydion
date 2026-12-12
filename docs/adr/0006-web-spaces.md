@@ -1,8 +1,18 @@
-# ADR-0005: Web spaces (experimental)
+# ADR-0006: Web spaces (experimental)
 
 - **Status / date / owner:** Proposed (issue #43) · 2026-12-12 · Owner: `wckdboy/gwydion` repository owner. Ships
   behind Settings → Experimental → Web spaces, off by default, until verified on physical devices and
   policy-reviewed (AGENTS.md: "Web-space isolation").
+- **Charter gate and release blocker:**
+  - The owner explicitly asked for this feature on 2026-12-12 ("way more social media platforms by embedding a web
+    browser / store a cookie / sign-in").
+  - AGENTS.md keeps experimental web spaces disabled until they are verified on physical devices and
+    policy-reviewed. The Settings switch is that gate: it is off by default and nothing loads until the user turns
+    it on.
+  - The switch ships in internal TestFlight builds, so the owner can work through the physical-device checklist
+    below on real devices.
+  - Before any App Store submission, every item of that checklist must pass and this ADR must be Accepted. Until
+    then this is a release blocker (`docs/release.md`).
 
 ## Context and constraints
 
@@ -64,7 +74,13 @@ Binding constraints:
      starts. It is retried when its last web view closes and on the next launch, so a failure or crash never leaves a
      signed-in store behind unnoticed.
    - **"Remove All Spaces"** (Settings → Experimental): deletes every space's store and any other store the app has
-     created (`WKWebsiteDataStore.allDataStoreIdentifiers`). No other feature uses identified stores.
+     created (`WKWebsiteDataStore.allDataStoreIdentifiers`). No other feature uses identified stores. It is shown
+     whenever a space exists or any store is on the device, so a signed-in store is never left with no way to
+     delete it, for example after the saved spaces could not be read.
+   - **Launch cleanup** (`cleanUpAtLaunch`, even while the switch is off): every store that no space owns is queued
+     for deletion, pending deletions are retried, and a pending deletion of a store that no longer exists is dropped.
+     WebKit is not asked at all when no space state was ever saved, so people who never use web spaces do not load
+     it at launch.
    - **Turning the switch off** hides the tab and keeps spaces and their data.
 
 5. **Navigation policy** (`WebSpaceNavigationPolicy`, pure and unit-tested):
@@ -75,13 +91,18 @@ Binding constraints:
      - Any other HTTPS site asks: "Open in Browser", "Allow <site> in This Space" (saved on that space) or
        "Cancel".
      - Plain `http` asks to open in the browser.
-     - Private, loopback and local-network hosts are refused (`URLValidator.isLocalOrPrivateHost`).
+     - Local addresses are refused (`BlockReason.localAddress`, `URLValidator.isLocalOrPrivateHost`). This checks
+       the address text only: private, loopback and link-local IP literals and local names such as `localhost` and
+       `*.local`. See "Local network" under Consequences for what it does not cover.
    - **Subframes:**
      - HTTPS frames (players, captchas, sign-in widgets) and page-generated `blob:`/`data:` frames are allowed.
      - `http` frames and local hosts are refused.
    - **New windows** (`target=_blank`, `window.open`):
-     - In-space and sign-in addresses, and empty script-opened windows, open as an in-space popup sheet. The popup
-       uses the configuration WebKit passes in (same store), so OAuth popups can report back to their opener.
+     - In-space and sign-in addresses open as an in-space popup sheet. The popup uses the configuration WebKit
+       passes in (same store), so OAuth popups can report back to their opener.
+     - A blank window (no address, or `about:blank`) shows only what its opener writes into it. It opens only when
+       the page itself (the main frame) asks, or an embedded frame whose security origin is one of the space's
+       hosts or a sign-in host. A third-party frame (an ad or embed) cannot open one (`BlockReason.untrustedOpener`).
      - Other addresses ask.
      - WebKit's own popup blocker stays on (`javaScriptCanOpenWindowsAutomatically = false`).
      - Only one popup is open at a time.
@@ -94,18 +115,34 @@ Binding constraints:
 
 6. **Browser surface** (`WebSpaceBrowser`, full screen with system Liquid Glass toolbars):
    - **Origin bar:** the page's real host (never its title) with a lock, or a warning when content is not all
-     secure. Popups show their own origin bar.
+     secure. Popups show their own origin bar, always with "Opened by <opener's host>". A popup with no web address
+     of its own (nil or `about:`) shows "No web address" with the warning, never a lock (`WebSpacePopupOrigin`).
+   - **Long-press link previews are off** (`allowsLinkPreview = false`): a preview would load the link outside this
+     navigation policy.
    - **Controls:** back, forward, reload/stop, Share Link, Open in Browser, About This Space, Sign Out and Clear Data.
-   - **Progress and errors:** a progress bar, and an error state with Try Again and Open in Browser.
+   - **Progress and errors:** a progress bar, and an error state with Try Again and Open in Browser. Cancelled loads
+     (`NSURLErrorCancelled`) and loads the space refused on purpose (`WebKitErrorDomain` 100–102, and 204 for media
+     handed to the player) show no error (`WebSpaceLoadErrorFilter`).
    - **Media and Low Data Mode:** inline media and Picture in Picture are allowed. Sound always waits for a tap. In
      Low Data Mode (read with `NWPathMonitor` before the view is created), all media waits for a tap. WebKit has no
      public Low Data Mode switch.
    - **Configuration:** WebKit's default user agent (no spoofing), fraudulent-website warnings on,
      `upgradeKnownHostsToHTTPS`, no data detectors, not inspectable.
-   - **Page `alert()`/`confirm()`** are shown natively, titled "<host> says". `prompt()` is declined.
+   - **Page `alert()`/`confirm()`** are shown natively, titled "<host> says" ("This page says" when the frame has no
+     host). `prompt()` is declined. One dialog, one file picker and one leave question at a time
+     (`WebSpaceQuestions`):
+     - a new dialog or file picker first answers the waiting one with its default (cancel, `false`, no files);
+     - a popup's dialog, picker and question are answered when the popup closes, and everything when the space
+       closes, so WebKit is never left waiting;
+     - while a leave question is showing, new leave requests are ignored, so a page cannot swap its address under the
+       user's finger.
    - **Permissions:** camera, microphone and motion are denied. The app declares no capture use.
-   - **Uploads:** `<input type=file>` opens a Files picker. Picked files are copied to a temporary folder, so the
-     system's camera option, which needs an undeclared permission, never appears.
+   - **Uploads:** `<input type=file>` opens a Files picker, over the popup when the popup asked. Picked files are
+     copied to a temporary folder, so the system's camera option, which needs an undeclared permission, never
+     appears. Each copy gets its own folder, so two files with the same name both upload. The folder
+     (`tmp/WebSpaceUploads`, `WebSpaceUploads`) is deleted when a space closes, at launch and by Remove All Spaces.
+   - **Accessibility:** the web view carries no accessibility label of its own, which could make the page a single
+     element and hide it from VoiceOver. The chrome around it is labelled.
    - **Session note:** "You've been here n min" in the toolbar. It is counted by Gwydion while the space is on screen
      (background time excluded), shown from one minute, never an alert, and can be turned off on the Spaces screen.
    - **Honest label:** shown the first time a space opens, and in About This Space: "This is the X website, signed in
@@ -132,6 +169,8 @@ Binding constraints:
    - **Custom spaces:** any HTTPS site, validated with `URLValidator.validateFetchURL` (no private hosts, no embedded
      credentials) plus an HTTPS-only check. The site's host, without `www.`/`m.`/`mobile.`, and its subdomains open in
      place.
+   - **About This Space** lists the space's hosts and, separately, the shared sign-in hosts (`accounts.google.com`,
+     `appleid.apple.com`) that open inside every space.
 
 8. **Explicitly not done:**
    - no user scripts;
@@ -142,11 +181,17 @@ Binding constraints:
    - no cookie-store or website-data access beyond deleting a store;
    - no website-data export or restore (the iOS 26 data-export API is not used);
    - no custom user agent;
+   - no snapshots, web archives, PDFs or find-in-page;
+   - no app-supplied HTML, file URLs or URL scheme handlers, and no downloads;
    - no scraping, headless loading or DOM reading;
    - no notifications;
    - nothing from a space enters editions, search, filters or the database.
 
-   `check_architecture.py` fails the build if any of these WebKit APIs appears in the package.
+   `scripts/check_architecture.py` fails `eng verify` and CI if any of these WebKit APIs appears in the package, if
+   WebKit is imported anywhere else (including `Apps/`), or if WebKit is re-exported (`@_exported import`). The
+   check is a heuristic: a text search for known API names, plus key-value coding with a computed key or a key
+   naming one of them. It catches accidental use and obvious workarounds, not deliberately obfuscated code; code
+   review stays the real gate.
 
 ## Alternatives and tradeoffs
 
@@ -169,6 +214,15 @@ Binding constraints:
     not work. The site's own sign-in and Open in Browser remain.
   - Platforms can also block or degrade `WKWebView` sessions at any time.
   - Gwydion does not work around either (no user-agent spoofing), and must not.
+- **Local network (residual risk).** The navigation policy refuses only addresses whose text names the local
+  network (IP literals and local names). It does not see:
+  - public-looking hostnames that resolve to private addresses (DNS rebinding and similar);
+  - `fetch`, XHR, WebSocket, image and other subresource requests, which never reach the navigation delegate.
+
+  A content rule list could block some of these, but this ADR rules content blockers out; changing that is an
+  amendment for the owner. The real backstop is iOS's Local Network privacy permission, which asks the user before
+  the app, including its web views, reaches devices on the local network. The `ws`/`wss` case in the policy only
+  refuses a link or window pointed at a WebSocket address.
 - **Tracking:** the websites' own tracking, cookies and ads apply inside a space. Disclosed in the opt-in alert,
   About This Space and the privacy policy.
 - **iCloud and device backups** of the app container may include the stores' data, like Safari-equivalent website
@@ -189,13 +243,15 @@ Binding constraints:
 ## Verification / rollback
 
 - **Unit tests** (`swift test --filter GwydionWebSpacesTests`):
-  - navigation policy: allowed hosts, look-alike hosts, HTTPS enforcement, local network, subframes, popups, schemes,
-    app links, downloads;
+  - navigation policy: allowed hosts, look-alike hosts, HTTPS enforcement, local addresses, subframes, popups and
+    blank-popup openers, schemes, app links, downloads;
+  - load-error filter, popup origin display, page questions (dialogs, file picks, leave prompt), upload copies;
   - catalog: HTTPS, hosts, coverage of requested platforms;
   - custom-address validation reusing `URLValidator`;
   - the live `WebKitDataStores` listing and deleting before any web view exists (the crash above);
   - store lifecycle with fakes: unique stores, sign-out rotation, deletion only after teardown, pending removals
-    saved and retried, remove-all including orphans, persistence.
+    saved and retried, remove-all including orphans, orphans deleted at launch, Remove All offered for orphans,
+    persistence.
 - **UI test** (`GwydionWebSpacesUITests`): the gate (off by default, explaining alert), the Spaces tab, adding a
   custom and a catalog space, an `http` address refused, switch off keeps spaces, Remove All Spaces. No space is
   opened, so no network.

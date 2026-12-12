@@ -114,7 +114,8 @@ struct SettingsView: View {
                             Label(LocalizedStringResource("Web spaces", bundle: .module), systemImage: "globe")
                         }
                         .accessibilityIdentifier("settings-web-spaces")
-                        if !model.webSpaces.spaces.isEmpty {
+                        // Also when no space is listed but stores remain (saved spaces unreadable, a failed deletion).
+                        if model.webSpaces.hasStoredData {
                             Button(LocalizedStringResource("Remove All Spaces", bundle: .module), role: .destructive) {
                                 confirmingRemoveAllSpaces = true
                             }
@@ -147,6 +148,7 @@ struct SettingsView: View {
             }
             .gwydionBackdrop()
             .task { imageCacheBytes = await model.imageCacheBytes() }
+            .task { await model.webSpaces.refreshStoreInventory() }
             .alert(
                 Text("Turn on YouTube channels?", bundle: .module),
                 isPresented: $confirmingYouTube

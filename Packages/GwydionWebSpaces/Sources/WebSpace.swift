@@ -1,7 +1,7 @@
 import Foundation
 import GwydionCore
 
-/// A web space: one website opened in its own isolated browser surface (GWYDION.md §§7, 9; ADR-0005).
+/// A web space: one website opened in its own isolated browser surface (GWYDION.md §§7, 9; ADR-0006).
 ///
 /// The space owns a persistent website data store, named by `dataStoreID`, so its sign-in and cookies survive
 /// relaunches and are never shared with another space or with Safari. Gwydion never reads that store; it can only

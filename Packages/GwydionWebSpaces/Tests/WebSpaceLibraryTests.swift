@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import GwydionWebSpaces
 
-// Issue #43 / ADR-0005: data-store lifecycle of web spaces, behind protocols (no WebKit stores are touched).
+// Issue #43 / ADR-0006: data-store lifecycle of web spaces, behind protocols (no WebKit stores are touched).
 
 @MainActor
 private final class FakeDataStores: WebsiteDataStoreManaging {
@@ -16,13 +16,19 @@ private final class FakeDataStores: WebsiteDataStoreManaging {
         existing.remove(id)
     }
 
-    func allStoreIDs() async -> [UUID] { Array(existing) }
+    var listings = 0
+
+    func allStoreIDs() async -> [UUID] {
+        listings += 1
+        return Array(existing)
+    }
 }
 
 @MainActor
 private final class MemoryState: WebSpaceStatePersisting {
     var state = WebSpaceLibraryState()
     var saves = 0
+    var hasSavedState = true
 
     func load() -> WebSpaceLibraryState { state }
     func save(_ state: WebSpaceLibraryState) {
@@ -32,8 +38,13 @@ private final class MemoryState: WebSpaceStatePersisting {
 }
 
 @MainActor
-private func makeLibrary(_ state: MemoryState = MemoryState(), _ stores: FakeDataStores = FakeDataStores()) -> (WebSpaceLibrary, MemoryState, FakeDataStores) {
-    (WebSpaceLibrary(persistence: state, dataStores: stores), state, stores)
+private func makeLibrary(
+    _ state: MemoryState = MemoryState(),
+    _ stores: FakeDataStores = FakeDataStores(),
+    uploads: WebSpaceUploads = WebSpaceUploads(root: FileManager.default.temporaryDirectory
+        .appendingPathComponent("gwydion-tests-uploads-\(UUID().uuidString)", isDirectory: true))
+) -> (WebSpaceLibrary, MemoryState, FakeDataStores) {
+    (WebSpaceLibrary(persistence: state, dataStores: stores, uploads: uploads), state, stores)
 }
 
 @MainActor
@@ -140,6 +151,107 @@ struct WebSpaceLibraryTests {
         #expect(state.state.pendingStoreRemovals.isEmpty)
     }
 
+    @Test("At launch, stores no space owns are deleted (for example after the saved spaces could not be read)")
+    func orphansDeletedAtLaunch() async {
+        let state = MemoryState(), stores = FakeDataStores()
+        let (library, _, _) = makeLibrary(state, stores)
+        let kept = library.add(WebSpaceCatalog.suggestion(id: "x")!)
+        let orphan = UUID(), lostAfterUnreadableState = UUID()
+        stores.existing = [kept.dataStoreID, orphan, lostAfterUnreadableState]
+
+        let (relaunched, _, _) = makeLibrary(state, stores)
+        await relaunched.cleanUpAtLaunch()
+        #expect(Set(stores.removed) == [orphan, lostAfterUnreadableState])
+        #expect(stores.existing == [kept.dataStoreID])
+        #expect(relaunched.space(id: kept.id) != nil)
+        #expect(state.state.pendingStoreRemovals.isEmpty)
+        #expect(relaunched.storedDataStoreCount == 1)
+    }
+
+    @Test("An orphan still used by a web view is not deleted at launch")
+    func orphanInUseKept() async {
+        let (library, _, stores) = makeLibrary()
+        let orphan = UUID()
+        stores.existing = [orphan]
+        library.webViewOpened(storeID: orphan)
+        await library.cleanUpAtLaunch()
+        #expect(stores.removed.isEmpty)
+    }
+
+    @Test("A failed orphan deletion is saved and retried")
+    func orphanDeletionFailureSaved() async {
+        let (library, state, stores) = makeLibrary()
+        let orphan = UUID()
+        stores.existing = [orphan]
+        stores.failing = [orphan]
+        await library.cleanUpAtLaunch()
+        #expect(state.state.pendingStoreRemovals == [orphan])
+        #expect(library.hasStoredData)
+        stores.failing = []
+        await library.resumePendingRemovals()
+        #expect(stores.removed == [orphan])
+    }
+
+    @Test("Remove All is offered whenever a store exists, even with no space listed")
+    func removeAllOfferedForOrphans() async {
+        let (library, _, stores) = makeLibrary()
+        await library.refreshStoreInventory()
+        #expect(!library.hasStoredData)
+        stores.existing = [UUID()]
+        await library.refreshStoreInventory()
+        #expect(library.spaces.isEmpty)
+        #expect(library.hasStoredData)
+        await library.removeAll()
+        #expect(stores.existing.isEmpty)
+        #expect(!library.hasStoredData)
+    }
+
+    @Test("A pending deletion of a store that does not exist is dropped, not retried forever")
+    func missingStoreForgotten() async {
+        let (library, state, stores) = makeLibrary()
+        let neverOpened = library.add(WebSpaceCatalog.suggestion(id: "x")!)
+        stores.failing = [neverOpened.dataStoreID] // WebKit refuses: there is no such store
+        await library.remove(spaceID: neverOpened.id)
+        #expect(state.state.pendingStoreRemovals == [neverOpened.dataStoreID])
+        await library.cleanUpAtLaunch()
+        #expect(library.pendingStoreRemovals.isEmpty)
+        #expect(state.state.pendingStoreRemovals.isEmpty)
+        #expect(!library.hasStoredData)
+    }
+
+    @Test("Without any saved state, launch does not ask WebKit for stores")
+    func noSavedStateSkipsWebKit() async {
+        let state = MemoryState(), stores = FakeDataStores()
+        state.hasSavedState = false
+        stores.existing = [UUID()] // would be deleted if asked
+        let (library, _, _) = makeLibrary(state, stores)
+        await library.cleanUpAtLaunch()
+        await library.refreshStoreInventory()
+        #expect(stores.removed.isEmpty)
+        #expect(stores.listings == 0)
+        #expect(!library.hasStoredData)
+    }
+
+    @Test("Upload copies are deleted at launch and by Remove All")
+    func uploadsCleared() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("gwydion-tests-uploads-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let uploads = WebSpaceUploads(root: root)
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("gwydion-upload-\(UUID().uuidString).txt")
+        try Data("hello".utf8).write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+
+        let (library, _, _) = makeLibrary(uploads: uploads)
+        _ = try uploads.copies(of: [source])
+        #expect(FileManager.default.fileExists(atPath: root.path))
+        await library.cleanUpAtLaunch()
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+
+        _ = try uploads.copies(of: [source])
+        await library.removeAll()
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+    }
+
     @Test("Turning the feature off keeps spaces: the library only changes on explicit removal")
     func keepsSpacesUntilRemoved() {
         let state = MemoryState()
@@ -196,5 +308,45 @@ struct WebSpaceLibraryTests {
         let space = WebSpaceCatalog.suggestion(id: "x")!.makeSpace()
         persistence.save(WebSpaceLibraryState(spaces: [space]))
         #expect(persistence.load().spaces == [space])
+    }
+}
+
+@Suite("Web space upload copies")
+struct WebSpaceUploadsTests {
+    @Test("Two picked files with the same name are both copied, under their own names")
+    func sameNameBothCopied() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("gwydion-tests-uploads-\(UUID().uuidString)")
+        let sources = fm.temporaryDirectory.appendingPathComponent("gwydion-tests-sources-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root); try? fm.removeItem(at: sources) }
+        let a = sources.appendingPathComponent("a/photo.jpg"), b = sources.appendingPathComponent("b/photo.jpg")
+        for (file, text) in [(a, "first"), (b, "second")] {
+            try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+        }
+        let uploads = WebSpaceUploads(root: root)
+        let copies = try uploads.copies(of: [a, b])
+        #expect(copies.count == 2)
+        #expect(copies.map(\.lastPathComponent) == ["photo.jpg", "photo.jpg"])
+        #expect(copies[0] != copies[1])
+        #expect(try String(contentsOf: copies[0], encoding: .utf8) == "first")
+        #expect(try String(contentsOf: copies[1], encoding: .utf8) == "second")
+        #expect(copies.allSatisfy { $0.path.hasPrefix(root.path) })
+        uploads.clear()
+        #expect(!fm.fileExists(atPath: root.path))
+    }
+
+    @Test("A failed copy leaves nothing behind")
+    func failedCopyCleansUp() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("gwydion-tests-uploads-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let source = fm.temporaryDirectory.appendingPathComponent("gwydion-upload-\(UUID().uuidString).txt")
+        try Data("x".utf8).write(to: source)
+        defer { try? fm.removeItem(at: source) }
+        let missing = fm.temporaryDirectory.appendingPathComponent("gwydion-missing-\(UUID().uuidString)")
+        #expect(throws: (any Error).self) { try WebSpaceUploads(root: root).copies(of: [source, missing]) }
+        let left = (try? fm.contentsOfDirectory(atPath: root.path)) ?? []
+        #expect(left.isEmpty)
     }
 }

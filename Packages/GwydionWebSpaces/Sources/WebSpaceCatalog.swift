@@ -1,6 +1,6 @@
 import Foundation
 
-/// A suggested web space: a closed social website the user can open in its own isolated space (ADR-0005).
+/// A suggested web space: a closed social website the user can open in its own isolated space (ADR-0006).
 ///
 /// Only sites whose website works in a mobile browser are suggested. Each start URL is the platform's own HTTPS
 /// address. `hosts` are the platform's own domains plus the sign-in and media (CDN) domains it navigates through;
@@ -36,10 +36,10 @@ public struct WebSpaceExclusion: Identifiable, Hashable, Sendable {
 public enum WebSpaceCatalog {
     /// Sign-in providers that many sites hand over to ("Sign in with Google / Apple"). They open inside every space,
     /// with that space's own data store, so the sign-in lands back in the space. Google may refuse to sign in
-    /// inside an embedded browser; the site's own sign-in or Open in Safari remain (ADR-0005).
+    /// inside an embedded browser; the site's own sign-in or Open in Safari remain (ADR-0006).
     public static let sharedSignInHosts = ["accounts.google.com", "appleid.apple.com"]
 
-    /// Suggested spaces, in picker order. Checked 2026-12-12 (ADR-0005).
+    /// Suggested spaces, in picker order. Checked 2026-12-12 (ADR-0006).
     public static let suggestions: [WebSpaceSuggestion] = [
         WebSpaceSuggestion(id: "x", title: "X", startURL: "https://x.com/", hosts: ["x.com", "twitter.com", "t.co", "twimg.com"]),
         WebSpaceSuggestion(

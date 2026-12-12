@@ -30,7 +30,7 @@ public final class AppModel {
     let feedResolver: FeedResolver
     /// Feed images (ADR-0003): its own strict SSRF-safe client, memory + on-disk caches.
     let images: ImagePipeline
-    /// Experimental web spaces (ADR-0005): the user's spaces and their isolated website data stores.
+    /// Experimental web spaces (ADR-0006): the user's spaces and their isolated website data stores.
     public let webSpaces: WebSpaceLibrary
 
     // State
@@ -206,10 +206,9 @@ public final class AppModel {
         await reload()
         if case .failed = phase { return }
         phase = .ready
-        // Finish deleting web-space data stores a previous run could not (ADR-0005), even while the switch is off.
-        if !webSpaces.pendingStoreRemovals.isEmpty {
-            Task { await webSpaces.resumePendingRemovals() }
-        }
+        // Web spaces (ADR-0006), even while the switch is off: delete upload copies and data stores no space owns,
+        // and finish deletions a previous run could not.
+        Task { await webSpaces.cleanUpAtLaunch() }
         if !sources.isEmpty, isStale {
             await refresh(reason: .launch)
         }

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import GwydionWebSpaces
 
-// Issue #43 / ADR-0005: navigation rules for a web space. Pure logic; no web view, no network.
+// Issue #43 / ADR-0006: navigation rules for a web space. Pure logic; no web view, no network.
 
 private func url(_ string: String) -> URL { URL(string: string)! }
 
@@ -58,12 +58,12 @@ struct WebSpaceNavigationPolicyTests {
         #expect(window("http://example.com/") == .askToLeave(url("http://example.com/"), .insecure))
     }
 
-    @Test("Private and local network addresses are refused", arguments: [
+    @Test("Private and local addresses (IP literals, local names) are refused", arguments: [
         "https://localhost/", "https://192.168.1.1/", "https://10.0.0.8/admin", "http://127.0.0.1:8080/", "https://router.local/",
     ])
-    func localNetworkBlocked(_ address: String) {
-        #expect(main(address) == .block(.localNetwork))
-        #expect(frame(address) == .block(.localNetwork))
+    func localAddressesBlocked(_ address: String) {
+        #expect(main(address) == .block(.localAddress))
+        #expect(frame(address) == .block(.localAddress))
     }
 
     @Test("Embedded HTTPS frames belong to the page")
@@ -82,6 +82,32 @@ struct WebSpaceNavigationPolicyTests {
         #expect(window("https://x.com/i/oauth2/authorize") == .openPopup)
         #expect(window("https://accounts.google.com/signin") == .openPopup)
         #expect(window("https://example.com/article") == .askToLeave(url("https://example.com/article"), .otherWebsite))
+    }
+
+    @Test("Blank popups: only the page itself or a frame from the space's hosts may open one")
+    func blankPopupOpeners() {
+        func blank(_ address: String?, _ opener: WebSpaceNavigationRequest.Opener) -> WebSpaceNavigationDecision {
+            policy.decide(WebSpaceNavigationRequest(url: address.map(url), target: .newWindow, opener: opener))
+        }
+        for address in [nil, "about:blank"] {
+            #expect(blank(address, .mainFrame) == .openPopup)
+            #expect(blank(address, .subframe(host: "x.com")) == .openPopup)
+            #expect(blank(address, .subframe(host: "platform.twitter.com")) == .openPopup)
+            #expect(blank(address, .subframe(host: "accounts.google.com")) == .openPopup)
+            // A third-party ad or embed frame cannot open a window it fills itself, with no address to show.
+            #expect(blank(address, .subframe(host: "ads.example.net")) == .block(.untrustedOpener))
+            #expect(blank(address, .subframe(host: "")) == .block(.untrustedOpener))
+        }
+        // A real address is judged on its own host, whoever opens it.
+        #expect(blank("https://x.com/i/flow/login", .subframe(host: "ads.example.net")) == .openPopup)
+        #expect(blank("https://ads.example.net/landing", .subframe(host: "ads.example.net"))
+            == .askToLeave(url("https://ads.example.net/landing"), .otherWebsite))
+    }
+
+    @Test("WebSocket addresses never navigate; they are not offered to another app either")
+    func webSocketLinks() {
+        #expect(main("wss://x.com/socket", tap: true) == .block(.unsupportedScheme))
+        #expect(window("ws://x.com/socket") == .block(.unsupportedScheme))
     }
 
     @Test("data:, blob:, file: and javascript: never become pages")
@@ -120,5 +146,56 @@ struct WebSpaceNavigationPolicyTests {
         space.allowedHosts.append("example.org")
         let updated = WebSpaceNavigationPolicy(space: space)
         #expect(updated.decide(WebSpaceNavigationRequest(url: url("https://www.example.org/"), target: .mainFrame)) == .allow)
+    }
+}
+
+@Suite("Web space load errors")
+struct WebSpaceLoadErrorFilterTests {
+    @Test("Cancelled and policy-refused loads show no error screen", arguments: [
+        (NSURLErrorDomain, NSURLErrorCancelled),
+        ("WebKitErrorDomain", 100),
+        ("WebKitErrorDomain", 101),
+        ("WebKitErrorDomain", 102),
+        ("WebKitErrorDomain", 204),
+    ])
+    func ignored(_ domain: String, _ code: Int) {
+        #expect(!WebSpaceLoadErrorFilter.shouldShow(domain: domain, code: code))
+        #expect(!WebSpaceLoadErrorFilter.shouldShow(NSError(domain: domain, code: code)))
+    }
+
+    @Test("Real failures show the error screen", arguments: [
+        (NSURLErrorDomain, NSURLErrorNotConnectedToInternet),
+        (NSURLErrorDomain, NSURLErrorTimedOut),
+        (NSURLErrorDomain, NSURLErrorServerCertificateUntrusted),
+        ("WebKitErrorDomain", 103),
+        ("WKErrorDomain", 102),
+    ])
+    func shown(_ domain: String, _ code: Int) {
+        #expect(WebSpaceLoadErrorFilter.shouldShow(domain: domain, code: code))
+    }
+}
+
+@Suite("Web space popup origin")
+struct WebSpacePopupOriginTests {
+    @Test("A popup with no web address is never shown as secure, and names its opener")
+    func blankIsNotSecure() {
+        for address in [nil, "about:blank", "about:srcdoc"] {
+            let origin = WebSpacePopupOrigin(url: address.map(url), hasOnlySecureContent: true, openerHost: "x.com")
+            #expect(origin.host == nil)
+            #expect(!origin.isSecure)
+            #expect(origin.openerHost == "x.com")
+        }
+    }
+
+    @Test("An HTTPS popup shows its host and a lock only when all content is secure")
+    func httpsPopup() {
+        let page = url("https://accounts.google.com/signin")
+        let secure = WebSpacePopupOrigin(url: page, hasOnlySecureContent: true, openerHost: "x.com")
+        #expect(secure.host == "accounts.google.com" && secure.isSecure)
+        #expect(!WebSpacePopupOrigin(url: page, hasOnlySecureContent: false, openerHost: nil).isSecure)
+        let insecure = WebSpacePopupOrigin(url: url("http://example.com/"), hasOnlySecureContent: true, openerHost: "")
+        #expect(insecure.host == "example.com" && !insecure.isSecure)
+        #expect(insecure.openerHost == nil)
+        #expect(WebSpacePopupOrigin(url: url("data:text/html,hi"), hasOnlySecureContent: true, openerHost: nil).host == nil)
     }
 }

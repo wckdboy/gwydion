@@ -44,6 +44,13 @@ public struct WebSpaceLibraryState: Codable, Equatable, Sendable {
 public protocol WebSpaceStatePersisting: AnyObject {
     func load() -> WebSpaceLibraryState
     func save(_ state: WebSpaceLibraryState)
+    /// State was ever saved here, readable or not. Without it no space was ever added, so no data store can exist,
+    /// and launch skips asking WebKit (which would load it for people who never use web spaces).
+    var hasSavedState: Bool { get }
+}
+
+public extension WebSpaceStatePersisting {
+    var hasSavedState: Bool { true }
 }
 
 /// `UserDefaults` persistence (on-device app preferences, never synced by Gwydion).
@@ -69,9 +76,13 @@ public final class UserDefaultsWebSpaceState: WebSpaceStatePersisting {
         guard let data = try? JSONEncoder().encode(state) else { return }
         defaults.set(data, forKey: key)
     }
+
+    public var hasSavedState: Bool {
+        defaults.object(forKey: key) != nil || defaults.object(forKey: key + ".unreadable") != nil
+    }
 }
 
-/// The user's web spaces and the lifecycle of their data stores (ADR-0005).
+/// The user's web spaces and the lifecycle of their data stores (ADR-0006).
 ///
 /// Store rules:
 /// - Every space has its own data-store identifier; a new space always gets a new one.
@@ -88,21 +99,28 @@ public final class WebSpaceLibrary {
         didSet { if showsSessionTime != oldValue { persist() } }
     }
     private var introducedSpaceIDs: [UUID]
+    /// Website data stores found on the device at the last `refreshStoreInventory()`, owned by a space or not.
+    private var storedStoreIDs: Set<UUID> = []
+    public var storedDataStoreCount: Int { storedStoreIDs.count }
     /// Open web views per data store (main view and popups).
     private var activeViews: [UUID: Int] = [:]
 
     private let persistence: any WebSpaceStatePersisting
     private let dataStores: any WebsiteDataStoreManaging
+    /// Temporary copies of uploaded files.
+    public let uploads: WebSpaceUploads
     private let now: @Sendable () -> Date
 
     public init(
         persistence: any WebSpaceStatePersisting,
         dataStores: any WebsiteDataStoreManaging,
+        uploads: WebSpaceUploads = WebSpaceUploads(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         let state = persistence.load()
         self.persistence = persistence
         self.dataStores = dataStores
+        self.uploads = uploads
         self.now = now
         spaces = state.spaces
         pendingStoreRemovals = state.pendingStoreRemovals
@@ -178,19 +196,64 @@ public final class WebSpaceLibrary {
         await removePendingStores()
     }
 
-    /// Removes every space and deletes every data store the app has created, including any left behind.
+    /// Removes every space and deletes every data store the app has created, including any left behind, and every
+    /// temporary upload copy.
     public func removeAll() async {
         let known = spaces.map(\.dataStoreID)
         spaces.removeAll()
         introducedSpaceIDs.removeAll()
+        uploads.clear()
         queueRemoval(of: known)
         queueRemoval(of: await dataStores.allStoreIDs())
         await removePendingStores()
+        await refreshStoreInventory()
+        forgetRemovalsOfMissingStores()
     }
 
-    /// Retries deletions that did not finish (call at launch).
+    /// Retries deletions that did not finish.
     public func resumePendingRemovals() async {
         await removePendingStores()
+    }
+
+    /// Launch cleanup: deletes upload copies left by the last run, queues every data store that no space owns (for
+    /// example when the saved spaces could not be read, which would otherwise leave a signed-in store with no way
+    /// to delete it), and retries pending deletions. Runs even while the Web spaces switch is off.
+    public func cleanUpAtLaunch() async {
+        uploads.clear()
+        guard persistence.hasSavedState else { return }
+        let existing = await dataStores.allStoreIDs()
+        // Read after the await: a space added meanwhile owns its store.
+        let owned = Set(spaces.map(\.dataStoreID))
+        let orphans = existing.filter { !owned.contains($0) && !pendingStoreRemovals.contains($0) && !isInUse(storeID: $0) }
+        if !orphans.isEmpty { queueRemoval(of: orphans) }
+        await removePendingStores()
+        await refreshStoreInventory()
+        forgetRemovalsOfMissingStores()
+    }
+
+    /// Re-reads which data stores exist, for `hasStoredData`.
+    public func refreshStoreInventory() async {
+        guard persistence.hasSavedState else {
+            storedStoreIDs = []
+            return
+        }
+        storedStoreIDs = Set(await dataStores.allStoreIDs())
+    }
+
+    /// There is something "Remove All Spaces" would delete: a space, or a data store on the device (even one no
+    /// space owns any more).
+    public var hasStoredData: Bool {
+        !spaces.isEmpty || storedDataStoreCount > 0
+    }
+
+    /// A pending deletion of a store that does not exist (a space that was never opened has no store yet, and a
+    /// failed deletion may have finished anyway) is dropped, so it is not retried forever. Uses the inventory just
+    /// read by `refreshStoreInventory()`.
+    private func forgetRemovalsOfMissingStores() {
+        guard persistence.hasSavedState else { return }
+        let before = pendingStoreRemovals
+        pendingStoreRemovals.removeAll { !storedStoreIDs.contains($0) && !isInUse(storeID: $0) }
+        if pendingStoreRemovals != before { persist() }
     }
 
     /// A web view using `storeID` was created.
