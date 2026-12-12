@@ -108,26 +108,31 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
     /// `removeSource(id:)` and pass them to the image pipeline's `purge(urls:)` so cached media is
     /// removed with the source. URLs still referenced by another source's items are excluded.
     public func cachedMediaURLs(forSourceID sourceID: String) async throws -> [URL] {
-        try await exclusiveMediaURLs(where: "i.source_id = ?", bindings: [.text(sourceID)])
+        try await exclusiveMediaURLs(where: "i.source_id = ?", displacedScope: "d.source_id = ?", bindings: [.text(sourceID)])
     }
 
     /// As `cachedMediaURLs(forSourceID:)`, for every source of an account (`removeAccount(id:)`).
     public func cachedMediaURLs(forAccountID accountID: String) async throws -> [URL] {
         try await exclusiveMediaURLs(
             where: "i.source_id IN (SELECT id FROM sources WHERE account_id = ?)",
+            displacedScope: "d.source_id IN (SELECT id FROM sources WHERE account_id = ?)",
             bindings: [.text(accountID)]
         )
     }
 
-    private func exclusiveMediaURLs(where scope: String, bindings: [SQLiteValue]) async throws -> [URL] {
+    /// `scope` selects the items (alias `i`); `displacedScope` selects the same sources' displaced URLs (alias `d`,
+    /// issue #27). Both take `bindings`.
+    private func exclusiveMediaURLs(where scope: String, displacedScope: String, bindings: [SQLiteValue]) async throws -> [URL] {
         let rows = try await database.query(
             """
             SELECT DISTINCT a.media_url AS url FROM attachments a JOIN items i ON i.id = a.item_id WHERE \(scope)
             UNION
             SELECT DISTINCT a.preview_url AS url FROM attachments a JOIN items i ON i.id = a.item_id
-                WHERE \(scope) AND a.preview_url IS NOT NULL;
+                WHERE \(scope) AND a.preview_url IS NOT NULL
+            UNION
+            SELECT DISTINCT d.url AS url FROM displaced_media d WHERE \(displacedScope);
             """,
-            bindings: bindings + bindings
+            bindings: bindings + bindings + bindings
         )
         let candidates = Set(rows.compactMap { $0.string("url") })
         guard !candidates.isEmpty else { return [] }
@@ -285,7 +290,21 @@ public final class GwydionStore: SourceRepository, ItemRepository, AccountReposi
                     )
                 }
 
-                // Replace attachments for this item inside the same transaction.
+                // Replace attachments for this item inside the same transaction. Image URLs the new set no
+                // longer uses are remembered for the source, so removing it later purges them from the
+                // image cache as well (issue #27).
+                let previous = try db.query(
+                    "SELECT media_url, preview_url FROM attachments WHERE item_id = ?;",
+                    bindings: [.text(targetID)]
+                )
+                let previousURLs = Set(previous.flatMap { [$0.string("media_url"), $0.string("preview_url")] }.compactMap { $0 })
+                let currentURLs = Set(item.attachments.flatMap { [$0.mediaURL.absoluteString, $0.previewURL?.absoluteString] }.compactMap { $0 })
+                for url in previousURLs.subtracting(currentURLs).sorted() {
+                    try db.execute(
+                        "INSERT OR IGNORE INTO displaced_media (source_id, url) VALUES (?, ?);",
+                        bindings: [.text(item.sourceID), .text(url)]
+                    )
+                }
                 try db.execute("DELETE FROM attachments WHERE item_id = ?;", bindings: [.text(targetID)])
                 for (position, attachment) in item.attachments.enumerated() {
                     try db.execute(

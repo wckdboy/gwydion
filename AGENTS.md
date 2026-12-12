@@ -74,7 +74,7 @@ All invariants below derive from [`GWYDION.md`](GWYDION.md) §§1, 3, 6–11, 16
 
 ## Public compatibility
 
-- **Supported API/ABI/schema window:** `TBD` (pre-v1). SQLite schema is at migration v5 and has not shipped; `gwydion-bookmarks/v1` JSON export, OPML export, the `gwydion-filter-rules/v1` rule-set format and the stored filter-reason codes (`SmartFilterReason`) exist but carry no compatibility promise until v1.
+- **Supported API/ABI/schema window:** `TBD` (pre-v1). SQLite schema is at migration v6 and has not shipped; `gwydion-bookmarks/v1` JSON export, OPML export, the `gwydion-filter-rules/v1` rule-set format and the stored filter-reason codes (`SmartFilterReason`) exist but carry no compatibility promise until v1.
 - **Bundle identifier:** `app.gwydion.Gwydion` (confirmed; reverse of the owner's `gwydion.app` domain). Changing it after any TestFlight build is a breaking change.
 - Once released, SQLite migrations must be tested from every supported prior release, and `FeedConnector` contracts plus OPML/JSON/Markdown export schemas are treated as versioned public contracts ([`GWYDION.md`](GWYDION.md) §§4, 7, 8).
 - Use the `contract-guardian` skill for breaking changes.

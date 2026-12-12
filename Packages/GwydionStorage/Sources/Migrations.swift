@@ -214,6 +214,20 @@ public enum GwydionMigrations {
                 WHERE is_filtered = 1 AND filter_explanation IS NOT NULL;
             """
         ),
+        SchemaMigration(
+            version: 6,
+            name: "displaced_media",
+            // Issue #27: when a refresh replaces an item's attachments, the image URLs that are no longer
+            // referenced are remembered per source, so removing the source (or its account) can purge them
+            // from the image cache too. Rows cascade with their source.
+            sql: """
+            CREATE TABLE displaced_media (
+                source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                url TEXT NOT NULL,
+                PRIMARY KEY (source_id, url)
+            ) WITHOUT ROWID;
+            """
+        ),
     ]
 
     public static func apply(to database: SQLiteDatabase, migrations: [SchemaMigration] = all) async throws {

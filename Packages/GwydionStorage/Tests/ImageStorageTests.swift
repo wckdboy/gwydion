@@ -87,4 +87,39 @@ struct ImageAttachmentStorageTests {
         try await store.removeSource(id: "b")
         #expect(try await store.cachedMediaURLs(forSourceID: "a").contains(shared), "no longer shared once b is gone")
     }
+
+    @Test("Images a refresh replaced are still purged with their source, except URLs another source uses (issue #27)")
+    func displacedImagesArePurged() async throws {
+        var social = makeSource("acct-src")
+        social.accountID = "acct"
+        let store = try await makeStore(sources: [makeSource("a"), makeSource("b"), social])
+        func item(_ source: String, _ hash: String, _ urls: [(String, String?)]) -> FeedItem {
+            let id = ContentHasher.stableItemID(sourceID: source, externalID: "1")
+            return FeedItem(
+                id: id, sourceID: source, externalID: "1", publishedAt: t0, ingestedAt: t0,
+                title: "T", summary: "", sanitizedBody: "", contentHash: hash,
+                attachments: urls.enumerated().map { index, pair in
+                    Attachment(id: "\(id)-\(index)", itemID: id, mediaURL: URL(string: pair.0)!, kind: .image,
+                               previewURL: pair.1.flatMap(URL.init(string:)))
+                }
+            )
+        }
+        let base = "https://img.example.com/"
+        _ = try await store.ingest(items: [item("a", "v1", [(base + "a.jpg", base + "a-small.jpg"), (base + "shared.jpg", nil)])],
+                                   cursor: nil, sourceID: "a", fetchedAt: t0)
+        _ = try await store.ingest(items: [item("b", "v1", [(base + "shared.jpg", nil)])], cursor: nil, sourceID: "b", fetchedAt: t0)
+        // The feed swaps its image (A → B) and drops the shared one.
+        _ = try await store.ingest(items: [item("a", "v2", [(base + "b.jpg", nil)])], cursor: nil, sourceID: "a", fetchedAt: t0)
+        #expect(try await store.cachedMediaURLs(forSourceID: "a").map(\.absoluteString) == [
+            base + "a-small.jpg", base + "a.jpg", base + "b.jpg",
+        ], "the replaced image and preview are purged too; shared.jpg is still used by b")
+
+        _ = try await store.ingest(items: [item("acct-src", "v1", [(base + "old.jpg", nil)])], cursor: nil, sourceID: "acct-src", fetchedAt: t0)
+        _ = try await store.ingest(items: [item("acct-src", "v2", [])], cursor: nil, sourceID: "acct-src", fetchedAt: t0)
+        #expect(try await store.cachedMediaURLs(forAccountID: "acct").map(\.absoluteString) == [base + "old.jpg"])
+
+        try await store.removeSource(id: "a")
+        let leftovers = try await store.database.query("SELECT COUNT(*) AS n FROM displaced_media WHERE source_id = 'a';")
+        #expect(leftovers.first?.int("n") == 0, "displaced rows cascade with their source")
+    }
 }
