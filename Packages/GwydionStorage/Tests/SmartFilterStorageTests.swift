@@ -6,11 +6,11 @@ import GwydionCore
 /// Migration v5 (issue #17): repost/reply flags on items and the filter action on edition entries.
 @Suite("Smart filter storage (migration v5)")
 struct SmartFilterStorageTests {
-    @Test("Upgrading a v3 database backfills repost/reply flags and filter actions from stored data")
+    @Test("Upgrading a v4 database backfills repost/reply flags and filter actions from stored data")
     func upgradeFromV3() async throws {
         let database = try SQLiteDatabase(path: ":memory:")
         try await GwydionMigrations.apply(to: database, migrations: GwydionMigrations.all.filter { $0.version <= 4 })
-        #expect(try await GwydionMigrations.currentVersion(of: database) == 3)
+        #expect(try await GwydionMigrations.currentVersion(of: database) == 4)
 
         try await database.executeScript("""
             INSERT INTO sources (id, feed_url, title, provider) VALUES ('s', 'https://s.example.com/feed', 'S', 'mastodon');
