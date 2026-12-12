@@ -323,6 +323,17 @@
         }
       }
     },
+    "No demo image at %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intet demobillede på %@."
+          }
+        }
+      }
+    },
     "No RSS, Atom or JSON Feed was found at that address." : {
       "extractionState" : "manual",
       "localizations" : {

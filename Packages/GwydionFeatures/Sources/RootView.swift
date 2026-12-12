@@ -40,6 +40,11 @@ public struct RootView: View {
         .preferredColorScheme(model.preferences.appearance.colorScheme)
         .environment(\.gwydionImages, model.images)
         .environment(\.gwydionImagePolicy, model.imagePolicy)
+        .environment(\.gwydionMediaPlayback, MediaPlaybackContext(
+            loadImages: model.preferences.loadImages,
+            setting: model.preferences.videoPlayback,
+            path: model.networkPath.conditions
+        ))
         .task { await model.bootstrap() }
         .overlay(alignment: .top) {
             if let notice = model.transientNotice {

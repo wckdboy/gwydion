@@ -18,11 +18,11 @@ struct ItemRow: View {
     @Environment(\.gwydionCardSelected) private var cardSelected
     @Environment(\.gwydionImagePolicy) private var imagePolicy
 
-    /// The lead image, unless the post sits behind a content warning or images are off (lists never offer
-    /// one-off loads; the reader does).
+    /// The lead image or video poster, unless the post sits behind a content warning or images are off (lists
+    /// never offer one-off loads; the reader does). A video shows its poster with a play glyph and duration.
     private var leadImage: Attachment? {
         guard item.contentWarning == nil, imagePolicy != .cacheOnly else { return nil }
-        return item.primaryImage
+        return item.leadVisual
     }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.gwydionOnAccent) private var onAccent
@@ -36,7 +36,7 @@ struct ItemRow: View {
             HStack(alignment: .top, spacing: GwydionSpacing.s) {
                 content
                 if let leadImage, !dynamicTypeSize.isAccessibilitySize {
-                    RemoteImage(attachment: leadImage, maxPointSize: Self.thumbnailSize, placeholderRatio: 1)
+                    LeadVisual(attachment: leadImage, maxPointSize: Self.thumbnailSize, placeholderRatio: 1, isThumbnail: true)
                         .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .padding(.top, GwydionSpacing.xs)
@@ -45,7 +45,7 @@ struct ItemRow: View {
         case .card:
             VStack(alignment: .leading, spacing: GwydionSpacing.s) {
                 if let leadImage {
-                    RemoteImage(attachment: leadImage, maxPointSize: GwydionSpacing.readableWidth, placeholderRatio: Self.heroRatio(leadImage))
+                    LeadVisual(attachment: leadImage, maxPointSize: GwydionSpacing.readableWidth, placeholderRatio: Self.heroRatio(leadImage))
                         .clipShape(RoundedRectangle(cornerRadius: GwydionSpacing.cardRadius - GwydionSpacing.xs, style: .continuous))
                 }
                 content
@@ -188,5 +188,26 @@ struct Timestamp: View {
         .font(.footnote.monospacedDigit())
         .foregroundStyle(onAccent ? GwydionColor.canvas.opacity(0.85) : GwydionColor.muted)
         .help(Text(date, format: .dateTime))
+    }
+}
+
+/// A row's or card's lead visual: the image, or a video's poster with a play glyph and duration (issue #44).
+private struct LeadVisual: View {
+    let attachment: Attachment
+    let maxPointSize: CGFloat
+    let placeholderRatio: CGFloat
+    var isThumbnail = false
+
+    var body: some View {
+        if attachment.kind == .video {
+            VideoPoster(
+                attachment: attachment,
+                maxPointSize: maxPointSize,
+                placeholderRatio: placeholderRatio,
+                glyphSize: isThumbnail ? .small : .regular
+            )
+        } else {
+            RemoteImage(attachment: attachment, maxPointSize: maxPointSize, placeholderRatio: placeholderRatio)
+        }
     }
 }

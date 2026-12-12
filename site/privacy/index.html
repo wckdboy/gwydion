@@ -93,7 +93,12 @@
           <li><strong>You can turn this off.</strong> With the “Load images” setting off, Gwydion downloads no images at all. Images already in the on-device cache may still be shown, without contacting anyone.</li>
           <li><strong>Low Data Mode is respected.</strong> When Low Data Mode is on for your connection, Gwydion does not download images over it.</li>
           <li><strong>Tracking pixels are skipped.</strong> Gwydion never loads images that are not on a secure (<code>https</code>) address, images declared as 3 pixels or smaller, or images from well-known tracking and statistics services. No list of trackers is complete, so some may still get through.</li>
-          <li>Other embedded media, such as audio and video, are not downloaded by the app.</li>
+        </ul>
+        <p><strong>Video and audio.</strong> Video and audio attached to an item (a video in a feed or a Mastodon or Bluesky post, or a podcast episode) never play by themselves. Before you tap play, only the poster image is shown, under the “Images” rules above. When you tap play, Gwydion streams the video or audio from the server that hosts it, using the system’s media player. As with images, that server can see your IP address, the time, the media address and the <code>Gwydion/0.1</code> User-Agent, and it can tell that you played it. For Bluesky videos this is Bluesky’s video service.</p>
+        <ul>
+          <li><strong>Only secure addresses.</strong> Gwydion plays video and audio only from secure (<code>https</code>) addresses on public servers, and sends no cookies, no referrer and no identifier of its own.</li>
+          <li><strong>Not stored.</strong> Streamed video and audio are not saved on the device; nothing is downloaded before you tap play.</li>
+          <li><strong>You decide when it plays.</strong> The “Play video” setting decides what a tap does: “On Wi-Fi” (the default) plays straight away on Wi-Fi, “On Wi-Fi and cellular” also on mobile data, and “Ask each time” never streams without a second tap. On mobile data with “On Wi-Fi”, when Low Data Mode is on, or when “Load images” is off, a tap first explains why nothing was loaded and offers “Play anyway”.</li>
         </ul>
         <p><strong>Opening the original.</strong> If you choose to open an article’s original page, it opens in your browser, where that website’s own privacy practices, cookies and trackers apply.</p>
         <p><strong>Demo mode</strong> uses made-up sample content stored in the app and makes no network requests.</p>
@@ -144,6 +149,7 @@
         <p>If this policy changes, the new version will be published on this page with a new effective date, and a short entry will be added to the changelog below. Changes that affect what data is used will be made before the feature that needs them ships.</p>
         <h3>Changelog</h3>
         <ul>
+          <li><strong>12 December 2026:</strong> added video and audio: they stream from their host only when you tap play, over <code>https</code>, without cookies and without being saved, and the “Play video” setting.</li>
           <li><strong>12 December 2026:</strong> described the extra pages checked for GitLab links and fediverse handles (GoToSocial).</li>
           <li><strong>12 December 2026:</strong> added the YouTube setting: off by default; when on, what is fetched from YouTube.</li>
           <li><strong>12 December 2026:</strong> filter rules: muted sources and author names are stored on the device with your other settings.</li>

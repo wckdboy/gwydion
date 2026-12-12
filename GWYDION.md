@@ -60,6 +60,10 @@ Primary tabs on iPhone: Today, Sources, Saved, Search. Settings accessible from 
 
 Header: date, last successful refresh, source status, edition selector. Segmented view: Edition / All / Filtered. A compact progress count is based on the frozen edition snapshot. Cards: source glyph and name, author, absolute/relative timestamp, text or title, optional media, save and overflow. No popularity scores by default. Pull to refresh updates available content but does not silently expand an active edition. New items appear behind an explicit banner.
 
+### Immersive mode
+
+"Full screen" on Today pages vertically through the frozen edition, one post per screen: the lead image or video poster full bleed, with source, text, time and Mark read / Skip / Save / Share / Open article on a glass panel. It pages through the edition only, in edition order; paging never marks anything handled; it ends on the completion page and never offers more to read. Video and audio play only on tap, stop when their page leaves the screen and never chain to the next item; the "Play video" setting, cellular and Low Data Mode decide whether a tap streams at once or first asks (ADR-0005, issue #44). Images open in a zoomable full-screen viewer with their alt text.
+
 ### Sources
 
 Groups, accounts, individual feeds, OPML import/export, add URL, health diagnostics, connector capabilities, last fetch, auth renewal, pause and remove. Discover feeds from standard HTML alternate links; never use a third-party discovery service by default. Social spaces clearly labeled Web. Add an arbitrary HTTPS website only with explicit user intent and safe navigation.

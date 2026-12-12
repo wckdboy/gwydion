@@ -29,6 +29,8 @@ public final class AppModel {
     let feedResolver: FeedResolver
     /// Feed images (ADR-0003): its own strict SSRF-safe client, memory + on-disk caches.
     let images: ImagePipeline
+    /// Cellular and Low Data Mode, for the video and audio playback decision (issue #44).
+    let networkPath = NetworkPathObserver()
 
     // State
     public private(set) var phase: Phase = .loading
@@ -114,7 +116,11 @@ public final class AppModel {
         let gate = preferences.providerGate
         let http = URLSessionHTTPClient(refusesDestination: { url in gate.current.refusal(for: url) })
         if inMemory, let store = try? await GwydionStore.openInMemory() {
-            return AppModel(store: store, httpClient: http, preferences: preferences)
+            // No disk cache for UI tests; demo images are drawn locally, never fetched.
+            let images = ImagePipeline(http: DemoMediaHTTPClient(fallback: URLSessionHTTPClient(
+                policy: .default, refusesDestination: { url in gate.current.refusal(for: url) }
+            )))
+            return AppModel(store: store, httpClient: http, preferences: preferences, images: images)
         }
         do {
             let directory = try FileManager.default.url(
@@ -145,7 +151,11 @@ public final class AppModel {
         let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         // Its own strict client (no local-sources policy), refusing platforms the user switched off, such as YouTube.
         let http = URLSessionHTTPClient(policy: .default, refusesDestination: { url in gate.current.refusal(for: url) })
-        return ImagePipeline(http: http, configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true)))
+        // Demo feed images are drawn on the device (issue #44); every other image goes to the real client.
+        return ImagePipeline(
+            http: DemoMediaHTTPClient(fallback: http),
+            configuration: .init(diskCacheDirectory: caches?.appendingPathComponent("Images", isDirectory: true))
+        )
     }
 
     /// Providers offered right now (YouTube follows the user's Settings choice). Observable through `preferences`.

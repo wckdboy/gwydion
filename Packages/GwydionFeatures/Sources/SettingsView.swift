@@ -69,6 +69,12 @@ struct SettingsView: View {
                     }
                     Section {
                         Toggle(LocalizedStringResource("Load images", bundle: .module), isOn: $preferences.loadImages)
+                        Picker(LocalizedStringResource("Play video", bundle: .module), selection: $preferences.videoPlayback) {
+                            Text("On Wi-Fi", bundle: .module).tag(VideoPlaybackSetting.wifiOnly)
+                            Text("On Wi-Fi and cellular", bundle: .module).tag(VideoPlaybackSetting.always)
+                            Text("Ask each time", bundle: .module).tag(VideoPlaybackSetting.off)
+                        }
+                        .accessibilityIdentifier("settings-video")
                         Button(role: .destructive) {
                             Task {
                                 imageCacheClearFailed = await !model.clearImageCache()
@@ -84,7 +90,7 @@ struct SettingsView: View {
                             }
                         }
                     } header: {
-                        Text("Images", bundle: .module)
+                        Text("Images and video", bundle: .module)
                     } footer: {
                         VStack(alignment: .leading, spacing: GwydionSpacing.xs) {
                             if imageCacheClearFailed {
@@ -95,6 +101,7 @@ struct SettingsView: View {
                                 )
                             }
                             Text("Showing an image contacts the server that hosts it, which can see your IP address and when the image was loaded. Known tracking pixels and images declared as tiny are blocked, and Low Data Mode is respected. When off, no images are downloaded: lists show none, and an article offers to load its images one at a time.", bundle: .module)
+                            Text("Video and audio never play by themselves. They stream from their host only after you tap play, are not saved on this device, and send no cookies. On cellular or in Low Data Mode, or when Load images is off, a tap first says why it waited and offers to play anyway.", bundle: .module)
                         }
                     }
                     Section {
