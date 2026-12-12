@@ -88,7 +88,7 @@ struct MastodonOAuthTests {
         #expect(request.url.absoluteString == "https://social.example/api/v1/apps")
         let body = try #require(request.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
         #expect(body["scopes"] as? String == "read:statuses read:accounts")
-        #expect(body["redirect_uris"] as? [String] == ["app.gwydion://oauth/mastodon"])
+        #expect(body["redirect_uris"] as? String == "app.gwydion://oauth/mastodon")
     }
 
     @Test func authorizationURLCarriesPKCEStateAndForceLogin() throws {
@@ -169,6 +169,23 @@ struct MastodonMapperTests {
         #expect(item.author == "@bob@other.example")
         #expect(item.attribution == "Boosted by Alice (@alice)")
         #expect(item.externalID == "102")
+    }
+
+    @Test func repliesAndBoostsSetStructuredFlags() throws {
+        // `in_reply_to_id` per docs.joinmastodon.org/entities/Status; absent and null both mean "not a reply".
+        let plain = try #require(MastodonMapper.item(from: try decode(statusJSON(id: "201")), sourceID: "s", ingestedAt: .now))
+        #expect(!plain.isReply && !plain.isRepost)
+
+        let replyJSON = statusJSON(id: "202").replacingOccurrences(of: #""reblog":null"#, with: #""reblog":null,"in_reply_to_id":"200","in_reply_to_account_id":"7""#)
+        let reply = try #require(MastodonMapper.item(from: try decode(replyJSON), sourceID: "s", ingestedAt: .now))
+        #expect(reply.isReply && !reply.isRepost)
+
+        let explicitNull = statusJSON(id: "203").replacingOccurrences(of: #""reblog":null"#, with: #""reblog":null,"in_reply_to_id":null"#)
+        #expect(try #require(MastodonMapper.item(from: try decode(explicitNull), sourceID: "s", ingestedAt: .now)).isReply == false)
+
+        // A boost of a reply: the item is a repost, and the boosted original is a reply.
+        let boost = try #require(MastodonMapper.item(from: try decode(statusJSON(id: "204", reblog: replyJSON)), sourceID: "s", ingestedAt: .now))
+        #expect(boost.isRepost && boost.isReply)
     }
 
     @Test func contentWarningsAndFilters() throws {

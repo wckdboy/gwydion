@@ -354,9 +354,16 @@ struct BlueskyLabel: Decodable { let val: String }
 struct BlueskyFeedViewPost: Decodable {
     struct Post: Decodable {
         struct Record: Decodable {
+            /// `app.bsky.feed.post#replyRef`: strong refs to the thread root and the direct parent.
+            struct ReplyRef: Decodable {
+                struct StrongRef: Decodable { let uri: String? }
+                let root: StrongRef?
+                let parent: StrongRef?
+            }
             let text: String?
             let createdAt: String?
             let langs: [String]?
+            let reply: ReplyRef?
         }
         /// `app.bsky.embed.images#view`, or `app.bsky.embed.recordWithMedia#view` whose `media` is one.
         struct Embed: Decodable {
@@ -465,6 +472,9 @@ public enum BlueskyMapper {
             contentWarning: moderation.isEmpty ? (labels.contains("!warn") ? "Content warning" : nil) : "Labeled: \(moderation.joined(separator: ", "))",
             language: post.record.langs?.first,
             attribution: attribution,
+            isRepost: isRepost,
+            // The post record's `reply` ref is authoritative; the feed view's `reply` is a hydrated copy.
+            isReply: post.record.reply != nil || entry.reply != nil,
             attachments: attachments
         )
     }

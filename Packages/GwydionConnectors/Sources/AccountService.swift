@@ -9,6 +9,10 @@ public struct PendingMastodonLogin: Sendable {
     public let state: String
     public let pkce: PKCEPair
     public let authorizationURL: URL
+    /// Server software detected through NodeInfo, for display ("Pixelfed"); `nil` if not published.
+    public let software: ServerSoftware?
+    /// Scopes requested at registration and authorization (narrowest documented for the software).
+    public let scopes: String
 }
 
 /// Actor-isolated account lifecycle (ADR-0002): sign-in, re-authorization, and removal that purges
@@ -80,9 +84,18 @@ public actor AccountService {
         return account
     }
 
+    /// Starts sign-in to a Mastodon or Mastodon-API-compatible server (ADR-0002, ADR-0004).
     public func beginMastodonLogin(serverInput: String) async throws -> PendingMastodonLogin {
         let server = try MastodonClient.serverURL(from: serverInput)
-        let registration = try await mastodon.registerApp(server: server)
+        // NodeInfo is optional: a server that does not publish it is signed in to as Mastodon.
+        let software = try? await mastodon.detectServerSoftware(server: server)
+        if let software, software.mastodonAPI == .incompatible {
+            throw GwydionError.unsupported(
+                String(localized: "\(software.displayName) servers do not offer the Mastodon sign-in Gwydion uses.", bundle: .module)
+            )
+        }
+        let scopes = software?.mastodonAPI.scopes ?? MastodonClient.scopes
+        let registration = try await mastodon.registerApp(server: server, scopes: scopes)
         let state = OAuthSupport.randomToken()
         let pkce = PKCEPair.generate()
         return PendingMastodonLogin(
@@ -90,7 +103,9 @@ public actor AccountService {
             registration: registration,
             state: state,
             pkce: pkce,
-            authorizationURL: mastodon.authorizationURL(server: server, registration: registration, state: state, pkce: pkce)
+            authorizationURL: mastodon.authorizationURL(server: server, registration: registration, state: state, pkce: pkce, scopes: scopes),
+            software: software,
+            scopes: scopes
         )
     }
 
@@ -143,6 +158,13 @@ public actor AccountService {
         source.lastErrorMessage = nil
         try await sources.upsertSource(source)
         return account
+    }
+
+    /// Server software of a Mastodon-compatible server, for display before sign-in. `nil` when the
+    /// server publishes no NodeInfo.
+    public func detectServerSoftware(serverInput: String) async throws -> ServerSoftware? {
+        let server = try MastodonClient.serverURL(from: serverInput)
+        return try? await mastodon.detectServerSoftware(server: server)
     }
 
     /// Removes an account: revokes the token (best effort), deletes Keychain items, then deletes the
