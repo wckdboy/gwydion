@@ -8,26 +8,24 @@ struct SavedView: View {
     @State private var exportName = ""
     @State private var selection: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.selectAppTab) private var selectAppTab
 
     /// Default export file name (without extension); localized, as the user sees it in Files.
     private var exportBaseName: String { String(localized: "Gwydion Saved", bundle: .module) }
 
     var body: some View {
         if sizeClass == .regular {
-            NavigationSplitView {
+            ListDetailLayout {
                 savedColumn
-                    .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 500)
             } detail: {
-                NavigationStack {
-                    if let selection, let bookmark = model.bookmarks.first(where: { $0.id == selection }) {
-                        BookmarkDetailView(model: model, bookmark: bookmark).id(bookmark.id)
-                    } else {
-                        SplitDetailPlaceholder(
-                            title: Text("Select a saved item", bundle: .module),
-                            message: Text("Your notes and tags appear here. Everything stays on this device.", bundle: .module),
-                            systemImage: "bookmark"
-                        )
-                    }
+                if let selection, let bookmark = model.bookmarks.first(where: { $0.id == selection }) {
+                    BookmarkDetailView(model: model, bookmark: bookmark).id(bookmark.id)
+                } else {
+                    SplitDetailPlaceholder(
+                        title: Text("Select a saved item", bundle: .module),
+                        message: Text("Your notes and tags appear here. Everything stays on this device.", bundle: .module),
+                        systemImage: "bookmark"
+                    )
                 }
             }
         } else {
@@ -81,7 +79,12 @@ struct SavedView: View {
                 Text("Nothing saved yet", bundle: .module),
                 message: Text("Save items from Today or the reader. Saved items keep their original link and your notes, and stay on this device.", bundle: .module),
                 systemImage: "bookmark"
-            )
+            ) {
+                if !model.sources.isEmpty, let selectAppTab {
+                    Button(LocalizedStringResource("Go to Today", bundle: .module)) { selectAppTab(.today) }
+                        .gwydionSecondaryButton()
+                }
+            }
         } else {
             List(selection: sizeClass == .regular ? $selection : nil) {
                 ForEach(model.bookmarks) { bookmark in

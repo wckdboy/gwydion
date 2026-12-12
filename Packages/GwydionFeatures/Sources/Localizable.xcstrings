@@ -3699,6 +3699,255 @@
           }
         }
       }
+    },
+    "Fetching your sources…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henter dine kilder…"
+          }
+        }
+      }
+    },
+    "The first articles are on their way. Your edition can begin once they arrive." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De første artikler er på vej. Din udgave kan begynde, når de er kommet."
+          }
+        }
+      }
+    },
+    "Your sources have not delivered any articles yet. Refresh to check again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine kilder har ikke leveret nogen artikler endnu. Opdater for at tjekke igen."
+          }
+        }
+      }
+    },
+    "You're offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du er offline"
+          }
+        }
+      }
+    },
+    "Showing what is stored on this device. Nothing new was fetched." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viser det, der er gemt på denne enhed. Intet nyt blev hentet."
+          }
+        }
+      }
+    },
+    "Could not refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke opdatere"
+          }
+        }
+      }
+    },
+    "No source could be reached. Showing what is stored on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen kilde kunne nås. Viser det, der er gemt på denne enhed."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv igen"
+          }
+        }
+      }
+    },
+    "Their cached items stay available. Each source below says what went wrong." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deres gemte indlæg er stadig tilgængelige. Hver kilde nedenfor fortæller, hvad der gik galt."
+          }
+        }
+      }
+    },
+    "Go to Today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gå til I dag"
+          }
+        }
+      }
+    },
+    "Nothing to search yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intet at søge i endnu"
+          }
+        }
+      }
+    },
+    "Articles from your sources are stored on this device as they arrive, and you can search them here, even offline." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artikler fra dine kilder gemmes på denne enhed, når de kommer, og du kan søge i dem her, også offline."
+          }
+        }
+      }
+    },
+    "Go to Sources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gå til Kilder"
+          }
+        }
+      }
+    },
+    "No results for “%@”" : {
+      "comment" : "Argument: the search text the user typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen resultater for “%@”"
+          }
+        }
+      }
+    },
+    "Only articles stored on this device are searched. Check the spelling or try fewer words." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der søges kun i artikler, der er gemt på denne enhed. Tjek stavningen, eller prøv med færre ord."
+          }
+        }
+      }
+    },
+    "%lld results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld resultat"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld resultater"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld result"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld results"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld min read" : {
+      "comment" : "Estimated reading time of an article, in minutes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min. læsetid"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min. læsetid"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min read"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min read"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

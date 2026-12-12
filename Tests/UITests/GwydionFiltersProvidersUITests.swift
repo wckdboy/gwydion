@@ -177,6 +177,9 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         if let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"], !appearance.isEmpty {
             arguments += ["-app.appearance", appearance]
         }
+        if let size = ProcessInfo.processInfo.environment["GWYDION_TEXT_SIZE"], !size.isEmpty {
+            arguments += ["-UIPreferredContentSizeCategoryName", size]
+        }
         app.launchArguments = arguments
         app.launch()
         let demo = app.buttons["Explore with demo feeds"]
@@ -271,7 +274,8 @@ final class GwydionFiltersProvidersUITests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["GWYDION_SCREENSHOT_DIR"], !dir.isEmpty {
             let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
             let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"] ?? "default"
-            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(appearance)-\(name).png")
+            let size = ProcessInfo.processInfo.environment["GWYDION_TEXT_SIZE"].map { $0.isEmpty ? "" : "-ax" } ?? ""
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(appearance)\(size)-\(name).png")
             try? shot.pngRepresentation.write(to: url)
         }
     }

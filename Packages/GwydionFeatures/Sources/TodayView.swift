@@ -16,6 +16,7 @@ struct TodayView: View {
     /// Collapsed entries the reader chose to show in full (this screen only; the edition is unchanged).
     @State private var expanded: Set<String> = []
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         layout
@@ -33,25 +34,23 @@ struct TodayView: View {
 
     @ViewBuilder
     private var layout: some View {
-        if sizeClass == .regular {
+        // First run (no sources) is a single full-width page on iPad too: there is nothing to select yet, so no
+        // reader column with a "Select an item" message beside the onboarding.
+        if sizeClass == .regular, !model.sources.isEmpty {
             // iPad / large windows: list and reader side by side (GWYDION.md §4). Arrow keys move the
             // list selection; handled items advance to the next unread entry of the frozen edition.
-            NavigationSplitView {
+            ListDetailLayout {
                 decorated(content)
-                    .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 520)
             } detail: {
-                NavigationStack {
-                    if let selection {
-                        // Paging keeps the list selection in step; read/skip moves to the next unread item.
-                        ReaderView(model: model, itemID: selection, pageIDs: pageIDs, onPageChange: { self.selection = $0 })
-                    } else {
-                        StateMessage(
-                            Text("Select an item to read", bundle: .module),
-                            message: Text("Your edition stays in order on the left. Nothing new is added while you read.", bundle: .module),
-                            systemImage: "doc.text"
-                        )
-                        .gwydionBackdrop()
-                    }
+                if let selection {
+                    // Paging keeps the list selection in step; read/skip moves to the next unread item.
+                    ReaderView(model: model, itemID: selection, pageIDs: pageIDs, onPageChange: { self.selection = $0 })
+                } else {
+                    SplitDetailPlaceholder(
+                        title: Text("Select an item to read", bundle: .module),
+                        message: Text("Your edition stays in order on the left. Nothing new is added while you read.", bundle: .module),
+                        systemImage: "doc.text"
+                    )
                 }
             }
         } else {
@@ -70,32 +69,39 @@ struct TodayView: View {
             .navigationTitle(Text("Today", bundle: .module))
             .navigationSubtitle(Text(verbatim: subtitle))
             .toolbar {
-                // Layout and Refresh share one glass capsule.
-                ToolbarItemGroup(placement: .primaryAction) {
-                    @Bindable var preferences = model.preferences
-                    Picker(selection: $preferences.editionLayout) {
-                        Label(LocalizedStringResource("Cards", bundle: .module), systemImage: "rectangle.grid.1x2").tag(EditionLayout.cards)
-                        Label(LocalizedStringResource("List", bundle: .module), systemImage: "list.bullet").tag(EditionLayout.list)
-                    } label: {
-                        Label(LocalizedStringResource("Layout", bundle: .module), systemImage: usesCards ? "rectangle.grid.1x2" : "list.bullet")
+                // Layout and Refresh share one glass capsule. Not during onboarding: with no sources there is
+                // nothing to lay out or refresh, and the first-run actions should stand alone.
+                if !model.sources.isEmpty {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        @Bindable var preferences = model.preferences
+                        Picker(selection: $preferences.editionLayout) {
+                            Label(LocalizedStringResource("Cards", bundle: .module), systemImage: "rectangle.grid.1x2").tag(EditionLayout.cards)
+                            Label(LocalizedStringResource("List", bundle: .module), systemImage: "list.bullet").tag(EditionLayout.list)
+                        } label: {
+                            Label(LocalizedStringResource("Layout", bundle: .module), systemImage: usesCards ? "rectangle.grid.1x2" : "list.bullet")
+                        }
+                        .pickerStyle(.menu)
+                        Button {
+                            Task { await model.refresh() }
+                        } label: {
+                            Label(LocalizedStringResource("Refresh", bundle: .module), systemImage: "arrow.clockwise")
+                        }
+                        .disabled(model.isRefreshing)
+                        .keyboardShortcut("r", modifiers: .command)
                     }
-                    .pickerStyle(.menu)
-                    Button {
-                        Task { await model.refresh() }
-                    } label: {
-                        Label(LocalizedStringResource("Refresh", bundle: .module), systemImage: "arrow.clockwise")
-                    }
-                    .disabled(model.isRefreshing || model.sources.isEmpty)
-                    .keyboardShortcut("r", modifiers: .command)
                 }
             }
             .refreshable { await model.refresh() }
     }
 
     /// "Saturday 12 December": the edition's date (today's before one starts), plus "Edition complete" when done.
-    /// The count of what is left lives in the header's progress only, so it is not repeated here.
+    /// The count of what is left lives in the header's progress only, so it is not repeated here. At accessibility
+    /// text sizes the date is abbreviated ("Sat 12 Dec") so the one-line subtitle is not cut off mid-word.
     private var subtitle: String {
-        let date = (model.edition?.edition.createdAt ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let created = model.edition?.edition.createdAt ?? .now
+        let date = dynamicTypeSize.isAccessibilitySize
+            ? created.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            : created.formatted(.dateTime.weekday(.wide).day().month(.wide))
         guard let edition = model.edition, !model.sources.isEmpty, edition.edition.status == .completed else { return date }
         return date + " · " + String(localized: "Edition complete", bundle: .module)
     }
@@ -186,6 +192,7 @@ struct TodayView: View {
                     .font(.footnote)
                     .foregroundStyle(GwydionColor.muted)
             }
+            RefreshFailureNotice(model: model)
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
@@ -232,6 +239,29 @@ struct TodayView: View {
                     Text("\(edition.edition.omittedCount) older items were left out by your edition budget. They remain in All.", bundle: .module)
                 }
             }
+        } else if model.allItems.isEmpty {
+            // Nothing cached yet: the first fetch is still running, or the sources have delivered nothing.
+            Section {
+                if model.isRefreshing {
+                    StateMessage(
+                        Text("Fetching your sources…", bundle: .module),
+                        message: Text("The first articles are on their way. Your edition can begin once they arrive.", bundle: .module),
+                        systemImage: "arrow.triangle.2.circlepath"
+                    ) {
+                        ProgressView()
+                    }
+                } else {
+                    StateMessage(
+                        Text("No items yet", bundle: .module),
+                        message: Text("Your sources have not delivered any articles yet. Refresh to check again.", bundle: .module),
+                        systemImage: "tray"
+                    ) {
+                        Button(LocalizedStringResource("Refresh", bundle: .module)) { Task { await model.refresh() } }
+                            .gwydionSecondaryButton()
+                    }
+                }
+            }
+            .glassRows()
         } else {
             Section {
                 StateMessage(
@@ -312,6 +342,8 @@ struct TodayView: View {
                 }
                 Divider()
                 MuteMenuItems(model: model, item: item)
+            } preview: {
+                ItemPreview(item: item, sourceTitle: model.source(for: item)?.title ?? "")
             }
         }
     }

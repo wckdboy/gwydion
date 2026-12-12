@@ -12,6 +12,7 @@ public struct RootView: View {
     /// An item for Today to open (set by the edition strip's Continue; Today clears it once shown).
     @State private var todayOpenRequest: String?
     @State private var chrome = AppChrome()
+    @State private var showingSettings = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -98,6 +99,25 @@ public struct RootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .environment(\.appChrome, chrome)
+        // Settings is one sheet for the whole window: Sources' toolbar button and ⌘, (GwydionCommands) both open it.
+        .environment(\.openGwydionSettings, OpenSettingsAction { showingSettings = true })
+        .environment(\.selectAppTab, SelectTabAction { tab = $0 })
+        .focusedSceneValue(\.gwydionScene, GwydionSceneActions(
+            openSettings: { showingSettings = true },
+            selectTab: { tab = $0 }
+        ))
+        .sheet(isPresented: $showingSettings) { SettingsView(model: model) }
+        // Quiet haptics that confirm an action landed (the system setting can turn them off): a tick when an
+        // entry is read, skipped or undone, a soft tap when an item is saved or unsaved, and one success when
+        // the edition is finished. Nothing fires for new arrivals or to invite more reading.
+        .sensoryFeedback(trigger: editionFeedback) { old, new in
+            guard old.editionID != nil, old.editionID == new.editionID else { return nil }
+            if new.isComplete, !old.isComplete { return .success }
+            return old.handled != new.handled ? .selection : nil
+        }
+        .sensoryFeedback(trigger: model.bookmarks.count) { old, new in
+            old == new ? nil : .impact(flexibility: .soft, intensity: 0.6)
+        }
         .tabViewSidebarHeader {
             GwydionBrandHeader()
         }
@@ -119,11 +139,26 @@ public struct RootView: View {
         #endif
     }
 
+    private var editionFeedback: EditionFeedback {
+        EditionFeedback(
+            editionID: model.edition?.edition.id,
+            handled: model.edition?.handledVisibleCount ?? 0,
+            isComplete: model.edition?.edition.status == .completed
+        )
+    }
+
     /// Continue opens the next unread entry in Today.
     private func continueEdition(_ state: EditionChromeState) {
         tab = .today
         if case let .progress(_, _, nextItemID) = state { todayOpenRequest = nextItemID }
     }
+}
+
+/// What the edition haptics follow: the same edition's handled count and completion.
+private struct EditionFeedback: Equatable {
+    var editionID: String?
+    var handled: Int
+    var isComplete: Bool
 }
 
 #if os(iOS)

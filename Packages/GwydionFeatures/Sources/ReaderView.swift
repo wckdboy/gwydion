@@ -202,6 +202,9 @@ private struct ReaderPage: View {
     let itemID: String
     @Environment(\.openURL) private var openURL
     @State private var revealed = false
+    /// Body rhythm that grows with Dynamic Type: air between lines and a clear pause between paragraphs.
+    @ScaledMetric(relativeTo: .body) private var lineSpacing: CGFloat = 5
+    @ScaledMetric(relativeTo: .body) private var paragraphSpacing: CGFloat = 14
 
     var body: some View {
         if let item = model.itemsByID[itemID] {
@@ -243,8 +246,14 @@ private struct ReaderPage: View {
                     if let author = item.author {
                         Text(author).font(.subheadline)
                     }
-                    Text(item.publishedAt, format: .dateTime.year().month().day().hour().minute())
-                        .font(.footnote)
+                    HStack(spacing: GwydionSpacing.xxs) {
+                        Text(item.publishedAt, format: .dateTime.year().month().day().hour().minute())
+                        if let minutes = readingMinutes(item) {
+                            Text(verbatim: "·").accessibilityHidden(true)
+                            Text("\(minutes) min read", bundle: .module)
+                        }
+                    }
+                    .font(.footnote)
                     if item.publishedAtFallback {
                         Text("The source gave no usable publication time; this is when Gwydion received it.", bundle: .module)
                             .font(.footnote)
@@ -272,12 +281,15 @@ private struct ReaderPage: View {
 
                 Divider().overlay(GwydionColor.line)
 
-                ForEach(Array((item.contentWarning == nil || revealed ? paragraphs(item) : []).enumerated()), id: \.offset) { _, paragraph in
-                    Text(paragraph)
-                        .font(GwydionTypography.body(serif: serif))
-                        .foregroundStyle(GwydionColor.ink)
-                        .lineSpacing(4)
-                        .textSelection(.enabled)
+                VStack(alignment: .leading, spacing: paragraphSpacing) {
+                    ForEach(Array((item.contentWarning == nil || revealed ? paragraphs(item) : []).enumerated()), id: \.offset) { _, paragraph in
+                        Text(paragraph)
+                            .font(GwydionTypography.body(serif: serif))
+                            .foregroundStyle(GwydionColor.ink)
+                            .lineSpacing(lineSpacing)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
                 }
 
                 if item.isLikelyPartial {
@@ -325,6 +337,14 @@ private struct ReaderPage: View {
         )
             .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    /// Estimated reading time for article-length text (about 230 words a minute); nothing for short posts.
+    private func readingMinutes(_ item: FeedItem) -> Int? {
+        let body = item.sanitizedBody.isEmpty ? item.summary : item.sanitizedBody
+        let words = body.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
+        guard words >= 150 else { return nil }
+        return max(1, Int((Double(words) / 230).rounded()))
     }
 
     private func paragraphs(_ item: FeedItem) -> [String] {
