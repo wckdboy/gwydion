@@ -134,6 +134,8 @@ struct ImmersiveView: View {
         }
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
+        // Immersive mode is always dark; this presentation's status bar follows it in the light appearance too.
+        .preferredColorScheme(.dark)
         .onAppear {
             if position == nil { position = session.startID ?? pageIDs.first ?? Self.completionID }
         }

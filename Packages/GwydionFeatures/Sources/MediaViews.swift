@@ -47,7 +47,8 @@ struct VideoPoster: View {
                 PlayGlyph(size: glyphSize, systemImage: attachment.kind == .audio ? "waveform" : "play.fill")
             }
         }
-        .overlay(alignment: .bottomTrailing) {
+        // On immersive pages (large glyph) the trailing edge belongs to the action rail, so the duration moves left.
+        .overlay(alignment: glyphSize == .large ? .bottomLeading : .bottomTrailing) {
             if let duration = attachment.formattedDuration, glyphSize != .small {
                 Text(verbatim: duration)
                     .font(.caption.monospacedDigit().weight(.semibold))
@@ -117,6 +118,9 @@ struct PlayableMedia: View {
     @State private var prepared: PreparedPlayer?
     @State private var checking: Task<Void, Never>?
     @State private var paused = false
+    /// Width of the immersive action rail plus its margin, kept free on both sides so the notice stays centred.
+    static let railClearance: CGFloat = 64
+
     /// Whether the last tap was "Play anyway", so "Try again" keeps the same network permissions.
     @State private var override = false
 
@@ -292,6 +296,8 @@ struct PlayableMedia: View {
             .foregroundStyle(.white)
             .padding(GwydionSpacing.m)
             .frame(maxWidth: 420)
+            // On an immersive page the trailing action rail overlaps the media; keep the message clear of it.
+            .padding(.horizontal, fillsContainer ? Self.railClearance : 0)
             .accessibilityElement(children: .contain)
         }
         .frame(maxWidth: .infinity, maxHeight: fillsContainer ? .infinity : nil)
