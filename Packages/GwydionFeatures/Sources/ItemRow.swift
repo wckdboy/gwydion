@@ -2,13 +2,19 @@ import GwydionCore
 import GwydionDesignSystem
 import SwiftUI
 
-/// Compact chronological list row: source, author, timestamp, title, summary. No popularity scores.
+/// Chronological item: source, author, timestamp, title, summary. No popularity scores.
+/// `.row` is the compact list row; `.card` is the edition card stream (larger type, more excerpt, its own
+/// frosted card with an accent edge when it is the split view's selection).
 struct ItemRow: View {
+    enum Style { case row, card }
+
     let item: FeedItem
     let sourceTitle: String
     var state: EditionEntryState?
     var isSaved = false
     var filterExplanation: String?
+    var style: Style = .row
+    @Environment(\.gwydionCardSelected) private var cardSelected
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.gwydionOnAccent) private var onAccent
 
@@ -16,7 +22,25 @@ struct ItemRow: View {
     private var muted: Color { onAccent ? GwydionColor.canvas.opacity(0.85) : GwydionColor.muted }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: GwydionSpacing.xs) {
+        switch style {
+        case .row:
+            content
+        case .card:
+            content
+                .padding(.horizontal, GwydionSpacing.xxs)
+                .glassCard()
+                .overlay {
+                    if cardSelected {
+                        RoundedRectangle(cornerRadius: GwydionSpacing.cardRadius, style: .continuous)
+                            .strokeBorder(GwydionColor.accent, lineWidth: 2)
+                    }
+                }
+                .accessibilityAddTraits(cardSelected ? .isSelected : [])
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: style == .card ? GwydionSpacing.s : GwydionSpacing.xs) {
             metadata
             if let attribution = item.attribution {
                 Label { Text(verbatim: attribution) } icon: { Image(systemName: "arrow.2.squarepath") }
@@ -32,15 +56,15 @@ struct ItemRow: View {
                 Text(verbatim: item.summary)
                     .font(.body)
                     .foregroundStyle(state == .unread || state == nil ? ink : muted)
-                    .lineLimit(6)
+                    .lineLimit(style == .card ? 8 : 6)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 headline
                 if !item.summary.isEmpty, item.summary != item.title {
                     Text(verbatim: item.summary)
-                        .font(.subheadline)
+                        .font(style == .card ? .callout : .subheadline)
                         .foregroundStyle(muted)
-                        .lineLimit(3)
+                        .lineLimit(style == .card ? 5 : 3)
                 }
             }
             HStack(spacing: GwydionSpacing.s) {
@@ -113,7 +137,7 @@ struct ItemRow: View {
 
     private var headline: some View {
         Text(verbatim: item.title)
-            .font(.headline)
+            .font(style == .card ? .title3.weight(.semibold) : .headline)
             .foregroundStyle(state == .unread || state == nil ? ink : muted)
             .fixedSize(horizontal: false, vertical: true)
     }

@@ -42,13 +42,16 @@ final class GwydionSmokeUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         save.tap()
         markRead.tap()
+        // The reader pages through the frozen edition: marking read moves on to the next unread entry.
+        let next = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Freezing a chronological edition snapshot")).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        // Paging back shows the handled entry with its undo action.
+        app.buttons["Previous item"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Read · Undo"].waitForExistence(timeout: 5))
         if UIDevice.current.userInterfaceIdiom == .phone {
-            XCTAssertTrue(app.buttons["Read · Undo"].waitForExistence(timeout: 5))
+            snapshot("03b-reader-paged")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         } else {
-            // Split view: the reader advances to the next unread entry of the edition.
-            let next = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Freezing a chronological edition snapshot")).firstMatch
-            XCTAssertTrue(next.waitForExistence(timeout: 5))
             XCTAssertTrue(label("Edition progress: 1 of 6 handled").waitForExistence(timeout: 5))
             snapshot("03b-split-advanced")
         }
@@ -67,11 +70,19 @@ final class GwydionSmokeUITests: XCTestCase {
             // gesture lands on the row rather than on bar chrome.
             let barAllowance: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 160 : 24
             let safeBottom = app.windows.firstMatch.frame.maxY - barAllowance
+            // Scroll in short drags, up or down, until the whole card sits between the navigation bar and the
+            // bar allowance: edition cards are taller than one swipe's travel, so a plain swipe overshoots.
+            let list = app.collectionViews.containing(.any, identifier: "edition-entry").firstMatch
+            let surface = list.exists ? list : app.windows.firstMatch
+            let safeTop = app.windows.firstMatch.frame.minY + 140
             var attempts = 0
-            while !(row.exists && row.isHittable && row.frame.maxY < safeBottom) && attempts < 6 {
-                // Scroll the edition list itself: on iPad the screen's centre is the reader column.
-                let list = app.collectionViews.containing(.any, identifier: "edition-entry").firstMatch
-                (list.exists ? list : app).swipeUp(velocity: .slow)
+            while attempts < 12 {
+                let frame = row.frame
+                if row.exists, row.isHittable, frame.maxY < safeBottom, frame.minY > safeTop { break }
+                let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                let towardTop = !row.exists || frame.minY > safeTop
+                let end = start.withOffset(CGVector(dx: 0, dy: towardTop ? -180 : 180))
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 attempts += 1
             }
             XCTAssertTrue(row.isHittable, "Row not reachable: \(title)")
@@ -87,7 +98,9 @@ final class GwydionSmokeUITests: XCTestCase {
         }
 
         let complete = label("You're caught up with this edition.")
-        for _ in 0..<4 where !complete.exists { app.swipeDown() }
+        // Back to the top of the edition list (on iPad the screen's centre is the reader column).
+        let editionList = app.collectionViews.containing(.any, identifier: "edition-entry").firstMatch
+        for _ in 0..<6 where !complete.exists { (editionList.exists ? editionList : app).swipeDown() }
         XCTAssertTrue(complete.waitForExistence(timeout: 10))
         snapshot("04-complete")
 

@@ -23,8 +23,8 @@ struct TodayView: View {
             } detail: {
                 NavigationStack {
                     if let selection {
-                        ReaderView(model: model, itemID: selection, onHandled: { advance(from: selection) })
-                            .id(selection)
+                        // Paging keeps the list selection in step; read/skip moves to the next unread item.
+                        ReaderView(model: model, itemID: selection, pageIDs: pageIDs, onPageChange: { self.selection = $0 })
                     } else {
                         StateMessage(
                             Text("Select an item to read", bundle: .module),
@@ -39,7 +39,7 @@ struct TodayView: View {
             NavigationStack(path: $path) {
                 decorated(content)
                     .navigationDestination(for: String.self) { itemID in
-                        ReaderView(model: model, itemID: itemID)
+                        ReaderView(model: model, itemID: itemID, pageIDs: pageIDs)
                     }
             }
         }
@@ -50,6 +50,16 @@ struct TodayView: View {
             .gwydionBackdrop()
             .navigationTitle(Text("Today", bundle: .module))
             .toolbar {
+                ToolbarItem(placement: .secondaryAction) {
+                    @Bindable var preferences = model.preferences
+                    Picker(selection: $preferences.editionLayout) {
+                        Label(LocalizedStringResource("Cards", bundle: .module), systemImage: "rectangle.grid.1x2").tag(EditionLayout.cards)
+                        Label(LocalizedStringResource("List", bundle: .module), systemImage: "list.bullet").tag(EditionLayout.list)
+                    } label: {
+                        Label(LocalizedStringResource("Layout", bundle: .module), systemImage: usesCards ? "rectangle.grid.1x2" : "list.bullet")
+                    }
+                    .pickerStyle(.menu)
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         Task { await model.refresh() }
@@ -63,13 +73,16 @@ struct TodayView: View {
             .refreshable { await model.refresh() }
     }
 
-    /// Next unread visible entry after `itemID` in edition order; `nil` at the end (the edition is
-    /// finite, so the reader shows the empty detail rather than looping or pulling in new items).
-    private func advance(from itemID: String) {
-        guard segment == .edition, let entries = model.edition?.visibleEntries,
-              let index = entries.firstIndex(where: { $0.itemID == itemID })
-        else { return }
-        selection = entries[(index + 1)...].first(where: { $0.completionState == .unread })?.itemID
+    private var usesCards: Bool { model.preferences.editionLayout == .cards }
+
+    /// Items the reader pages through: the frozen edition, everything cached, or the filtered items, in list
+    /// order. Never more than what the current list shows.
+    private var pageIDs: [String] {
+        switch segment {
+        case .edition: model.edition?.visibleEntries.map(\.itemID) ?? []
+        case .all: model.allItems.map(\.id)
+        case .filtered: model.edition?.filteredEntries.map(\.itemID) ?? []
+        }
     }
 
     @ViewBuilder
@@ -206,13 +219,14 @@ struct TodayView: View {
     @ViewBuilder
     private func entryRow(_ entry: EditionEntry) -> some View {
         if let item = model.itemsByID[entry.itemID] {
-            SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
+            SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id, isCard: usesCards) {
                 ItemRow(
                     item: item,
                     sourceTitle: model.source(for: item)?.title ?? "",
                     state: entry.completionState,
                     isSaved: model.isSaved(item.id),
-                    filterExplanation: entry.filterExplanation
+                    filterExplanation: entry.filterExplanation,
+                    style: usesCards ? .card : .row
                 )
             }
             .accessibilityIdentifier("edition-entry")
@@ -266,8 +280,13 @@ struct TodayView: View {
                 .listRowBackground(GlassRowBackground())
             }
             ForEach(model.allItems) { item in
-                SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id) {
-                    ItemRow(item: item, sourceTitle: model.source(for: item)?.title ?? "", isSaved: model.isSaved(item.id))
+                SelectableLink(value: item.id, isSplit: sizeClass == .regular, isSelected: selection == item.id, isCard: usesCards) {
+                    ItemRow(
+                        item: item,
+                        sourceTitle: model.source(for: item)?.title ?? "",
+                        isSaved: model.isSaved(item.id),
+                        style: usesCards ? .card : .row
+                    )
                 }
             }
         } footer: {

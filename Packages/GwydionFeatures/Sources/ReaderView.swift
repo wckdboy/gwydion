@@ -3,45 +3,148 @@ import GwydionDesignSystem
 import SwiftUI
 
 /// Offline reader for sanitized, script-free text. Remote media is never loaded automatically.
+///
+/// With `pageIDs` (a frozen edition, or the current list) the reader pages horizontally between items, never
+/// beyond that list: swipe, the previous/next buttons, or ←/→. Marking an item read or skipped moves on to the
+/// next unread item in the list.
 struct ReaderView: View {
     let model: AppModel
     let itemID: String
-    /// Called after the entry is marked read or skipped (split view uses it to advance).
+    /// Items the reader can page through, in list order. Empty or one item: a single page.
+    var pageIDs: [String] = []
+    /// Called when the visible item changes by paging (split view keeps the list selection in sync).
+    var onPageChange: (String) -> Void = { _ in }
+    /// Called after the entry is marked read or skipped when there is no page list to advance within.
     var onHandled: () -> Void = {}
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.openURL) private var openURL
-    @State private var revealed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var currentID: String?
+
+    private var activeID: String { currentID ?? itemID }
+    private var isPaging: Bool { pageIDs.count > 1 && pageIDs.contains(itemID) }
 
     var body: some View {
         Group {
-            if let item = model.itemsByID[itemID] {
-                article(item)
+            if isPaging {
+                pager
             } else {
-                StateMessage(
-                    Text("Item unavailable", bundle: .module),
-                    message: Text("This item was removed by its source or when the source was deleted.", bundle: .module),
-                    systemImage: "doc.questionmark"
-                )
+                ReaderPage(model: model, itemID: itemID)
             }
         }
         .gwydionBackdrop()
         .toolbar {
-            if let item = model.itemsByID[itemID] {
+            if let item = model.itemsByID[activeID] {
                 #if os(iOS)
                 ToolbarItemGroup(placement: .bottomBar) { stateButtons(item) }
                 #else
                 ToolbarItemGroup(placement: .primaryAction) { stateButtons(item) }
                 #endif
             }
+            if isPaging {
+                ToolbarItemGroup(placement: .primaryAction) { pagingButtons }
+            }
         }
+        .onChange(of: itemID) { _, newValue in currentID = newValue }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         #endif
     }
 
+    // MARK: Paging
+
+    private var pager: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(pageIDs, id: \.self) { id in
+                    ReaderPage(model: model, itemID: id)
+                        .containerRelativeFrame(.horizontal)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition(id: Binding(
+            get: { activeID },
+            set: { id in
+                guard let id, id != activeID else { return }
+                currentID = id
+                onPageChange(id)
+            }
+        ))
+    }
+
+    private var pageIndex: Int? { pageIDs.firstIndex(of: activeID) }
+
+    @ViewBuilder
+    private var pagingButtons: some View {
+        Button {
+            move(by: -1)
+        } label: {
+            Label(LocalizedStringResource("Previous item", bundle: .module), systemImage: "chevron.up")
+        }
+        .keyboardShortcut(.leftArrow, modifiers: [])
+        .disabled((pageIndex ?? 0) == 0)
+        Button {
+            move(by: 1)
+        } label: {
+            Label(LocalizedStringResource("Next item", bundle: .module), systemImage: "chevron.down")
+        }
+        .keyboardShortcut(.rightArrow, modifiers: [])
+        .disabled((pageIndex ?? pageIDs.count) >= pageIDs.count - 1)
+    }
+
+    private func move(by offset: Int) {
+        guard let index = pageIndex, pageIDs.indices.contains(index + offset) else { return }
+        show(pageIDs[index + offset])
+    }
+
+    private func show(_ id: String) {
+        if reduceMotion {
+            currentID = id
+        } else {
+            withAnimation(.snappy) { currentID = id }
+        }
+        onPageChange(id)
+    }
+
+    /// After read/skip: the next unread item after this one in the page list; otherwise stay (the list is
+    /// finite, so the reader never wraps around or pulls in new items).
+    private func advanceAfterHandling(_ handledID: String) {
+        guard isPaging else {
+            onHandled()
+            return
+        }
+        guard let index = pageIDs.firstIndex(of: handledID) else { return }
+        let next = pageIDs[(index + 1)...].first { id in
+            model.edition?.entries.first(where: { $0.itemID == id })?.completionState ?? .unread == .unread
+        }
+        if let next { show(next) }
+    }
+
     private var entry: EditionEntry? {
-        model.edition?.entries.first { $0.itemID == itemID }
+        model.edition?.entries.first { $0.itemID == activeID }
+    }
+}
+
+/// One article page: sanitized text, metadata and the link to the original.
+private struct ReaderPage: View {
+    let model: AppModel
+    let itemID: String
+    @Environment(\.openURL) private var openURL
+    @State private var revealed = false
+
+    var body: some View {
+        if let item = model.itemsByID[itemID] {
+            article(item)
+        } else {
+            StateMessage(
+                Text("Item unavailable", bundle: .module),
+                message: Text("This item was removed by its source or when the source was deleted.", bundle: .module),
+                systemImage: "doc.questionmark"
+            )
+        }
     }
 
     private func article(_ item: FeedItem) -> some View {
@@ -144,7 +247,9 @@ struct ReaderView: View {
         }
         .padding(.top, GwydionSpacing.m)
     }
+}
 
+extension ReaderView {
     @ViewBuilder
     private func stateButtons(_ item: FeedItem) -> some View {
         Button {
@@ -161,7 +266,7 @@ struct ReaderView: View {
                 Button {
                     Task {
                         await model.setState(.read, itemID: item.id)
-                        onHandled()
+                        advanceAfterHandling(item.id)
                     }
                 } label: {
                     Label(LocalizedStringResource("Mark read", bundle: .module), systemImage: "checkmark")
@@ -170,7 +275,7 @@ struct ReaderView: View {
                 Button {
                     Task {
                         await model.setState(.skipped, itemID: item.id)
-                        onHandled()
+                        advanceAfterHandling(item.id)
                     }
                 } label: {
                     Label(LocalizedStringResource("Skip", bundle: .module), systemImage: "forward")

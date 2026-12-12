@@ -4,6 +4,13 @@ import GwydionEditions
 import Observation
 import SwiftUI
 
+/// How Today lists an edition: rich cards (default) or compact rows.
+public enum EditionLayout: String, CaseIterable, Identifiable, Sendable {
+    case cards, list
+
+    public var id: String { rawValue }
+}
+
 /// App appearance. Dark graphite is the default look (GWYDION.md §5); Light and System stay available.
 public enum AppearanceChoice: String, CaseIterable, Identifiable, Sendable {
     case dark, light, system
@@ -31,6 +38,7 @@ public final class ReadingPreferences {
     public var windowDays: Int { didSet { defaults.set(windowDays, forKey: Keys.window) } }
     public var mutedKeywords: [String] { didSet { defaults.set(mutedKeywords, forKey: Keys.muted) } }
     public var appearance: AppearanceChoice { didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) } }
+    public var editionLayout: EditionLayout { didSet { defaults.set(editionLayout.rawValue, forKey: Keys.layout) } }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -39,6 +47,7 @@ public final class ReadingPreferences {
         windowDays = defaults.object(forKey: Keys.window) as? Int ?? 7
         mutedKeywords = defaults.stringArray(forKey: Keys.muted) ?? []
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceChoice.init(rawValue:)) ?? .dark
+        editionLayout = defaults.string(forKey: Keys.layout).flatMap(EditionLayout.init(rawValue:)) ?? .cards
     }
 
     public var editionPolicy: EditionPolicy {
@@ -57,5 +66,6 @@ public final class ReadingPreferences {
         static let window = "edition.windowDays"
         static let muted = "filter.mutedKeywords"
         static let appearance = "app.appearance"
+        static let layout = "edition.layout"
     }
 }
