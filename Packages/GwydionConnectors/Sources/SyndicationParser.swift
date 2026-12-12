@@ -304,7 +304,11 @@ public enum SyndicationParser {
         parser.shouldProcessNamespaces = true
         parser.delegate = delegate
 
-        guard parser.parse(), delegate.format != .unknown else {
+        let parsed = parser.parse()
+        if delegate.declaredEntity {
+            throw GwydionError.malformed(String(localized: "XML entity declarations (<!ENTITY>) are rejected for security.", bundle: .module))
+        }
+        guard parsed, delegate.format != .unknown else {
             let reason = parser.parserError?.localizedDescription ?? String(localized: "Unrecognized XML syndication document.", bundle: .module)
             throw GwydionError.malformed(reason)
         }
@@ -553,7 +557,7 @@ public enum SyndicationParser {
     }
 }
 
-private final class XMLFeedParserDelegate: NSObject, XMLParserDelegate {
+private final class XMLFeedParserDelegate: EntityRefusingParserDelegate {
     enum Format { case unknown, rss, atom }
 
     struct RawAttachment {
