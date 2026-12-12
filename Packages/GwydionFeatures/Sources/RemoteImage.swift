@@ -30,7 +30,8 @@ struct RemoteImage: View {
     /// item's image while its own loads.
     @State private var loaded: Loaded?
     @State private var blocked = false
-    @State private var oneOffPolicy: ImageNetworkPolicy?
+    /// The one image URL the user explicitly asked to load; a replacement image never inherits it.
+    @State private var oneOffURL: URL?
 
     private struct Loaded: Equatable {
         let request: ImageRequest
@@ -60,7 +61,7 @@ struct RemoteImage: View {
                     .transition(.opacity)
             } else if blocked && offersOneOffLoad {
                 Button {
-                    oneOffPolicy = .unrestricted
+                    oneOffURL = request.url
                 } label: {
                     Label(LocalizedStringResource("Load image", bundle: .module), systemImage: "photo")
                         .font(.footnote)
@@ -77,9 +78,13 @@ struct RemoteImage: View {
         .clipped()
         .accessibilityElement(children: shown == nil && blocked && offersOneOffLoad ? .contain : .ignore)
         .modifier(AltText(text: attachment.altText, hasImage: shown != nil))
-        .task(id: TaskKey(request: request, policy: oneOffPolicy ?? policy)) {
+        .task(id: TaskKey(request: request, policy: effectivePolicy)) {
             await load()
         }
+    }
+
+    private var effectivePolicy: ImageNetworkPolicy {
+        oneOffURL == request.url ? .unrestricted : policy
     }
 
     private func ratio(for image: DecodedImage?) -> CGFloat? {
@@ -101,7 +106,7 @@ struct RemoteImage: View {
             return
         }
         do {
-            let image = try await images.image(for: request, network: oneOffPolicy ?? policy)
+            let image = try await images.image(for: request, network: effectivePolicy)
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) { loaded = Loaded(request: request, image: image) }
             blocked = false
@@ -111,7 +116,7 @@ struct RemoteImage: View {
             // user; anything else (404, wrong type, too large, unsafe URL) keeps the placeholder.
             switch error {
             case ImageLoadingError.notCached, GwydionError.networkRestricted:
-                blocked = (oneOffPolicy ?? policy) != .unrestricted
+                blocked = effectivePolicy != .unrestricted
             default:
                 blocked = false
             }

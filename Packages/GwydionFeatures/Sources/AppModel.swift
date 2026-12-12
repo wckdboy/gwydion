@@ -122,9 +122,10 @@ public final class AppModel {
         preferences.loadImages ? .respectsLowDataMode : .cacheOnly
     }
 
-    /// Deletes every cached image (Settings → Clear image cache).
-    public func clearImageCache() async {
-        await images.purgeAll()
+    /// Deletes every cached image (Settings → Clear image cache). `false` when some files could not be deleted.
+    @discardableResult
+    public func clearImageCache() async -> Bool {
+        await images.purgeAll() == 0
     }
 
     public func imageCacheBytes() async -> Int {
