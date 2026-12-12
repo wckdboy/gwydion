@@ -124,11 +124,11 @@ enum FilterRuleText {
                 : String(localized: "Posts with no stated language are kept.", bundle: .module)
             return base + " " + unknown
         case let .mutedSource(sourceID):
-            let title = sourceTitle(sourceID) ?? sourceID
+            let title = sourceTitle(sourceID) ?? String(localized: "Removed source", bundle: .module)
             return String(localized: "Every item from “\(title)”.", bundle: .module)
         case let .mutedAuthor(name, sourceID):
             if let sourceID {
-                let title = sourceTitle(sourceID) ?? sourceID
+                let title = sourceTitle(sourceID) ?? String(localized: "Removed source", bundle: .module)
                 return String(localized: "Every post by “\(name)” in “\(title)”.", bundle: .module)
             }
             return String(localized: "Every post by “\(name)”.", bundle: .module)

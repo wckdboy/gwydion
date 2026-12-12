@@ -206,8 +206,12 @@ struct AddSourceView: View {
                 StatusLabel(Text(verbatim: ProviderAvailability.unavailableReason(plan.platform)), systemImage: "hand.raised", tone: .caution)
                     .accessibilityIdentifier("detected-platform")
             }
-        case let .unsupported(_, reason)?:
-            StatusLabel(Text(verbatim: reason), systemImage: "nosign", tone: .caution)
+        case let .unsupported(name, reason)?:
+            StatusLabel(
+                Text(verbatim: ProviderAvailability.heldBack(named: name).map(ProviderAvailability.unavailableReason) ?? reason),
+                systemImage: "nosign",
+                tone: .caution
+            )
                 .accessibilityIdentifier("detected-platform")
         case .invalid?, nil:
             EmptyView()
@@ -247,6 +251,7 @@ struct AddSourceView: View {
             }
             .frame(minHeight: GwydionSpacing.touchTarget)
         }
+        .disabled(isWorking)
     }
 
     private func find() {
@@ -255,10 +260,13 @@ struct AddSourceView: View {
             isWorking = true
             errorMessage = nil
             candidates = []
+            let query = trimmedAddress
             do {
-                candidates = try await model.discoverFeeds(from: trimmedAddress)
+                let found = try await model.discoverFeeds(from: query)
+                // The field may have changed while resolving: never offer results for another address.
+                if query == trimmedAddress { candidates = found }
             } catch {
-                errorMessage = error.localizedDescription
+                if query == trimmedAddress { errorMessage = error.localizedDescription }
             }
             isWorking = false
         }

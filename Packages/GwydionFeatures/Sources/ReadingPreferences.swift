@@ -62,6 +62,12 @@ public final class ReadingPreferences {
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceChoice.init(rawValue:)) ?? .dark
         editionLayout = defaults.string(forKey: Keys.layout).flatMap(EditionLayout.init(rawValue:)) ?? .cards
         loadImages = defaults.object(forKey: Keys.images) as? Bool ?? true
+        // Stored rules this version cannot fully read (corrupt, or rule types from a newer version that the
+        // lossy decoder drops) are kept under a backup key before anything can overwrite them.
+        if let raw = defaults.data(forKey: Keys.ruleSet), (try? loaded.ruleSet.jsonData()) != raw,
+           defaults.data(forKey: Keys.ruleSetBackup) == nil {
+            defaults.set(raw, forKey: Keys.ruleSetBackup)
+        }
         if loaded.shouldPersist, let data = try? loaded.ruleSet.jsonData() {
             defaults.set(data, forKey: Keys.ruleSet)
             defaults.removeObject(forKey: Keys.legacyMuted)
@@ -83,6 +89,8 @@ public final class ReadingPreferences {
         /// Legacy (issue #4) keyword list, migrated once into `ruleSet`.
         static let legacyMuted = "filter.mutedKeywords"
         static let ruleSet = "filter.ruleSet"
+        /// Raw stored rules that could not be read completely (kept, never read back automatically).
+        static let ruleSetBackup = "filter.ruleSet.unreadableBackup"
         static let appearance = "app.appearance"
         static let layout = "edition.layout"
         static let images = "media.loadImages"

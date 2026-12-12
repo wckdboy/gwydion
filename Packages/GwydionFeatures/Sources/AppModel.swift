@@ -79,6 +79,11 @@ public final class AppModel {
             sources: store,
             items: store,
             connectorFor: { source -> (any FeedConnector)? in
+                // One enforcement point for every path (Add Source, OPML import, existing sources): platforms
+                // the app does not offer (YouTube pending owner sign-off, Reddit) are never fetched.
+                guard ProviderAvailability.isAvailable(SourcePlatform.identify(feedURL: source.feedURL, provider: source.provider)) else {
+                    return nil
+                }
                 switch source.provider {
                 case .demo: return demo
                 case .mastodon: return mastodon
@@ -383,8 +388,14 @@ public final class AppModel {
     /// patterns and standard `<link rel="alternate">` autodiscovery only; no third-party service is used.
     /// Platforms the app does not offer yet (`ProviderAvailability`) are refused, never added.
     public func discoverFeeds(from input: String) async throws -> [DiscoveredFeed] {
-        if case let .plan(plan) = feedResolver.recognize(input), !ProviderAvailability.isAvailable(plan.platform) {
+        switch feedResolver.recognize(input) {
+        case let .plan(plan) where !ProviderAvailability.isAvailable(plan.platform):
             throw GwydionError.unsupported(ProviderAvailability.unavailableReason(plan.platform))
+        case let .unsupported(name, _) where ProviderAvailability.heldBack(named: name) != nil:
+            // e.g. a YouTube video link: say YouTube is not available, rather than "paste a channel link".
+            throw GwydionError.unsupported(ProviderAvailability.unavailableReason(ProviderAvailability.heldBack(named: name)!))
+        default:
+            break
         }
         let feeds = try await feedResolver.resolve(input)
         let offered = feeds.filter { ProviderAvailability.isAvailable($0.platform) }
@@ -413,13 +424,29 @@ public final class AppModel {
         }
     }
 
-    public func importOPML(_ data: Data) async -> OPMLImportResult? {
+    /// What an OPML import added and skipped.
+    public struct OPMLImportSummary: Sendable, Equatable {
+        public let imported: Int
+        public let duplicates: Int
+        public let rejected: Int
+        /// Entries for platforms the app does not offer yet (YouTube pending sign-off, Reddit).
+        public let unavailable: Int
+    }
+
+    public func importOPML(_ data: Data) async -> OPMLImportSummary? {
         do {
             let result = try OPMLCodec.parse(data: data)
             let existing = Set(sources.map(\.id))
+            var imported = 0
+            var unavailable = 0
             for entry in result.entries {
+                guard ProviderAvailability.isAvailable(SourcePlatform.identify(feedURL: entry.feedURL, provider: entry.provider)) else {
+                    unavailable += 1
+                    continue
+                }
                 let id = ContentHasher.stableSourceID(feedURL: entry.feedURL)
                 guard !existing.contains(id) else { continue }
+                imported += 1
                 try await store.upsertSource(
                     Source(
                         id: id,
@@ -433,7 +460,12 @@ public final class AppModel {
             }
             await reload()
             await refresh(reason: .initialImport)
-            return result
+            return OPMLImportSummary(
+                imported: imported,
+                duplicates: result.duplicateCount,
+                rejected: result.rejectedCount,
+                unavailable: unavailable
+            )
         } catch {
             transientError = error.localizedDescription
             return nil

@@ -132,6 +132,11 @@ struct SettingsView: View {
     }
 
     private var activeFilterCount: Int {
-        preferences.filterRules.rules.filter { $0.isEnabled && $0.action != FilterAction.none }.count
+        preferences.filterRules.rules.filter { rule in
+            guard rule.isEnabled, rule.action != FilterAction.none else { return false }
+            // An empty language allow-list matches nothing, so it does not count as an active filter.
+            if case let .languages(allowed, filterUnknown) = rule.condition, allowed.isEmpty, !filterUnknown { return false }
+            return true
+        }.count
     }
 }

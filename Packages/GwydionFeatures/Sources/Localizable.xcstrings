@@ -3436,6 +3436,17 @@
           }
         }
       }
+    },
+    "%lld entries from services Gwydion does not offer yet, such as YouTube or Reddit, were skipped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld poster fra tjenester, som Gwydion endnu ikke tilbyder, f.eks. YouTube eller Reddit, blev sprunget over."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

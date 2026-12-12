@@ -138,10 +138,17 @@ struct SourcesView: View {
                 return
             }
             if let summary = await model.importOPML(data) {
-                importMessage = String(
-                    localized: "Imported \(summary.entries.count) feeds. \(summary.duplicateCount) duplicates and \(summary.rejectedCount) unsafe or invalid entries were skipped.",
+                var message = String(
+                    localized: "Imported \(summary.imported) feeds. \(summary.duplicates) duplicates and \(summary.rejected) unsafe or invalid entries were skipped.",
                     bundle: .module
                 )
+                if summary.unavailable > 0 {
+                    message += " " + String(
+                        localized: "\(summary.unavailable) entries from services Gwydion does not offer yet, such as YouTube or Reddit, were skipped.",
+                        bundle: .module
+                    )
+                }
+                importMessage = message
             }
         case let .failure(error):
             importMessage = error.localizedDescription

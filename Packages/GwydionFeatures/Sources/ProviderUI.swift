@@ -24,6 +24,13 @@ public enum ProviderAvailability {
         ProviderCatalog.recipes.filter { isAvailable($0.platform) }
     }
 
+    /// The held-back platform an engine `.unsupported(name:)` result refers to (a YouTube video or playlist link)
+    /// while YouTube awaits owner sign-off. Reddit keeps the engine's own reason (its RSS ended).
+    public static func heldBack(named name: String) -> SourcePlatform? {
+        if name == SourcePlatform.youtube.displayName || name == "YouTube" { return isAvailable(.youtube) ? nil : .youtube }
+        return nil
+    }
+
     /// Why a recognised platform cannot be added.
     public static func unavailableReason(_ platform: SourcePlatform) -> String {
         switch platform {

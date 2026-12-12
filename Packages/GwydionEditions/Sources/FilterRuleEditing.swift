@@ -18,7 +18,7 @@ public enum SmartRuleKind: String, Sendable, CaseIterable, Hashable, Identifiabl
     public var ruleID: String { "smart-\(rawValue)" }
 
     /// The rule used until the user changes anything: switched off, with a conservative action
-    /// (label or collapse for heuristics, Filtered only for exact duplicates and language).
+    /// (label or collapse; nothing defaults to Filtered).
     public var defaultRule: SmartFilterRule {
         switch self {
         case .duplicates:

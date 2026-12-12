@@ -215,6 +215,11 @@ private struct ReaderPage: View {
                     }
                 }
 
+                // A labelled or collapsed entry keeps its filter reason visible while reading.
+                if let reason = model.edition?.entries.first(where: { $0.itemID == item.id })?.filterExplanation {
+                    StatusLabel(ItemRow.reasonText(reason), systemImage: "line.3.horizontal.decrease.circle", tone: .caution)
+                }
+
                 if let lead = shownImages(item).first {
                     readerImage(lead)
                 }

@@ -256,7 +256,8 @@ private struct ActionPicker: View {
 
     var body: some View {
         Picker(selection: $action) {
-            ForEach(FilterRuleText.choosableActions, id: \.self) { action in
+            // An imported rule may carry `.none`; show it as "Off" rather than an empty picker.
+            ForEach(FilterRuleText.choosableActions + (action == .none ? [.none] : []), id: \.self) { action in
                 Text(verbatim: FilterRuleText.actionName(action)).tag(action)
             }
         } label: {
