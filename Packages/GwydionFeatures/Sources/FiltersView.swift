@@ -307,6 +307,10 @@ private struct KeywordRuleEditor: View {
     let delete: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var keywordsText: String
+    /// The rule's keywords and the text they were shown as: an unchanged field saves them exactly, so a keyword
+    /// with an embedded line break (possible in an imported rule set) is never split.
+    private let originalKeywords: [String]
+    private let originalKeywordsText: String
     @State private var scope: KeywordScope
     @State private var match: KeywordMatch
     @State private var ignoresDiacritics: Bool
@@ -326,7 +330,9 @@ private struct KeywordRuleEditor: View {
         self.delete = delete
         // One keyword per line: commas stay part of a keyword (migrated keywords such as "red, blue" are
         // kept whole when a rule is opened and saved unchanged).
-        _keywordsText = State(initialValue: keyword.keywords.joined(separator: "\n"))
+        originalKeywords = keyword.keywords
+        originalKeywordsText = keyword.keywords.joined(separator: "\n")
+        _keywordsText = State(initialValue: originalKeywordsText)
         _scope = State(initialValue: keyword.scope)
         _match = State(initialValue: keyword.match)
         _ignoresDiacritics = State(initialValue: keyword.ignoresDiacritics)
@@ -335,6 +341,7 @@ private struct KeywordRuleEditor: View {
     }
 
     private var keywords: [String] {
+        if keywordsText == originalKeywordsText { return originalKeywords }
         var seen = Set<String>()
         return keywordsText
             .split(whereSeparator: \.isNewline)
