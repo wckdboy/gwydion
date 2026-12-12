@@ -88,6 +88,11 @@ let package = Package(
             path: "Packages/GwydionConnectors/Tests"
         ),
         .testTarget(
+            name: "GwydionFeaturesTests",
+            dependencies: ["GwydionFeatures", "GwydionConnectors", "GwydionCore"],
+            path: "Packages/GwydionFeatures/Tests"
+        ),
+        .testTarget(
             name: "GwydionEditionsTests",
             dependencies: ["GwydionEditions", "GwydionStorage", "GwydionConnectors", "GwydionNetworking", "GwydionCore"],
             path: "Packages/GwydionEditions/Tests"

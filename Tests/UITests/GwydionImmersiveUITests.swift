@@ -55,7 +55,8 @@ final class GwydionImmersiveUITests: XCTestCase {
     }
 
     /// Tapping a post's image opens the zoomable viewer with its alt text and gallery position; the demo video
-    /// (poster only, on a reserved host) shows the calm "can't be played here" state instead of streaming.
+    /// (poster only, on a reserved host) shows the calm "can't be played here" state, with Open original, instead of
+    /// streaming.
     @MainActor
     func testImageViewerAndVideoPoster() throws {
         launchDemoEdition()
@@ -81,7 +82,8 @@ final class GwydionImmersiveUITests: XCTestCase {
         app.buttons["immersive-next"].tap()
         XCTAssertTrue(label("3 of 6").waitForExistence(timeout: 5))
         tapHittable("media-play")
-        XCTAssertTrue(app.descendants(matching: .any)["media-blocked"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["media-unavailable"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["media-open-original"].firstMatch.exists, "The unavailable state must offer the original")
         snapshot("26-video-unavailable")
         app.buttons["immersive-close"].tap()
 
@@ -98,12 +100,35 @@ final class GwydionImmersiveUITests: XCTestCase {
         app.buttons["media-viewer-close"].tap()
     }
 
+    /// At the largest accessibility text size the bottom panel never covers the top bar (close, position, up/down),
+    /// on every page of the demo edition: image, portrait image, video and text-only posts.
+    @MainActor
+    func testPanelStaysBelowTopBarAtAccessibilitySizes() throws {
+        launchDemoEdition(extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        openImmersive()
+        let close = app.buttons["immersive-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        for index in 1...6 {
+            XCTAssertTrue(label("\(index) of 6").waitForExistence(timeout: 5), "Did not reach page \(index)")
+            let panel = app.descendants(matching: .any).matching(identifier: "immersive-panel")
+                .allElementsBoundByIndex.first { $0.exists && $0.isHittable }
+            let topBarBottom = max(close.frame.maxY, app.buttons["immersive-next"].frame.maxY)
+            if let panel {
+                XCTAssertGreaterThanOrEqual(panel.frame.minY, topBarBottom, "Page \(index): the panel covers the top bar")
+            } else {
+                XCTFail("Page \(index): no panel on screen")
+            }
+            if index == 1 || index == 3 { snapshot("29-immersive-ax-\(index)") }
+            if index < 6 { app.buttons["immersive-next"].tap() }
+        }
+    }
+
     // MARK: Helpers
 
     @MainActor
-    private func launchDemoEdition() {
+    private func launchDemoEdition(extraArguments: [String] = []) {
         app = XCUIApplication()
-        var arguments = ["--uitesting"]
+        var arguments = ["--uitesting"] + extraArguments
         if let appearance = ProcessInfo.processInfo.environment["GWYDION_APPEARANCE"], !appearance.isEmpty {
             arguments += ["-app.appearance", appearance]
         }
@@ -115,7 +140,9 @@ final class GwydionImmersiveUITests: XCTestCase {
         let begin = app.buttons["Begin edition"]
         XCTAssertTrue(begin.waitForExistence(timeout: 10))
         begin.tap()
-        XCTAssertTrue(label("Edition progress: 0 of 6 handled").waitForExistence(timeout: 10))
+        if extraArguments.isEmpty {
+            XCTAssertTrue(label("Edition progress: 0 of 6 handled").waitForExistence(timeout: 10))
+        }
     }
 
     @MainActor

@@ -2,6 +2,7 @@ import AVFoundation
 import AVKit
 import GwydionCore
 import GwydionDesignSystem
+import GwydionNetworking
 import SwiftUI
 
 // Issue #44: video posters, tap-to-play video and audio, and the full-screen image viewer.
@@ -14,6 +15,8 @@ struct VideoPoster: View {
     var contentMode: ContentMode = .fill
     var placeholderRatio: CGFloat? = 16.0 / 9.0
     var glyphSize: GlyphSize = .regular
+    /// The stream is being checked after a tap: a spinner replaces the play glyph.
+    var isChecking = false
 
     enum GlyphSize { case small, regular, large }
 
@@ -33,7 +36,17 @@ struct VideoPoster: View {
                     .aspectRatio(placeholderRatio, contentMode: .fit)
             }
         }
-        .overlay { PlayGlyph(size: glyphSize, systemImage: attachment.kind == .audio ? "waveform" : "play.fill") }
+        .overlay {
+            if isChecking {
+                ProgressView()
+                    .controlSize(glyphSize == .large ? .large : .regular)
+                    .tint(.white)
+                    .padding(GwydionSpacing.m)
+                    .background(.black.opacity(0.55), in: Circle())
+            } else {
+                PlayGlyph(size: glyphSize, systemImage: attachment.kind == .audio ? "waveform" : "play.fill")
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             if let duration = attachment.formattedDuration, glyphSize != .small {
                 Text(verbatim: duration)
@@ -81,30 +94,57 @@ struct PlayGlyph: View {
     }
 }
 
-/// Video or audio that plays only when tapped (issue #44). States: poster → (tap) → player, or a calm
-/// "Video not loaded" panel when Settings, cellular or Low Data Mode hold it back, with "Play anyway".
-/// Stops when `isActive` turns false or the view leaves the screen; never starts anything else afterwards.
+/// Video or audio that plays only when tapped (issue #44). States: poster → (tap) → checking → player, or a calm
+/// panel when Settings, cellular or Low Data Mode hold it back ("Play anyway"), when the stream is unsafe or switched
+/// off ("Open original"), or when it could not be checked ("Try again"). Stops when `isActive` turns false or the view
+/// leaves the screen; never starts anything else afterwards. A GIF-style clip (`Attachment.loops`) loops muted without
+/// the full controls once tapped; tapping it again pauses.
 struct PlayableMedia: View {
     let attachment: Attachment
     var maxPointSize: CGFloat = GwydionSpacing.readableWidth
-    /// Fit inside a full-screen page (immersive) instead of sizing to the declared ratio (reader).
+    /// Fill a full-screen page (immersive) instead of sizing to the declared ratio (reader).
     var fillsContainer = false
+    /// With `fillsContainer`: crop the poster and the picture to fill the page (portrait media) instead of fitting.
+    var cropsToFill = false
     var isActive = true
+    /// The post or article the media belongs to, offered when it cannot be played here.
+    var originalURL: URL?
 
     @Environment(\.gwydionMediaPlayback) private var context
+    @Environment(\.gwydionMediaPreflight) private var preflight
+    @Environment(\.openURL) private var openURL
     @State private var phase: Phase = .poster
-    @State private var player: AVPlayer?
+    @State private var prepared: PreparedPlayer?
+    @State private var checking: Task<Void, Never>?
+    @State private var paused = false
+    /// Whether the last tap was "Play anyway", so "Try again" keeps the same network permissions.
+    @State private var override = false
 
     private enum Phase: Equatable {
         case poster
+        case checking
         case playing
         case blocked(MediaBlockReason)
         case unavailable
+        case refused(String)
+        case failed(String)
     }
 
+    private var isAudio: Bool { attachment.kind == .audio }
+
     private var ratio: CGFloat {
-        if attachment.kind == .audio { return 3 }
+        if isAudio { return 3 }
         return CGFloat(min(max(attachment.aspectRatio ?? 16.0 / 9.0, 0.5), 2.4))
+    }
+
+    /// Fitted media keeps its ratio (centred on an immersive page); cropped media takes the whole container.
+    private var shapeRatio: CGFloat? { fillsContainer && cropsToFill ? nil : ratio }
+
+    /// Open original: the post, or the media itself when it has a web address.
+    private var openTarget: URL? {
+        if let originalURL { return originalURL }
+        let scheme = attachment.mediaURL.scheme?.lowercased()
+        return scheme == "https" || scheme == "http" ? attachment.mediaURL : nil
     }
 
     var body: some View {
@@ -116,36 +156,34 @@ struct PlayableMedia: View {
     @ViewBuilder
     private var content: some View {
         switch phase {
-        case .poster:
+        case .poster, .checking:
             Button(action: { play(userOverride: false) }) {
                 VideoPoster(
                     attachment: attachment,
                     maxPointSize: maxPointSize,
-                    contentMode: .fit,
-                    placeholderRatio: fillsContainer ? nil : ratio,
-                    glyphSize: fillsContainer ? .large : .regular
+                    contentMode: cropsToFill && fillsContainer ? .fill : .fit,
+                    placeholderRatio: shapeRatio,
+                    glyphSize: fillsContainer ? .large : .regular,
+                    isChecking: phase == .checking
                 )
                 .frame(maxWidth: .infinity, maxHeight: fillsContainer ? .infinity : nil)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(phase == .checking)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(VideoPoster.label(for: attachment))
-            .accessibilityHint(attachment.kind == .audio ? Text("Plays the audio", bundle: .module) : Text("Plays the video", bundle: .module))
+            .accessibilityValue(phase == .checking ? Text("Checking", bundle: .module) : Text(verbatim: ""))
+            .accessibilityHint(isAudio ? Text("Plays the audio", bundle: .module) : Text("Plays the video", bundle: .module))
             .accessibilityAddTraits(.startsMediaSession)
             .accessibilityIdentifier("media-play")
         case .playing:
-            if let player {
-                PlayerSurface(player: player, isAudio: attachment.kind == .audio)
-                    .aspectRatio(fillsContainer ? nil : ratio, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: fillsContainer ? .infinity : nil)
-                    .accessibilityLabel(VideoPoster.label(for: attachment))
+            if let prepared {
+                playing(prepared)
             }
         case let .blocked(reason):
             notice(
-                title: attachment.kind == .audio
-                    ? Text("Audio not loaded — tap to play", bundle: .module)
-                    : Text("Video not loaded — tap to play", bundle: .module),
+                title: isAudio ? Text("Audio not loaded", bundle: .module) : Text("Video not loaded", bundle: .module),
                 message: reason.explanation
             ) {
                 Button { play(userOverride: true) } label: {
@@ -155,11 +193,73 @@ struct PlayableMedia: View {
                 .gwydionSecondaryButton()
                 .accessibilityIdentifier("media-play-anyway")
             }
+            .accessibilityIdentifier("media-blocked")
         case .unavailable:
             notice(
                 title: Text("This media can’t be played here", bundle: .module),
                 message: Text("It is not offered over a secure connection from a public server. Open the original to watch or listen.", bundle: .module)
-            ) { EmptyView() }
+            ) { openOriginalButton }
+            .accessibilityIdentifier("media-unavailable")
+        case let .refused(reason):
+            notice(
+                title: isAudio
+                    ? Text("This audio can’t be played safely. Open the original.", bundle: .module)
+                    : Text("This video can’t be played safely. Open the original.", bundle: .module),
+                message: Text(verbatim: reason)
+            ) { openOriginalButton }
+            .accessibilityIdentifier("media-refused")
+        case let .failed(detail):
+            notice(
+                title: isAudio ? Text("The audio couldn’t be loaded", bundle: .module) : Text("The video couldn’t be loaded", bundle: .module),
+                message: Text(verbatim: detail)
+            ) {
+                Button { play(userOverride: override) } label: {
+                    Label(LocalizedStringResource("Try again", bundle: .module), systemImage: "arrow.clockwise")
+                        .frame(minHeight: GwydionSpacing.touchTarget)
+                }
+                .gwydionSecondaryButton()
+                .accessibilityIdentifier("media-retry")
+                openOriginalButton
+            }
+            .accessibilityIdentifier("media-failed")
+        }
+    }
+
+    @ViewBuilder
+    private func playing(_ prepared: PreparedPlayer) -> some View {
+        let surface = PlayerSurface(
+            player: prepared.player,
+            showsControls: !attachment.loops,
+            fills: fillsContainer && cropsToFill
+        )
+        .aspectRatio(shapeRatio, contentMode: .fit)
+        .frame(maxWidth: .infinity, maxHeight: fillsContainer ? .infinity : nil)
+        if attachment.loops {
+            // A looping clip has no controls: tapping pauses and resumes it.
+            surface
+                .contentShape(Rectangle())
+                .onTapGesture { togglePause(prepared) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(VideoPoster.label(for: attachment))
+                .accessibilityValue(paused ? Text("Paused", bundle: .module) : Text("Playing", bundle: .module))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { togglePause(prepared) }
+                .accessibilityIdentifier("media-loop")
+        } else {
+            // No accessibility modifiers here: the system player exposes its own controls to VoiceOver.
+            surface
+        }
+    }
+
+    @ViewBuilder
+    private var openOriginalButton: some View {
+        if let openTarget {
+            Button { openURL(openTarget) } label: {
+                Label(LocalizedStringResource("Open original", bundle: .module), systemImage: "safari")
+                    .frame(minHeight: GwydionSpacing.touchTarget)
+            }
+            .gwydionSecondaryButton()
+            .accessibilityIdentifier("media-open-original")
         }
     }
 
@@ -179,11 +279,15 @@ struct PlayableMedia: View {
                 title
                     .font(.headline)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 message
                     .font(.footnote)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                actions()
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: GwydionSpacing.s) { actions() }
+                    VStack(spacing: GwydionSpacing.s) { actions() }
+                }
             }
             .foregroundStyle(.white)
             .padding(GwydionSpacing.m)
@@ -192,19 +296,43 @@ struct PlayableMedia: View {
         }
         .frame(maxWidth: .infinity, maxHeight: fillsContainer ? .infinity : nil)
         .clipShape(RoundedRectangle(cornerRadius: fillsContainer ? 0 : 16, style: .continuous))
-        .accessibilityIdentifier("media-blocked")
     }
 
     private func play(userOverride: Bool) {
-        switch context.decide(for: attachment.mediaURL, userOverride: userOverride) {
+        override = userOverride
+        let url = attachment.mediaURL
+        switch context.decide(for: url, userOverride: userOverride) {
         case let .play(expensive, constrained):
-            guard let player = MediaPlayerFactory.player(for: attachment.mediaURL, allowsExpensive: expensive, allowsConstrained: constrained) else {
-                phase = .unavailable
+            if let reason = context.refusal(for: url) {
+                phase = .refused(reason)
                 return
             }
-            self.player = player
-            phase = .playing
-            player.play()
+            phase = .checking
+            let availability = context.availability
+            let preflight = preflight
+            let mimeType = attachment.mimeType
+            checking?.cancel()
+            checking = Task {
+                do {
+                    let finalURL = try await preflight.check(
+                        url,
+                        mimeType: mimeType,
+                        networkAccess: NetworkAccessPolicy(allowsConstrainedNetworkAccess: constrained, allowsExpensiveNetworkAccess: expensive),
+                        refusesDestination: { availability.refusal(for: $0) }
+                    )
+                    guard !Task.isCancelled, phase == .checking, isActive else { return }
+                    start(finalURL, expensive: expensive, constrained: constrained)
+                } catch let MediaPreflightError.refused(reason) {
+                    guard !Task.isCancelled else { return }
+                    phase = .refused(reason)
+                } catch let MediaPreflightError.failed(detail) {
+                    guard !Task.isCancelled else { return }
+                    phase = .failed(detail)
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    phase = .poster
+                }
+            }
         case let .blocked(reason):
             phase = .blocked(reason)
         case .unavailable:
@@ -212,11 +340,36 @@ struct PlayableMedia: View {
         }
     }
 
+    private func start(_ url: URL, expensive: Bool, constrained: Bool) {
+        guard let prepared = MediaPlayerFactory.player(for: url, allowsExpensive: expensive, allowsConstrained: constrained, loops: attachment.loops) else {
+            phase = .unavailable
+            return
+        }
+        #if os(iOS)
+        MediaAudioSession.begin(silent: attachment.loops)
+        #endif
+        self.prepared = prepared
+        paused = false
+        phase = .playing
+        prepared.player.play()
+    }
+
+    private func togglePause(_ prepared: PreparedPlayer) {
+        if paused { prepared.player.play() } else { prepared.player.pause() }
+        paused.toggle()
+    }
+
     private func stop() {
-        player?.pause()
-        player?.replaceCurrentItem(with: nil)
-        player = nil
-        if phase == .playing { phase = .poster }
+        checking?.cancel()
+        checking = nil
+        if let prepared {
+            prepared.stop()
+            #if os(iOS)
+            MediaAudioSession.end()
+            #endif
+        }
+        prepared = nil
+        if phase == .playing || phase == .checking { phase = .poster }
     }
 }
 
@@ -224,12 +377,14 @@ struct PlayableMedia: View {
 /// the Mac. Picture in Picture stays off: it needs the background-audio capability, which the app does not declare.
 private struct PlayerSurface: View {
     let player: AVPlayer
-    let isAudio: Bool
+    var showsControls = true
+    /// Crop to fill (portrait media on an immersive page) instead of fitting.
+    var fills = false
 
     var body: some View {
         #if os(iOS)
-        PlayerController(player: player)
-            .background(Color.black)
+        PlayerController(player: player, showsControls: showsControls, gravity: fills ? .resizeAspectFill : .resizeAspect)
+            .background(fills ? Color.clear : Color.black)
         #else
         VideoPlayer(player: player)
         #endif
@@ -239,6 +394,8 @@ private struct PlayerSurface: View {
 #if os(iOS)
 private struct PlayerController: UIViewControllerRepresentable {
     let player: AVPlayer
+    let showsControls: Bool
+    let gravity: AVLayerVideoGravity
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
@@ -248,12 +405,16 @@ private struct PlayerController: UIViewControllerRepresentable {
         controller.entersFullScreenWhenPlaybackBegins = false
         controller.exitsFullScreenWhenPlaybackEnds = true
         controller.updatesNowPlayingInfoCenter = false
-        controller.videoGravity = .resizeAspect
+        controller.showsPlaybackControls = showsControls
+        controller.videoGravity = gravity
+        controller.view.backgroundColor = .clear
         return controller
     }
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
         if controller.player !== player { controller.player = player }
+        if controller.showsPlaybackControls != showsControls { controller.showsPlaybackControls = showsControls }
+        if controller.videoGravity != gravity { controller.videoGravity = gravity }
     }
 }
 #endif
@@ -410,12 +571,14 @@ private struct ZoomableImage: View {
     @State private var offset: CGSize = .zero
     @State private var lastOffset: CGSize = .zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { proxy in
             RemoteImage(
                 attachment: attachment,
-                maxPointSize: max(proxy.size.width, proxy.size.height) * 2,
+                // Twice the screen for zooming, but never more than 4096 px on the long edge (memory).
+                maxPointSize: ImmersiveLayout.cappedPointSize(max(proxy.size.width, proxy.size.height) * 2, scale: displayScale),
                 contentMode: .fit,
                 usesPreview: false,
                 offersOneOffLoad: true,

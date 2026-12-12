@@ -31,6 +31,9 @@ public final class AppModel {
     let images: ImagePipeline
     /// Cellular and Low Data Mode, for the video and audio playback decision (issue #44).
     let networkPath = NetworkPathObserver()
+    /// Checks a video or audio stream (DNS, redirects, HLS playlist entries) before the player sees it, through its
+    /// own strict client that also refuses platforms the user switched off (ADR-0005).
+    let mediaPreflight: MediaPreflight
 
     // State
     public private(set) var phase: Phase = .loading
@@ -78,6 +81,9 @@ public final class AppModel {
             clock: clock
         )
         let gate = preferences.providerGate
+        self.mediaPreflight = MediaPreflight(http: URLSessionHTTPClient(
+            policy: .default, refusesDestination: { url in gate.current.refusal(for: url) }
+        ))
         self.coordinator = FeedRefreshCoordinator(
             sources: store,
             items: store,
@@ -102,6 +108,10 @@ public final class AppModel {
     /// Composition root for the shipping app: on-device SQLite in Application Support.
     /// `inMemory` is used by UI tests so they never touch the user's library.
     public static func live(inMemory: Bool = false) async -> AppModel {
+        // Nothing in the app needs the process-wide cookie store: every HTTP client is ephemeral and sends no
+        // cookies, sign-in uses ASWebAuthenticationSession, and web spaces get their own WKWebsiteDataStore. Refusing
+        // cookies here keeps media servers (AVPlayer uses the shared store) from setting any (ADR-0005).
+        HTTPCookieStorage.shared.cookieAcceptPolicy = .never
         let preferences: ReadingPreferences
         if inMemory {
             // UI tests start from default preferences each launch, like the in-memory library.

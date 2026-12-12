@@ -323,7 +323,7 @@ private struct ReaderPage: View {
     private func readerMedia(_ attachment: Attachment, in item: FeedItem) -> some View {
         switch attachment.kind {
         case .video, .audio:
-            PlayableMedia(attachment: attachment)
+            PlayableMedia(attachment: attachment, originalURL: item.canonicalURL)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         default:
             // Tap opens the full-screen viewer (zoom, gallery, alt text).

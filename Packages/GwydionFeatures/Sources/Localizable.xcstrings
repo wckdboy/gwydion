@@ -499,17 +499,6 @@
         }
       }
     },
-    "Audio not loaded — tap to play" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lyd ikke indlæst – tryk for at afspille"
-          }
-        }
-      }
-    },
     "Auth" : {
       "comment" : "Connector capability.",
       "extractionState" : "manual",
@@ -2365,17 +2354,6 @@
         }
       }
     },
-    "Video not loaded — tap to play" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video ikke indlæst – tryk for at afspille"
-          }
-        }
-      }
-    },
     "View" : {
       "comment" : "Accessibility title of the Edition/All/Filtered picker.",
       "extractionState" : "manual",
@@ -4045,6 +4023,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google dokumenterer et offentligt feed for hver YouTube-kanal, og Gwydion læser kun feeds fra kanaler, du tilføjer, som enhver feedlæser. YouTubes servicevilkår begrænser automatiseret adgang til tjenesten, og YouTubes robots.txt beder programmer om ikke at hente en af feedadresserne (Gwydion bruger den anden, dokumenterede). Afgør selv, om du er tryg ved det. Når et feed hentes, kan YouTube se din IP-adresse."
+          }
+        }
+      }
+    },
+    "Checking" : {
+      "comment" : "VoiceOver value while a tapped video's stream is being checked before it plays.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollerer"
+          }
+        }
+      }
+    },
+    "Video not loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video ikke indlæst"
+          }
+        }
+      }
+    },
+    "Audio not loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyd ikke indlæst"
+          }
+        }
+      }
+    },
+    "This video can’t be played safely. Open the original." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne video kan ikke afspilles sikkert. Åbn originalen."
+          }
+        }
+      }
+    },
+    "This audio can’t be played safely. Open the original." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne lyd kan ikke afspilles sikkert. Åbn originalen."
+          }
+        }
+      }
+    },
+    "The video couldn’t be loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videoen kunne ikke indlæses"
+          }
+        }
+      }
+    },
+    "The audio couldn’t be loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyden kunne ikke indlæses"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv igen"
+          }
+        }
+      }
+    },
+    "Playing" : {
+      "comment" : "VoiceOver value of a looping GIF-style clip that is playing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspiller"
+          }
+        }
+      }
+    },
+    "Show more" : {
+      "comment" : "VoiceOver action on an immersive post: show its whole summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis mere"
+          }
+        }
+      }
+    },
+    "Show less" : {
+      "comment" : "VoiceOver action on an immersive post: back to the short summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis mindre"
           }
         }
       }

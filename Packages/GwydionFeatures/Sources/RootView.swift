@@ -43,8 +43,10 @@ public struct RootView: View {
         .environment(\.gwydionMediaPlayback, MediaPlaybackContext(
             loadImages: model.preferences.loadImages,
             setting: model.preferences.videoPlayback,
-            path: model.networkPath.conditions
+            path: model.networkPath.conditions,
+            availability: model.providerAvailability
         ))
+        .environment(\.gwydionMediaPreflight, model.mediaPreflight)
         .task { await model.bootstrap() }
         .overlay(alignment: .top) {
             if let notice = model.transientNotice {
