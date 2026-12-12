@@ -13,6 +13,7 @@ public struct DPoPSigner: Sendable {
 
     public static func generate() -> (signer: DPoPSigner, rawKey: Data) {
         let key = P256.Signing.PrivateKey()
+        // A key's own raw representation always round-trips, so this cannot throw.
         return (try! DPoPSigner(rawKey: key.rawRepresentation), key.rawRepresentation)
     }
 
