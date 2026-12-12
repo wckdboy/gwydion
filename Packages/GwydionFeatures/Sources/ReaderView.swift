@@ -24,7 +24,7 @@ struct ReaderView: View {
                 )
             }
         }
-        .background(GwydionColor.canvas)
+        .gwydionBackdrop()
         .toolbar {
             if let item = model.itemsByID[itemID] {
                 #if os(iOS)
@@ -85,7 +85,7 @@ struct ReaderView: View {
                     StatusLabel(Text(verbatim: warning), systemImage: "exclamationmark.bubble", tone: .caution)
                     if !revealed {
                         Button(LocalizedStringResource("Show content", bundle: .module)) { revealed = true }
-                            .buttonStyle(.bordered)
+                            .gwydionSecondaryButton()
                             .frame(minHeight: GwydionSpacing.touchTarget)
                     }
                 }
@@ -136,7 +136,7 @@ struct ReaderView: View {
                     Label(LocalizedStringResource("Open original", bundle: .module), systemImage: "safari")
                         .frame(minHeight: GwydionSpacing.touchTarget)
                 }
-                .buttonStyle(.bordered)
+                .gwydionSecondaryButton()
                 Text(url.host ?? url.absoluteString)
                     .font(.footnote)
                     .foregroundStyle(GwydionColor.muted)

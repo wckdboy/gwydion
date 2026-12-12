@@ -44,7 +44,7 @@ struct SavedView: View {
 
     private var savedColumn: some View {
         content
-            .background(GwydionColor.canvas)
+            .gwydionBackdrop()
             .navigationTitle(Text("Saved", bundle: .module))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -95,6 +95,7 @@ struct SavedView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+        .cardRowSpacing()
         .readableColumn()
         }
     }
@@ -114,30 +115,33 @@ struct BookmarkDetailView: View {
 
     var body: some View {
         Form {
-            Section {
-                Text(draft.title).font(.headline)
-                Text(draft.sourceTitle).foregroundStyle(GwydionColor.muted)
-                if !draft.excerpt.isEmpty { Text(draft.excerpt).font(.subheadline) }
-                Button(LocalizedStringResource("Open original", bundle: .module), systemImage: "safari") { openURL(draft.url) }
-                    .frame(minHeight: GwydionSpacing.touchTarget)
-            }
-            Section(LocalizedStringResource("Notes", bundle: .module)) {
-                TextEditor(text: $draft.notes).frame(minHeight: 120)
-            }
-            Section {
-                TextField(LocalizedStringResource("Tags, separated by commas", bundle: .module), text: $tagText)
-            } header: {
-                Text("Tags", bundle: .module)
-            }
-            if let itemID = draft.itemID, model.itemsByID[itemID] != nil {
+            Group {
                 Section {
-                    NavigationLink(LocalizedStringResource("Read cached text", bundle: .module)) { ReaderView(model: model, itemID: itemID) }
+                    Text(draft.title).font(.headline)
+                    Text(draft.sourceTitle).foregroundStyle(GwydionColor.muted)
+                    if !draft.excerpt.isEmpty { Text(draft.excerpt).font(.subheadline) }
+                    Button(LocalizedStringResource("Open original", bundle: .module), systemImage: "safari") { openURL(draft.url) }
+                        .frame(minHeight: GwydionSpacing.touchTarget)
+                }
+                Section(LocalizedStringResource("Notes", bundle: .module)) {
+                    TextEditor(text: $draft.notes).frame(minHeight: 120)
+                }
+                Section {
+                    TextField(LocalizedStringResource("Tags, separated by commas", bundle: .module), text: $tagText)
+                } header: {
+                    Text("Tags", bundle: .module)
+                }
+                if let itemID = draft.itemID, model.itemsByID[itemID] != nil {
+                    Section {
+                        NavigationLink(LocalizedStringResource("Read cached text", bundle: .module)) { ReaderView(model: model, itemID: itemID) }
+                    }
                 }
             }
+            .glassRows()
         }
         .scrollContentBackground(.hidden)
         .readableColumn()
-        .background(GwydionColor.canvas)
+        .gwydionBackdrop()
         .navigationTitle(Text("Saved item", bundle: .module))
         .onDisappear {
             draft.tags = tagText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }

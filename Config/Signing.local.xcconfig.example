@@ -1,0 +1,7 @@
+// Example only. scripts/release.sh writes the real, git-ignored Config/Signing.local.xcconfig.
+// Release-only overrides keep Debug and simulator builds unchanged.
+DEVELOPMENT_TEAM[config=Release] = ABCDE12345
+CODE_SIGN_STYLE[config=Release] = Manual
+GWYDION_CODE_SIGN_IDENTITY[config=Release] = Apple Distribution
+PROVISIONING_PROFILE_SPECIFIER[config=Release] = Gwydion App Store
+OTHER_CODE_SIGN_FLAGS[config=Release] = $(inherited) --keychain $(HOME)/Library/Keychains/gwydion-signing.keychain-db

@@ -42,7 +42,7 @@ struct SearchView: View {
 
     private var searchColumn: some View {
         content
-            .background(GwydionColor.canvas)
+            .gwydionBackdrop()
             .navigationTitle(Text("Search", bundle: .module))
             .searchable(text: $query, prompt: Text("Titles, authors and text", bundle: .module))
             .task(id: query) {
@@ -76,6 +76,7 @@ struct SearchView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .cardRowSpacing()
             .readableColumn()
         }
     }

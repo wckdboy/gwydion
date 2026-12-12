@@ -1,24 +1,28 @@
 import Foundation
 
-/// Verified editorial instrument palette (GWYDION.md §5) with WCAG 2.1 contrast math.
-/// Note: Proposed light muted `#606968` measured 4.49:1 on `#E4E6DD` (just below WCAG AA 4.5:1),
-/// so `lightMutedHex` is tuned to `#555E5D` (5.25:1) while preserving the exact slate-moss hue.
+/// Graphite and glass palette (owner direction 2026-12-12, matching the app icon: a frosted silver mark on
+/// graphite). Dark is the default appearance. Every text pair is unit-tested for WCAG 2.1 AA (4.5:1) against the
+/// canvas, the lighter top of the backdrop gradient, and raised (glass fallback) surfaces.
 public enum GwydionPaletteHex {
-    public static let lightCanvas = "#E4E6DD"
-    public static let lightRaised = "#ECEEE6"
-    public static let lightInk = "#151719"
-    public static let lightMuted = "#555E5D"
-    public static let lightLine = "#D8DCD7"
-    public static let lightAccent = "#29463C"
+    public static let lightCanvas = "#E6E9ED"
+    /// Top of the light backdrop gradient.
+    public static let lightCanvasTop = "#F3F5F7"
+    public static let lightRaised = "#F4F6F8"
+    public static let lightInk = "#111317"
+    public static let lightMuted = "#4D5562"
+    public static let lightLine = "#D2D7DE"
+    /// Slate glass.
+    public static let lightAccent = "#33455B"
 
-    public static let darkCanvas = "#151719"
-    public static let darkRaised = "#222829"
-    public static let darkInk = "#E4E6DD"
-    public static let darkMuted = "#A5AEAC"
-    public static let darkLine = "#313A3B"
-    public static let darkAccent = "#A1B3A3"
-
-    public static let secondaryAccent = "#A8A2C0"
+    public static let darkCanvas = "#101216"
+    /// Top of the dark backdrop gradient (the icon's graphite).
+    public static let darkCanvasTop = "#25282E"
+    public static let darkRaised = "#1C1F25"
+    public static let darkInk = "#E9EDF2"
+    public static let darkMuted = "#9AA3AF"
+    public static let darkLine = "#2E333B"
+    /// Frosted silver, the colour of the icon's glass mark.
+    public static let darkAccent = "#B4C2D4"
 }
 
 public enum WCAGContrast {

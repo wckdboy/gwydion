@@ -20,7 +20,7 @@ public struct RootView: View {
             case .loading:
                 ProgressView(LocalizedStringResource("Opening your library…", bundle: .module))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(GwydionColor.canvas)
+                    .gwydionBackdrop()
             case let .failed(message):
                 StateMessage(
                     Text("Library unavailable", bundle: .module),
@@ -32,6 +32,7 @@ public struct RootView: View {
             }
         }
         .tint(GwydionColor.accent)
+        .preferredColorScheme(model.preferences.appearance.colorScheme)
         .task { await model.bootstrap() }
         .alert(
             Text("Something went wrong", bundle: .module),
