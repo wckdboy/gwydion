@@ -129,7 +129,9 @@ struct ReaderView: View {
             return
         }
         // Only move on when the change actually landed (errors surface as an alert and keep the page).
-        guard state(of: handledID) != .unread, let index = pageIDs.firstIndex(of: handledID) else { return }
+        // …and only if the reader is still on that item (the user may have paged away meanwhile).
+        guard activeID == handledID, state(of: handledID) != .unread,
+              let index = pageIDs.firstIndex(of: handledID) else { return }
         let next = pageIDs[(index + 1)...].first { state(of: $0) == .unread }
         if let next { show(next) }
     }

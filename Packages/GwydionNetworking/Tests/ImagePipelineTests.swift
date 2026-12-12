@@ -434,7 +434,15 @@ struct ImageCacheTests {
 
         await reopened.remove([keys[2]])
         #expect(await reopened.usage() == 1000)
-        await reopened.removeAll()
+
+        // Deletion failures are reported and the byte count stays true to what is still on disk.
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+        let failures = await reopened.removeAll()
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+        #expect(failures == 1)
+        #expect(await reopened.usage() == 1000)
+
+        #expect(await reopened.removeAll() == 0)
         #expect(await reopened.usage() == 0)
     }
 }
