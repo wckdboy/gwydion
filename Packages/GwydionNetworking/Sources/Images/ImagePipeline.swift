@@ -119,7 +119,7 @@ public actor ImagePipeline {
     }
 
     /// Builds its own SSRF-safe client with the strict default URL policy.
-    public init(configuration: Configuration = Configuration(), userAgent: String = "Gwydion/0.1") {
+    public init(configuration: Configuration = Configuration(), userAgent: String = GwydionUserAgent.value) {
         self.init(http: URLSessionHTTPClient(policy: .default, userAgent: userAgent), configuration: configuration)
     }
 
