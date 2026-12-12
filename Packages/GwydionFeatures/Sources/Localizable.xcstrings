@@ -3477,6 +3477,198 @@
           }
         }
       }
+    },
+    "Begin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        }
+      },
+      "comment" : "Action on the edition strip when no edition is active."
+    },
+    "Today's edition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dagens udgave"
+          }
+        }
+      },
+      "comment" : "Title of the edition strip above the tab bar."
+    },
+    "%lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld af %2$lld"
+          }
+        }
+      },
+      "comment" : "Edition strip: handled of total. Reader title: position of the item in the list."
+    },
+    "Continue today's edition, %lld of %lld handled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsæt dagens udgave, %1$lld af %2$lld gennemgået"
+          }
+        }
+      },
+      "comment" : "Accessibility label of the edition strip. Arguments: handled count, total count."
+    },
+    "Freezes what has arrived into a finite edition." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samler det, der er kommet, i en afgrænset udgave."
+          }
+        }
+      },
+      "comment" : "Accessibility hint of the edition strip when no edition is active."
+    },
+    "Opens the next unread item." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbner det næste ulæste indlæg."
+          }
+        }
+      },
+      "comment" : "Accessibility hint of the edition strip."
+    },
+    "Edition complete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udgaven er gennemgået"
+          }
+        }
+      },
+      "comment" : "Today subtitle after the date once every item is handled."
+    },
+    "%lld left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld tilbage"
+          }
+        }
+      },
+      "comment" : "Today subtitle after the date: unhandled items left in the edition."
+    },
+    "%lld sources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kilde"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kilder"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld source"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sources"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment" : "Sources subtitle: number of subscribed sources."
+    },
+    "%lld saved items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gemt indlæg"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gemte indlæg"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld saved item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld saved items"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment" : "Saved subtitle: number of saved items."
+    },
+    "Share" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del"
+          }
+        }
+      },
+      "comment" : "Reader toolbar: share the original link."
     }
   },
   "version" : "1.0"

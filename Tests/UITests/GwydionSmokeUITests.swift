@@ -34,7 +34,23 @@ final class GwydionSmokeUITests: XCTestCase {
         )
         snapshot("02-edition")
 
-        entries.element(boundBy: 0).tap()
+        // New chrome (#31): the Today badge counts what is left, and the edition strip's Continue opens the
+        // first unread entry (bottom accessory on iPhone, sidebar on iPad).
+        let strip = app.buttons["edition-accessory"].firstMatch
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            toggleSidebar()
+            XCTAssertTrue(label("Gwydion").waitForExistence(timeout: 5), "Sidebar header missing")
+            XCTAssertTrue(strip.waitForExistence(timeout: 5), "Edition strip missing from the sidebar")
+            snapshot("02a-sidebar")
+            strip.tap()
+            // Continue selects the first unread entry; in portrait the sidebar is an overlay, which it closes.
+            let sidebarHeader = label("Gwydion")
+            if sidebarHeader.exists, sidebarHeader.isHittable { toggleSidebar() }
+        } else {
+            XCTAssertTrue(strip.waitForExistence(timeout: 5), "Edition accessory missing above the tab bar")
+            strip.tap()
+        }
+        // Continue opened the first entry in the reader.
         let markRead = app.buttons["Mark read"]
         XCTAssertTrue(markRead.waitForExistence(timeout: 5))
         snapshot("03-reader")
@@ -176,10 +192,27 @@ final class GwydionSmokeUITests: XCTestCase {
         return arguments
     }
 
+    /// iPad: shows or hides the tab view's sidebar.
+    @MainActor
+    private func toggleSidebar() {
+        // "ToggleSideBar" in the top tab bar when hidden; "ToggleSidebar" in the sidebar's own bar when shown.
+        let toggle = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["ToggleSideBar", "ToggleSidebar"])).firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "No sidebar toggle")
+        toggle.tap()
+    }
+
     /// The tab-bar button, not a same-named control elsewhere (the reader's "Saved" state, say).
     @MainActor
     private func tab(_ name: String) -> XCUIElement {
         let inTabBar = app.tabBars.buttons[name]
+        if !inTabBar.exists, UIDevice.current.userInterfaceIdiom == .phone {
+            // The iPhone tab bar minimizes while scrolling down (iOS 26): tapping its collapsed tab expands it.
+            let collapsed = app.tabBars.buttons.firstMatch
+            if collapsed.exists {
+                collapsed.tap()
+                _ = inTabBar.waitForExistence(timeout: 3)
+            }
+        }
         return inTabBar.exists ? inTabBar : app.buttons[name].firstMatch
     }
 

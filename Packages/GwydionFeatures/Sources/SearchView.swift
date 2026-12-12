@@ -76,6 +76,7 @@ struct SearchView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .glassScrollEdges()
             .cardRowSpacing()
             .readableColumn()
         }

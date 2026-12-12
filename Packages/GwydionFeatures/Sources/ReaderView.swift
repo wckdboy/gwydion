@@ -18,6 +18,7 @@ struct ReaderView: View {
     var onHandled: () -> Void = {}
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appChrome) private var appChrome
     @State private var currentID: String?
 
     private var activeID: String { currentID ?? itemID }
@@ -35,17 +36,23 @@ struct ReaderView: View {
             }
         }
         .gwydionBackdrop()
+        .navigationTitle(positionTitle)
         .toolbar {
             if let item = model.itemsByID[activeID] {
                 #if os(iOS)
-                ToolbarItemGroup(placement: .bottomBar) { stateButtons(item) }
+                readerBar(item)
                 #else
                 ToolbarItemGroup(placement: .primaryAction) { stateButtons(item) }
                 #endif
             }
+            #if !os(iOS)
             if isPaging {
-                ToolbarItemGroup(placement: .primaryAction) { pagingButtons }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    previousButton
+                    nextButton
+                }
             }
+            #endif
             if let item = model.itemsByID[activeID] {
                 ToolbarItem(placement: .secondaryAction) {
                     Menu {
@@ -57,6 +64,8 @@ struct ReaderView: View {
             }
         }
         .onChange(of: itemID) { _, newValue in currentID = newValue }
+        .onAppear { appChrome?.readerOpened() }
+        .onDisappear { appChrome?.readerClosed() }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
@@ -89,23 +98,60 @@ struct ReaderView: View {
 
     private var pageIndex: Int? { pageIDs.firstIndex(of: activeID) }
 
-    @ViewBuilder
-    private var pagingButtons: some View {
+    /// "4 of 12" while paging through a list; no title for a single item.
+    private var positionTitle: Text {
+        guard isPaging, let pageIndex else { return Text(verbatim: "") }
+        return Text("\(pageIndex + 1) of \(pageIDs.count)", bundle: .module)
+    }
+
+    private var previousButton: some View {
         Button {
             move(by: -1)
         } label: {
-            Label(LocalizedStringResource("Previous item", bundle: .module), systemImage: "chevron.up")
+            Label(LocalizedStringResource("Previous item", bundle: .module), systemImage: "chevron.backward")
         }
         .keyboardShortcut(.leftArrow, modifiers: [])
         .disabled((pageIndex ?? 0) == 0)
+    }
+
+    private var nextButton: some View {
         Button {
             move(by: 1)
         } label: {
-            Label(LocalizedStringResource("Next item", bundle: .module), systemImage: "chevron.down")
+            Label(LocalizedStringResource("Next item", bundle: .module), systemImage: "chevron.forward")
         }
         .keyboardShortcut(.rightArrow, modifiers: [])
         .disabled((pageIndex ?? pageIDs.count) >= pageIDs.count - 1)
     }
+
+    #if os(iOS)
+    /// The reader's bottom glass bar (iPhone and the iPad detail column):
+    /// Previous · [Mark read | Skip] · [Save | Share] · Next. Related actions share one capsule; keyboard
+    /// shortcuts: ← → page, ⌘↩ mark read, ⌘→ skip, ⌘S save.
+    @ToolbarContentBuilder
+    private func readerBar(_ item: FeedItem) -> some ToolbarContent {
+        if isPaging {
+            ToolbarItem(placement: .bottomBar) { previousButton }
+        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        if entry != nil {
+            ToolbarItemGroup(placement: .bottomBar) { handlingButtons(item) }
+            ToolbarSpacer(.fixed, placement: .bottomBar)
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            saveButton(item)
+            if let url = item.canonicalURL {
+                ShareLink(item: url) {
+                    Label(LocalizedStringResource("Share", bundle: .module), systemImage: "square.and.arrow.up")
+                }
+            }
+        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        if isPaging {
+            ToolbarItem(placement: .bottomBar) { nextButton }
+        }
+    }
+    #endif
 
     private func move(by offset: Int) {
         guard let index = pageIndex, pageIDs.indices.contains(index + offset) else { return }
@@ -256,6 +302,7 @@ private struct ReaderPage: View {
             .frame(maxWidth: GwydionSpacing.readableWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .glassScrollEdges()
     }
 
     /// Images stay hidden behind a content warning until the reader reveals it.
@@ -308,6 +355,11 @@ private struct ReaderPage: View {
 extension ReaderView {
     @ViewBuilder
     private func stateButtons(_ item: FeedItem) -> some View {
+        saveButton(item)
+        handlingButtons(item)
+    }
+
+    private func saveButton(_ item: FeedItem) -> some View {
         Button {
             Task { await model.toggleSaved(item) }
         } label: {
@@ -317,6 +369,11 @@ extension ReaderView {
             )
         }
         .keyboardShortcut("s", modifiers: .command)
+    }
+
+    /// Mark read and Skip for an unread edition entry, or Undo once it is handled. Nothing outside the edition.
+    @ViewBuilder
+    private func handlingButtons(_ item: FeedItem) -> some View {
         if let entry {
             if entry.completionState == .unread {
                 Button {
