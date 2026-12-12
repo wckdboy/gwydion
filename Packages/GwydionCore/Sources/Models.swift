@@ -184,6 +184,11 @@ public struct FeedItem: Sendable, Codable, Identifiable, Equatable, Hashable {
     public let language: String?
     /// Provenance beyond the author, e.g. "Boosted by Alice (@alice@example.social)". Never used for ranking.
     public let attribution: String?
+    /// The item re-shares another author's post (Mastodon reblog, Bluesky `reasonRepost`). Set by
+    /// connectors from the provider's structured data, never inferred from text.
+    public let isRepost: Bool
+    /// The item is a reply to another post (Mastodon `in_reply_to_id`, Bluesky record `reply`).
+    public let isReply: Bool
     public let attachments: [Attachment]
 
     /// The first image attachment, in source order: the item's lead image for rows and the reader.
@@ -214,6 +219,8 @@ public struct FeedItem: Sendable, Codable, Identifiable, Equatable, Hashable {
         contentWarning: String? = nil,
         language: String? = nil,
         attribution: String? = nil,
+        isRepost: Bool = false,
+        isReply: Bool = false,
         attachments: [Attachment] = []
     ) {
         self.id = id
@@ -234,6 +241,8 @@ public struct FeedItem: Sendable, Codable, Identifiable, Equatable, Hashable {
         self.contentWarning = contentWarning
         self.language = language
         self.attribution = attribution
+        self.isRepost = isRepost
+        self.isReply = isReply
         self.attachments = attachments
     }
 }
@@ -389,7 +398,11 @@ public struct EditionEntry: Sendable, Codable, Identifiable, Equatable {
     public let position: Int
     public var completionState: EditionEntryState
     public var isFiltered: Bool
+    /// Stored `FilterReason` (see `FilterReason.storedValue`), or `nil` when no rule matched.
     public var filterExplanation: String?
+    /// The action of the rule that produced `filterExplanation`, so the UI can tell a label from a
+    /// collapsed entry. `nil` when no rule matched or for editions saved before migration v5.
+    public var filterAction: FilterAction?
 
     public init(
         editionID: String,
@@ -397,7 +410,8 @@ public struct EditionEntry: Sendable, Codable, Identifiable, Equatable {
         position: Int,
         completionState: EditionEntryState = .unread,
         isFiltered: Bool = false,
-        filterExplanation: String? = nil
+        filterExplanation: String? = nil,
+        filterAction: FilterAction? = nil
     ) {
         self.editionID = editionID
         self.itemID = itemID
@@ -405,6 +419,7 @@ public struct EditionEntry: Sendable, Codable, Identifiable, Equatable {
         self.completionState = completionState
         self.isFiltered = isFiltered
         self.filterExplanation = filterExplanation
+        self.filterAction = filterAction
     }
 }
 

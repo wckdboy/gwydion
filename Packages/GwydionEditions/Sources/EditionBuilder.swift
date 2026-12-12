@@ -12,7 +12,10 @@ public enum EditionBuilder {
 
     /// Builds an immutable edition from `candidates` (unhandled items ingested at or before `cutoff`).
     /// Items outside the reading window are excluded; filtered items are kept (and reviewable) but
-    /// do not count against the budget or block completion.
+    /// do not count against the budget or block completion. Filter rules see every eligible item
+    /// (including those later omitted by the budget), so duplicate detection does not depend on the
+    /// budget. `sourceTitles` (source ID → title) feeds source-title keywords and reasons that name
+    /// a source; without it reasons fall back to the source ID.
     public static func build(
         id: String,
         title: String,
@@ -20,7 +23,8 @@ public enum EditionBuilder {
         policy: EditionPolicy,
         createdAt: Date,
         cutoff: Date,
-        timeZone: TimeZone
+        timeZone: TimeZone,
+        sourceTitles: [String: String] = [:]
     ) -> EditionSnapshot {
         let windowStart = policy.readingWindow.map { cutoff.addingTimeInterval(-$0) }
         var seen = Set<String>()
@@ -31,12 +35,18 @@ public enum EditionBuilder {
                 return seen.insert(item.id).inserted
             }
             .sorted(by: chronological)
+        let decisions = SmartFilter.evaluate(
+            eligible,
+            rules: policy.ruleSet.rules,
+            legacyRules: policy.filterRules,
+            sourceTitles: sourceTitles
+        )
 
         var entries: [EditionEntry] = []
         var visibleCount = 0
         var omitted = 0
         for item in eligible {
-            let decision = DeterministicFilter.decision(for: item, rules: policy.filterRules)
+            let decision = decisions[item.id]
             let isFiltered = decision?.action == .moveToFiltered
             if !isFiltered {
                 if let budget = policy.itemBudget, visibleCount >= budget {
@@ -52,7 +62,8 @@ public enum EditionBuilder {
                     position: entries.count,
                     completionState: .unread,
                     isFiltered: isFiltered,
-                    filterExplanation: decision?.explanation
+                    filterExplanation: decision?.explanation,
+                    filterAction: decision?.action
                 )
             )
         }

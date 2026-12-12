@@ -97,6 +97,8 @@ public final class MastodonStatus: Decodable, Sendable {
     public let sensitive: Bool
     public let visibility: String
     public let language: String?
+    /// "ID of the status being replied to" (Mastodon `Status.in_reply_to_id`); `nil` when not a reply.
+    public let inReplyToId: String?
     public let reblog: MastodonStatus?
     public let mediaAttachments: [MastodonMedia]
     public let filtered: [MastodonFilterResult]?
@@ -413,6 +415,8 @@ public enum MastodonMapper {
             contentWarning: warning,
             language: original.language,
             attribution: status.reblog != nil ? "Boosted by \(displayName(status.account))" : nil,
+            isRepost: status.reblog != nil,
+            isReply: original.inReplyToId != nil,
             attachments: attachments
         )
     }
