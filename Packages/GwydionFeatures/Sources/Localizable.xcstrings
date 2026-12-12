@@ -2315,17 +2315,6 @@
         }
       }
     },
-    "Showing an image contacts the server that hosts it, which can see your IP address and when the image was loaded. Tracking pixels are never loaded, and Low Data Mode is respected. When off, only images already cached are shown." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Når et billede vises, kontaktes den server, der har billedet, og den kan se din IP-adresse, og hvornår billedet blev hentet. Sporingspixels hentes aldrig, og Lav datatilstand respekteres. Når indstillingen er slået fra, vises kun billeder, der allerede er gemt."
-          }
-        }
-      }
-    },
     "Embedded media from this article was not loaded, to block tracking." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2333,6 +2322,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indlejrede medier fra denne artikel blev ikke hentet for at blokere sporing."
+          }
+        }
+      }
+    },
+    "Showing an image contacts the server that hosts it, which can see your IP address and when the image was loaded. Tracking pixels are never loaded, and Low Data Mode is respected. When off, no images are downloaded: lists show none, and an article offers to load its images one at a time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når et billede vises, kontaktes den server, der har billedet, og den kan se din IP-adresse, og hvornår billedet blev hentet. Sporingspixels hentes aldrig, og Lav datatilstand respekteres. Når indstillingen er slået fra, hentes der ingen billeder: lister viser ingen, og en artikel tilbyder at hente sine billeder ét ad gangen."
           }
         }
       }

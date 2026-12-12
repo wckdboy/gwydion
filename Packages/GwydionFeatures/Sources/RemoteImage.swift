@@ -7,8 +7,10 @@ import SwiftUI
 ///
 /// - Draws a memory-cached image on its first frame, so scrolling back never flashes a placeholder.
 /// - Honours "Load images" (off: cache only, no host is contacted) and Low Data Mode (the pipeline refuses
-///   constrained paths unless the user taps to load this one image).
-/// - Reserves the image's declared aspect ratio while loading, so cards do not jump.
+///   constrained paths). Only where `offersOneOffLoad` is set (the reader) does a refused load offer a
+///   "Load image" button; lists and cards just keep the placeholder.
+/// - Reserves `placeholderRatio` while loading so layouts do not jump; with `adoptsImageRatio` the loaded
+///   image then takes its own proportions (the reader never crops).
 /// - Uses the attachment's alt text as the VoiceOver label; images without alt text are decorative.
 struct RemoteImage: View {
     let attachment: Attachment
@@ -17,13 +19,23 @@ struct RemoteImage: View {
     var contentMode: ContentMode = .fill
     /// Prefer the provider's preview (rows, cards) or the full image (reader).
     var usesPreview = true
+    var offersOneOffLoad = false
+    var placeholderRatio: CGFloat?
+    var adoptsImageRatio = false
 
     @Environment(\.gwydionImages) private var images
     @Environment(\.gwydionImagePolicy) private var policy
     @Environment(\.displayScale) private var displayScale
-    @State private var image: DecodedImage?
+    /// The loaded image together with the request it answers, so a recycled view never shows another
+    /// item's image while its own loads.
+    @State private var loaded: Loaded?
     @State private var blocked = false
     @State private var oneOffPolicy: ImageNetworkPolicy?
+
+    private struct Loaded: Equatable {
+        let request: ImageRequest
+        let image: DecodedImage
+    }
 
     private var request: ImageRequest {
         ImageRequest(
@@ -32,15 +44,21 @@ struct RemoteImage: View {
         )
     }
 
+    private var shown: DecodedImage? {
+        if let loaded, loaded.request == request { return loaded.image }
+        return images?.cachedImage(for: request)
+    }
+
     var body: some View {
+        let shown = shown
         ZStack {
             Rectangle().fill(GwydionColor.raised.opacity(0.6))
-            if let shown = image ?? images?.cachedImage(for: request) {
+            if let shown {
                 Image(decorative: shown.cgImage, scale: displayScale)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
                     .transition(.opacity)
-            } else if blocked {
+            } else if blocked && offersOneOffLoad {
                 Button {
                     oneOffPolicy = .unrestricted
                 } label: {
@@ -55,35 +73,53 @@ struct RemoteImage: View {
                     .accessibilityHidden(true)
             }
         }
+        .aspectRatio(ratio(for: shown), contentMode: .fit)
         .clipped()
-        .accessibilityElement(children: image == nil && blocked ? .contain : .ignore)
-        .modifier(AltText(text: attachment.altText, hasImage: image != nil))
-        .task(id: TaskKey(url: request.url, size: request.maxPixelSize, policy: oneOffPolicy ?? policy)) {
+        .accessibilityElement(children: shown == nil && blocked && offersOneOffLoad ? .contain : .ignore)
+        .modifier(AltText(text: attachment.altText, hasImage: shown != nil))
+        .task(id: TaskKey(request: request, policy: oneOffPolicy ?? policy)) {
             await load()
         }
     }
 
+    private func ratio(for image: DecodedImage?) -> CGFloat? {
+        if adoptsImageRatio, let image, image.pixelHeight > 0 {
+            return CGFloat(image.pixelWidth) / CGFloat(image.pixelHeight)
+        }
+        return placeholderRatio
+    }
+
     private func load() async {
+        let request = request
+        if loaded?.request != request {
+            loaded = nil
+            blocked = false
+        }
         guard let images else { return }
         if let cached = images.cachedImage(for: request) {
-            image = cached
+            loaded = Loaded(request: request, image: cached)
             return
         }
         do {
-            let loaded = try await images.image(for: request, network: oneOffPolicy ?? policy)
-            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
+            let image = try await images.image(for: request, network: oneOffPolicy ?? policy)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { loaded = Loaded(request: request, image: image) }
             blocked = false
-        } catch is CancellationError {
-            return
         } catch {
-            // Not cached with "Load images" off, or refused by Low Data Mode: offer a one-off load.
-            blocked = (oneOffPolicy ?? policy) != .unrestricted
+            guard !Task.isCancelled else { return }
+            // Only "not cached while images are off" and Low Data Mode refusals can be overridden by the
+            // user; anything else (404, wrong type, too large, unsafe URL) keeps the placeholder.
+            switch error {
+            case ImageLoadingError.notCached, GwydionError.networkRestricted:
+                blocked = (oneOffPolicy ?? policy) != .unrestricted
+            default:
+                blocked = false
+            }
         }
     }
 
     private struct TaskKey: Hashable {
-        let url: URL
-        let size: Int
+        let request: ImageRequest
         let policy: ImageNetworkPolicy
     }
 }

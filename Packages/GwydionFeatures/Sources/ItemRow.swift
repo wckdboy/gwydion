@@ -36,7 +36,7 @@ struct ItemRow: View {
             HStack(alignment: .top, spacing: GwydionSpacing.s) {
                 content
                 if let leadImage, !dynamicTypeSize.isAccessibilitySize {
-                    RemoteImage(attachment: leadImage, maxPointSize: Self.thumbnailSize)
+                    RemoteImage(attachment: leadImage, maxPointSize: Self.thumbnailSize, placeholderRatio: 1)
                         .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .padding(.top, GwydionSpacing.xs)
@@ -45,8 +45,7 @@ struct ItemRow: View {
         case .card:
             VStack(alignment: .leading, spacing: GwydionSpacing.s) {
                 if let leadImage {
-                    RemoteImage(attachment: leadImage, maxPointSize: GwydionSpacing.readableWidth)
-                        .aspectRatio(Self.heroRatio(leadImage), contentMode: .fit)
+                    RemoteImage(attachment: leadImage, maxPointSize: GwydionSpacing.readableWidth, placeholderRatio: Self.heroRatio(leadImage))
                         .clipShape(RoundedRectangle(cornerRadius: GwydionSpacing.cardRadius - GwydionSpacing.xs, style: .continuous))
                 }
                 content

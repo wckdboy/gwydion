@@ -82,11 +82,10 @@ struct SettingsView: View {
                                 Text("Clear image cache", bundle: .module)
                             }
                         }
-                        .disabled(imageCacheBytes == 0)
                     } header: {
                         Text("Images", bundle: .module)
                     } footer: {
-                        Text("Showing an image contacts the server that hosts it, which can see your IP address and when the image was loaded. Tracking pixels are never loaded, and Low Data Mode is respected. When off, only images already cached are shown.", bundle: .module)
+                        Text("Showing an image contacts the server that hosts it, which can see your IP address and when the image was loaded. Tracking pixels are never loaded, and Low Data Mode is respected. When off, no images are downloaded: lists show none, and an article offers to load its images one at a time.", bundle: .module)
                     }
                     Section(LocalizedStringResource("Privacy", bundle: .module)) {
                         Text("Everything stays on this device. Gwydion has no Gwydion account, analytics or advertising. It only contacts the feed addresses you add and the servers of Mastodon or Bluesky accounts you connect.", bundle: .module)

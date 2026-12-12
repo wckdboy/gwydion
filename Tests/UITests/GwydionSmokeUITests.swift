@@ -45,8 +45,12 @@ final class GwydionSmokeUITests: XCTestCase {
         // The reader pages through the frozen edition: marking read moves on to the next unread entry.
         let next = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Freezing a chronological edition snapshot")).firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 5))
+        // "Previous item" is only enabled once the reader has left the first page.
+        let previous = app.buttons["Previous item"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 5))
+        XCTAssertTrue(previous.isEnabled, "The reader did not advance after Mark read")
         // Paging back shows the handled entry with its undo action.
-        app.buttons["Previous item"].firstMatch.tap()
+        previous.tap()
         XCTAssertTrue(app.buttons["Read · Undo"].waitForExistence(timeout: 5))
         if UIDevice.current.userInterfaceIdiom == .phone {
             snapshot("03b-reader-paged")
