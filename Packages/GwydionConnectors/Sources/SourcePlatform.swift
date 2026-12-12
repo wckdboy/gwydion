@@ -209,7 +209,7 @@ public enum SourcePlatform: String, Sendable, Codable, CaseIterable, Hashable {
         // "Load images" setting instead of a service switch.
         guard !robotsImageHosts.contains(value) else { return nil }
         return robotsOptIn.first { platform in
-            platform.robotsDomains.contains { value == $0 || value.hasSuffix("." + $0) }
+            DomainMatching.host(value, isWithinAnyOf: platform.robotsDomains)
         }
     }
 }
