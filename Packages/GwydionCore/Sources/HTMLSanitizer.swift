@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public struct SanitizedHTMLResult: Sendable, Equatable {
     public let plainText: String
@@ -363,16 +364,15 @@ public enum HTMLSanitizer {
     }
 }
 
-private final class RegexCache: @unchecked Sendable {
-    private let lock = NSLock()
-    private var compiled: [String: NSRegularExpression] = [:]
+private final class RegexCache: Sendable {
+    private let compiled = Mutex<[String: NSRegularExpression]>([:])
 
     func regex(_ pattern: String) -> NSRegularExpression? {
-        lock.lock()
-        defer { lock.unlock() }
-        if let regex = compiled[pattern] { return regex }
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
-        compiled[pattern] = regex
-        return regex
+        compiled.withLock { compiled in
+            if let regex = compiled[pattern] { return regex }
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+            compiled[pattern] = regex
+            return regex
+        }
     }
 }

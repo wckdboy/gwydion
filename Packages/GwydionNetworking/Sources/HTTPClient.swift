@@ -1,5 +1,6 @@
 import Foundation
 import GwydionCore
+import Synchronization
 
 /// Which kinds of network path a request may use. Maps to `URLRequest.allowsConstrainedNetworkAccess`
 /// (Low Data Mode) and `allowsExpensiveNetworkAccess` (cellular, personal hotspot). A refusal by
@@ -146,12 +147,15 @@ public enum HTTPStatusMapper {
 }
 
 /// Counts and validates redirect hops against `URLSafetyPolicy` to prevent SSRF via 30x redirects.
-public final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+public final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private struct State {
+        var redirectCount = 0
+        var blockedError: GwydionError?
+    }
+
     private let policy: URLSafetyPolicy
     private let maxRedirects: Int
-    private let lock = NSLock()
-    private var redirectCount = 0
-    private var blockedError: GwydionError?
+    private let state = Mutex(State())
 
     public init(policy: URLSafetyPolicy, maxRedirects: Int = 5) {
         self.policy = policy
@@ -159,30 +163,28 @@ public final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate,
     }
 
     public var capturedError: GwydionError? {
-        lock.lock()
-        defer { lock.unlock() }
-        return blockedError
+        state.withLock { $0.blockedError }
     }
 
     public func validateRedirectTarget(_ url: URL) -> Result<URL, GwydionError> {
-        lock.lock()
-        defer { lock.unlock() }
-        redirectCount += 1
-        if redirectCount > maxRedirects {
-            let err = GwydionError.unsafeURL(String(localized: "Exceeded maximum redirect count (\(maxRedirects)).", bundle: .module))
-            blockedError = err
-            return .failure(err)
-        }
-        do {
-            let safe = try URLValidator.validateFetchURL(url, policy: policy)
-            return .success(safe)
-        } catch let err as GwydionError {
-            blockedError = err
-            return .failure(err)
-        } catch {
-            let err = GwydionError.unsafeURL(error.localizedDescription)
-            blockedError = err
-            return .failure(err)
+        state.withLock { state in
+            state.redirectCount += 1
+            if state.redirectCount > maxRedirects {
+                let err = GwydionError.unsafeURL(String(localized: "Exceeded maximum redirect count (\(maxRedirects)).", bundle: .module))
+                state.blockedError = err
+                return .failure(err)
+            }
+            do {
+                let safe = try URLValidator.validateFetchURL(url, policy: policy)
+                return .success(safe)
+            } catch let err as GwydionError {
+                state.blockedError = err
+                return .failure(err)
+            } catch {
+                let err = GwydionError.unsafeURL(error.localizedDescription)
+                state.blockedError = err
+                return .failure(err)
+            }
         }
     }
 
