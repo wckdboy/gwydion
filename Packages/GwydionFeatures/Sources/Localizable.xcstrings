@@ -3294,17 +3294,6 @@
         }
       }
     },
-    "YouTube is not available in Gwydion yet. It is waiting for a review of YouTube’s terms." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "YouTube er ikke tilgængelig i Gwydion endnu. Det afventer en gennemgang af YouTubes vilkår."
-          }
-        }
-      }
-    },
     "More" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3669,6 +3658,83 @@
         }
       },
       "comment" : "Reader toolbar: share the original link."
+    },
+    "YouTube is turned off. You can turn it on in Settings → YouTube." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube er slået fra. Du kan slå det til under Indstillinger → YouTube."
+          }
+        }
+      }
+    },
+    "YouTube channels" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube-kanaler"
+          }
+        }
+      }
+    },
+    "YouTube" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube"
+          }
+        }
+      }
+    },
+    "Off by default. When on, you can add YouTube channels, and Gwydion fetches each channel’s public feed that Google documents. When off, YouTube sources you added are kept but not refreshed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slået fra som standard. Når det er slået til, kan du tilføje YouTube-kanaler, og Gwydion henter hver kanals offentlige feed, som Google dokumenterer. Når det er slået fra, beholdes de YouTube-kilder, du har tilføjet, men de opdateres ikke."
+          }
+        }
+      }
+    },
+    "Turn on YouTube channels?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå YouTube-kanaler til?"
+          }
+        }
+      }
+    },
+    "Turn On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå til"
+          }
+        }
+      }
+    },
+    "Google documents a public feed for every YouTube channel, and Gwydion reads only the feeds of channels you add, like any feed reader. YouTube’s Terms of Service limit automated access to the service, and its robots.txt asks programs not to fetch one of its feed addresses (Gwydion uses the other, documented one). Decide whether you are comfortable with that. Fetching a feed tells YouTube your IP address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google dokumenterer et offentligt feed for hver YouTube-kanal, og Gwydion læser kun feeds fra kanaler, du tilføjer, som enhver feedlæser. YouTubes servicevilkår begrænser automatiseret adgang til tjenesten, og YouTubes robots.txt beder programmer om ikke at hente en af feedadresserne (Gwydion bruger den anden, dokumenterede). Afgør selv, om du er tryg ved det. Når et feed hentes, kan YouTube se din IP-adresse."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
